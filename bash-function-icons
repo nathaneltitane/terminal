@@ -4,21 +4,105 @@
 
 # icons ────────────────────────────────────────────────────────────────────────
 
+icons_process_stop () {
+
+	# use to stop processes until none are left
+
+	local option_match
+	local pattern_process
+	local ids_process
+
+	option_match="${1}"
+	pattern_process="${2}"
+
+	ids_process="$(command pgrep "${option_match}" -u "${USER}" "${pattern_process}")"
+
+	if [ -n "${ids_process}" ]
+	then
+		frobulator.inf "Stopping" "[ ${pattern_process##*/} ]"
+	fi
+
+	while [ -n "${ids_process}" ]
+	do
+		command pkill "${option_match}" -u "${USER}" "${pattern_process}"
+
+		ids_process="$(command pgrep "${option_match}" -u "${USER}" "${pattern_process}")"
+	done
+
+}
+
 icons () {
 
-	local list_directories_icons
+	# use to reset icon and thumbnail caches
+
+	local file_index
+	local directory_cache
+	local directory_thumbnails
+	local pattern_icons
+	local pattern_services
+	local pattern_theme
+	local pattern_elements
+	local pattern_thumbnailer
+	local name_shell
+	local option_full
+	local option_exact
+	local option_full_line
 	local directory_icons
 	local directory_theme
 	local name_theme
-	local file_index
-	local directory_user
-	local directory_prefix
-	local directory_system
+	local status_update
+	local command_build
+	local command_quit
+	local command_start
+	local name_manager
+	local pattern_cache
+	local file_cache
+	local id_shell
+
+	local -a list_directories_icons
+	local -a list_managers
+	local -a list_patterns
+	local -a list_themes
+	local -a list_found
+	local -a list_caches
 
 	file_index="index.theme"
-	directory_user="${HOME}/.icons"
-	directory_prefix="${PREFIX}/share/icons"
-	directory_system="/usr/share/icons"
+	directory_cache="${XDG_CACHE_HOME:-${HOME}/.cache}"
+	directory_thumbnails="${directory_cache}/thumbnails"
+	pattern_icons="icon-cache.kcache"
+	pattern_services="ksycoca*"
+	pattern_theme="plasma_theme_*.kcache"
+	pattern_elements="plasma-svgelements*"
+	pattern_thumbnailer="kio/thumbnail.so"
+	name_shell="plasmashell"
+	option_full="--noincremental"
+	option_exact="-x"
+	option_full_line="-f"
+
+	list_directories_icons=(
+		"${HOME}/.icons"
+		"${HOME}/.local/share/icons"
+		"${PREFIX}/share/icons"
+		"/usr/share/icons"
+	)
+
+	list_managers=(
+		"dolphin"
+		"nautilus"
+		"nemo"
+		"caja"
+		"thunar"
+		"pcmanfm"
+	)
+
+	list_patterns=(
+		"${pattern_icons}"
+		"${pattern_services}"
+		"${pattern_theme}"
+		"${pattern_elements}"
+	)
+
+	list_caches=()
 
 	# output starts one line below the command
 
@@ -26,35 +110,125 @@ icons () {
 
 	frobulator.require gtk-update-icon-cache
 
-	list_directories_icons=(
-		"${directory_user}"
-		"${directory_prefix}"
-		"${directory_system}"
-	)
+	# close file managers holding thumbnails
 
-	for directory_icons in ${list_directories_icons[@]}
+	for name_manager in "${list_managers[@]}"
 	do
-		if [ -d "${directory_icons}" ]
-		then
-			cd "${directory_icons}"
-		fi
-
-		if [ -d "${directory_icons}" ]
-		then
-			find "${directory_icons}" -mindepth 1 -maxdepth 1 -type d | while read -r directory_theme
-			do
-				name_theme="${directory_theme##*/}"
-
-				if [ -f "${directory_theme}/${file_index}" ]
-				then
-
-					gtk-update-icon-cache -f -q "${directory_theme}"
-
-					frobulator.scs "Cache update success" "[ ${name_theme} ]"
-				else
-					frobulator.wrn "Skipping" "[ ${name_theme} ]"
-				fi
-			done
-		fi
+		icons_process_stop "${option_exact}" "${name_manager}"
 	done
+
+	# stop kde thumbnail workers
+
+	icons_process_stop "${option_full_line}" "${pattern_thumbnailer}"
+
+	# update icon theme caches
+
+	for directory_icons in "${list_directories_icons[@]}"
+	do
+		if [ ! -d "${directory_icons}" ]
+		then
+			continue
+		fi
+
+		mapfile -t list_themes < <(find "${directory_icons}" -mindepth 1 -maxdepth 1 -type d)
+
+		for directory_theme in "${list_themes[@]}"
+		do
+			name_theme="${directory_theme##*/}"
+
+			if [ ! -f "${directory_theme}/${file_index}" ]
+			then
+				frobulator.wrn "Skipping" "[ ${name_theme} ]"
+
+				continue
+			fi
+
+			if [ ! -w "${directory_theme}" ]
+			then
+				frobulator.wrn "Superuser needed" "[ ${directory_theme} ]"
+
+				continue
+			fi
+
+			gtk-update-icon-cache -f -q "${directory_theme}" > "${sink}" 2>&1
+
+			status_update="${?}"
+
+			if [ "${status_update}" -eq 0 ]
+			then
+				frobulator.scs "Cache update success" "[ ${name_theme} ]"
+			else
+				frobulator.wrn "Cache update failed" "[ ${directory_theme} ]"
+			fi
+
+		done
+
+	done
+
+	# kde caches when present
+
+	for pattern_cache in "${list_patterns[@]}"
+	do
+		mapfile -t list_found < <(find "${directory_cache}" -mindepth 1 -maxdepth 1 -name "${pattern_cache}")
+
+		list_caches+=("${list_found[@]}")
+	done
+
+	# stored thumbnails
+
+	if [ -d "${directory_thumbnails}" ]
+	then
+		mapfile -t list_found < <(find "${directory_thumbnails}" -mindepth 1 -maxdepth 1)
+
+		list_caches+=("${list_found[@]}")
+	fi
+
+	for file_cache in "${list_caches[@]}"
+	do
+		gio trash "${file_cache}"
+
+		frobulator.scs "Cache trashed" "[ ${file_cache#${directory_cache}/} ]"
+	done
+
+	# plasma 6 helpers first
+
+	command_build="$(command -v kbuildsycoca6)"
+	command_quit="$(command -v kquitapp6)"
+	command_start="$(command -v kstart)"
+
+	# plasma 5 otherwise
+
+	if [ -z "${command_build}" ]
+	then
+		command_build="$(command -v kbuildsycoca5)"
+		command_quit="$(command -v kquitapp5)"
+		command_start="$(command -v kstart5)"
+	fi
+
+	# rebuild kde service cache
+
+	if [ -n "${command_build}" ]
+	then
+		"${command_build}" "${option_full}" > "${sink}" 2>&1
+
+		frobulator.scs "Service cache rebuilt" "[ ${command_build##*/} ]"
+	fi
+
+	# restart plasma shell when running
+
+	id_shell="$(command pgrep -x -u "${USER}" "${name_shell}")"
+
+	if [ -n "${id_shell}" ] &&
+	   [ -n "${command_quit}" ] &&
+	   [ -n "${command_start}" ]
+	then
+		"${command_quit}" "${name_shell}" > "${sink}" 2>&1
+
+		# detached from this shell
+
+		( "${command_start}" "${name_shell}" < /dev/null > "${sink}" 2>&1 & )
+
+		frobulator.scs "Shell restarted" "[ ${name_shell} ]"
+	fi
+
 }
