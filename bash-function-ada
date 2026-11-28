@@ -69,6 +69,8 @@ ada () {
 	local directory_agent_configuration
 	local file_agent_configuration
 	local text_agent_configuration
+	local line_agent_configuration
+	local pattern_comment
 
 	# model retention
 
@@ -408,6 +410,7 @@ ada () {
 
 	pattern_keep_alive='"keep_alive"[[:space:]]*:[[:space:]]*"?([^",}[:space:]]+)'
 	pattern_threads='"threads"[[:space:]]*:[[:space:]]*([0-9]+)'
+	pattern_comment='^[[:space:]]*//'
 	pattern_number='^[0-9]+$'
 	pattern_decimal='^[0-9]+(\.[0-9]+)?$'
 	pattern_seconds='^-?[0-9]+$'
@@ -664,7 +667,15 @@ ada () {
 
 	if [ -r "${file_agent_configuration}" ]
 	then
-		text_agent_configuration="$(< "${file_agent_configuration}")"
+		# commented lines are defaults, not values
+
+		while IFS= read -r line_agent_configuration
+		do
+			if [[ ! "${line_agent_configuration}" =~ ${pattern_comment} ]]
+			then
+				text_agent_configuration+="${line_agent_configuration}"$'\n'
+			fi
+		done < "${file_agent_configuration}"
 
 		if [[ "${text_agent_configuration}" =~ ${pattern_keep_alive} ]]
 		then
