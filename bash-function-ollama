@@ -114,11 +114,13 @@ ollama_complete () {
 	if [ "${index_word}" -eq "${index_command}" ]
 	then
 		mapfile -t COMPREPLY < <(compgen -W "${list_commands[*]}" -- "${word_current}")
+
 	elif [ "${index_word}" -eq "${index_model}" ] && [[ " ${list_commands_model[*]} " == *" ${list_words[index_command]} "* ]]
 	then
 		while read -r name_model text_rest
 		do
 			list_models+=("${name_model}")
+
 		done < <(command ollama list 2> "${sink}" | tail --lines="${count_lines_header}")
 
 		mapfile -t COMPREPLY < <(compgen -W "${list_models[*]}" -- "${word_current}")
