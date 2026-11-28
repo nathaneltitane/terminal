@@ -15,8 +15,8 @@ ada () {
 	local name_assistant
 	local name_agent
 	local option_workspace
+	local option_chat
 	local option_model
-	local variable_keep_alive
 	local keep_alive_agent_default
 	local pattern_keep_alive
 	local directory_agent_configuration
@@ -63,11 +63,7 @@ ada () {
 	local protocol_server
 	local address_default
 	local address_server
-	local path_generate
-	local url_generate
 	local format_payload
-	local payload_load
-	local delay_loading
 	local pid_status
 	local epoch_start
 	local time_start
@@ -87,6 +83,7 @@ ada () {
 	local sequence_line_clear
 
 	local list_think=()
+	local list_mode=()
 	local list_environment=()
 	local list_settings=()
 	local list_lines=()
@@ -99,7 +96,7 @@ ada () {
 	name_agent="ada"
 	option_workspace="--workspace"
 	option_model="--model"
-	variable_keep_alive="OLLAMA_KEEP_ALIVE"
+	option_chat="--chat"
 	keep_alive_agent_default="-1"
 	pattern_keep_alive='"keep_alive"[[:space:]]*:[[:space:]]*"?([^",}[:space:]]+)'
 	directory_agent_configuration="${ADA_CONFIG_DIR:-${HOME}/.config/ada}"
@@ -129,13 +126,7 @@ ada () {
 	protocol_server="http"
 	address_default="127.0.0.1:11434"
 	address_server="${OLLAMA_HOST:-${address_default}}"
-	path_generate="/api/generate"
-	url_generate="${protocol_server}://${address_server}${path_generate}"
 	format_payload='{"model":"%s"}'
-
-	# loading pause in seconds
-
-	delay_loading="1"
 
 	# screen rows
 
@@ -335,45 +326,29 @@ ada () {
 		return 1
 	fi
 
-	if [ "${mode_run}" = "${mode_code}" ]
-	then
-		path_agent="$(type -P "${name_agent}")"
-	fi
+	# chat and code both run in the agent
 
-	if [ "${mode_run}" = "${mode_code}" ] && [ -z "${path_agent}" ]
+	path_agent="$(type -P "${name_agent}")"
+
+	if [ -z "${path_agent}" ]
 	then
-		frobulator.err "Coding agent not installed" "[ bash ada/install.sh ]"
+		frobulator.err "Agent not installed" "[ bash ada/install.sh ]"
 
 		return 1
 	fi
 
-	# retention from the settings that govern it - ada sends its own, ollama run uses the server's
+	# retention from the agent settings - ada sends its own
 
-	if [ "${mode_run}" = "${mode_code}" ]
+	text_keep_alive="${keep_alive_agent_default}"
+
+	if [ -r "${file_agent_configuration}" ]
 	then
-		text_keep_alive="${keep_alive_agent_default}"
+		text_agent_configuration="$(< "${file_agent_configuration}")"
 
-		if [ -r "${file_agent_configuration}" ]
+		if [[ "${text_agent_configuration}" =~ ${pattern_keep_alive} ]]
 		then
-			text_agent_configuration="$(< "${file_agent_configuration}")"
-
-			if [[ "${text_agent_configuration}" =~ ${pattern_keep_alive} ]]
-			then
-				text_keep_alive="${BASH_REMATCH[1]}"
-			fi
+			text_keep_alive="${BASH_REMATCH[1]}"
 		fi
-	else
-		text_environment="$(systemctl show "${name_service}" --property="${property_environment}" --value 2> "${sink}")"
-
-		read -r -a list_environment <<< "${text_environment}"
-
-		for entry_environment in "${list_environment[@]}"
-		do
-			if [[ "${entry_environment}" == "${variable_keep_alive}="* ]]
-			then
-				text_keep_alive="${entry_environment#*=}"
-			fi
-		done
 	fi
 
 	if [ -n "${text_keep_alive}" ]
@@ -417,20 +392,16 @@ ada () {
 
 	pid_status="$(ada_status_follow > "${file_terminal}" 2> "${sink}" & echo "${!}")"
 
-	# coding agent warms the model up itself
+	# the agent warms the model up itself - chat leaves out the tools and the folder
+
+	list_mode=("${option_chat}")
 
 	if [ "${mode_run}" = "${mode_code}" ]
 	then
-		command "${name_agent}" "${option_workspace}" "${PWD}" "${option_model}" "${name_model}"
-	else
-		printf -v payload_load "${format_payload}" "${name_model}"
-
-		curl --silent "${url_generate}" --data "${payload_load}" > "${sink}" 2>&1
-
-		sleep "${delay_loading}"
-
-		"${path_command}" run "${name_model}" "${list_think[@]}"
+		list_mode=("${option_workspace}" "${PWD}")
 	fi
+
+	command "${name_agent}" "${list_mode[@]}" "${option_model}" "${name_model}" "${list_think[@]}"
 
 	kill "${pid_status}" 2> "${sink}"
 
@@ -1189,10 +1160,10 @@ ada_panel_draw () {
 		list_commands_second=("/help" "/cd" "/context" "/resume" "/sessions" "/config" "/exit")
 		list_descriptions_second=("all commands" "switch directory" "context occupancy" "resume session" "list sessions" "configuration" "exit session")
 	else
-		list_commands_first=("/help" "/show info" "/set parameter" "/set think" "/clear" "/save" "/bye")
-		list_descriptions_first=("all commands" "model details" "set a parameter" "enable thinking" "clear context" "save session" "exit session")
-		list_commands_second=("/help" "/set verbose" "/set system" '"""' "/clear" "/load" "/bye")
-		list_descriptions_second=("all commands" "show statistics" "system message" "multiline input" "clear context" "load session" "exit session")
+		list_commands_first=("/help" "/stats" "/reset" "/save" "/model" "/config" "/exit")
+		list_descriptions_first=("all commands" "statistics" "fresh session" "save session" "show or set model" "configuration" "exit session")
+		list_commands_second=("/help" "/context" "/resume" "/sessions" "/model" "/config" "/exit")
+		list_descriptions_second=("all commands" "context occupancy" "resume session" "list sessions" "show or set model" "configuration" "exit session")
 	fi
 
 	# fixed width across both views
