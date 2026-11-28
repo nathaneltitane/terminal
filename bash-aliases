@@ -535,7 +535,7 @@ command_pgrep="$(command -v pgrep)"
 
 if [ -n "${command_pgrep}" ]
 then
-	alias 'pgrep'='pgrep -f'
+	alias 'pids'='pgrep -f'
 fi
 
 unset command_pgrep

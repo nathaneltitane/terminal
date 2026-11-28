@@ -15,7 +15,7 @@ icons_process_stop () {
 	option_match="${1}"
 	pattern_process="${2}"
 
-	ids_process="$(command pgrep "${option_match}" -u "${USER}" "${pattern_process}")"
+	ids_process="$(pgrep "${option_match}" -u "${USER}" "${pattern_process}")"
 
 	if [ -n "${ids_process}" ]
 	then
@@ -24,9 +24,9 @@ icons_process_stop () {
 
 	while [ -n "${ids_process}" ]
 	do
-		command pkill "${option_match}" -u "${USER}" "${pattern_process}"
+		pkill "${option_match}" -u "${USER}" "${pattern_process}"
 
-		ids_process="$(command pgrep "${option_match}" -u "${USER}" "${pattern_process}")"
+		ids_process="$(pgrep "${option_match}" -u "${USER}" "${pattern_process}")"
 	done
 
 }
@@ -216,7 +216,7 @@ icons () {
 
 	# restart plasma shell when running
 
-	id_shell="$(command pgrep -x -u "${USER}" "${name_shell}")"
+	id_shell="$(pgrep -x -u "${USER}" "${name_shell}")"
 
 	if [ -n "${id_shell}" ] &&
 	   [ -n "${command_quit}" ] &&
