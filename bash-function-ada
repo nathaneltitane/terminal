@@ -766,12 +766,12 @@ ada () {
 		list_mode=("${option_workspace}" "${PWD}")
 	fi
 
-	command "${name_agent}"	\
-		"${list_mode[@]}"	\
-		"${option_model}"	\
-		"${name_model}"		\
-		"${list_think[@]}"	\
-							"${list_arguments[@]}"
+	command "${name_agent}"		\
+		"${list_mode[@]}"		\
+		"${option_model}"		\
+		"${name_model}"			\
+		"${list_think[@]}"		\
+								"${list_arguments[@]}"
 
 	status_agent="${?}"
 
@@ -919,6 +919,10 @@ ada_status_draw () {
 	local text_visible
 	local count_excess
 
+	# session line format
+
+	local format_session="${sequence_cursor_save}${format_cursor_position}${sequence_line_clear}%s${format_cursor_position}${sequence_line_clear}${format_cursor_position}${sequence_line_clear}${format_scroll_region}${sequence_cursor_restore}"
+
 	if [ "${state_loaded}" = "true" ] && [ "${mode_run}" = "${mode_code}" ]
 	then
 		label_status="${label_coding}"
@@ -957,15 +961,15 @@ ada_status_draw () {
 
 	# session line under panels
 
-	printf "${sequence_cursor_save}${format_cursor_position}${sequence_line_clear}%s${format_cursor_position}${sequence_line_clear}${format_cursor_position}${sequence_line_clear}${format_scroll_region}${sequence_cursor_restore}" \
-		"${row_status}" \
-		"${column_first}" \
-		"${text_line}" \
-		"${row_gap}" \
-		"${column_first}" \
-		"${row_gap_panel}" \
-		"${column_first}" \
-		"${row_chat}" \
+	printf "${format_session}"	\
+		"${row_status}"			\
+		"${column_first}"		\
+		"${text_line}"			\
+		"${row_gap}"			\
+		"${column_first}"		\
+		"${row_gap_panel}"		\
+		"${column_first}"		\
+		"${row_chat}"			\
 		"${count_rows}"
 
 }
@@ -1516,9 +1520,9 @@ ada_panel_update () {
 
 	seconds_elapsed=$(( epoch_now - epoch_start ))
 
-	printf -v text_elapsed "${format_elapsed}" \
-		"$(( seconds_elapsed / seconds_hour ))" \
-		"$(( seconds_elapsed % seconds_hour / seconds_minute ))" \
+	printf -v text_elapsed "${format_elapsed}"						\
+		"$(( seconds_elapsed / seconds_hour ))"						\
+		"$(( seconds_elapsed % seconds_hour / seconds_minute ))"	\
 		"$(( seconds_elapsed % seconds_minute ))"
 
 	list_values=(
@@ -1636,6 +1640,11 @@ ada_panel_draw () {
 	local column_bar
 	local column_bar_text
 	local state_bar="false"
+
+	# row formats
+
+	local format_critter="${format_cursor_position}${sequence_line_clear}%s%s%s"
+	local format_frame="${format_cursor_position}%s%s%s${format_cursor_position}%s${format_cursor_position}%s%s%s"
 
 	# row output
 
@@ -1794,8 +1803,12 @@ ada_panel_draw () {
 	do
 		row_current=$(( row_panel + index_line ))
 
-		printf -v text_part "${format_cursor_position}${sequence_line_clear}%s%s%s" \
-			"${row_current}" "${column_first}" "${lavender}" "${list_critter[index_line]}" "${reset}"
+		printf -v text_part "${format_critter}"		\
+			"${row_current}"						\
+			"${column_first}"						\
+			"${lavender}"							\
+			"${list_critter[index_line]}"			\
+			"${reset}"
 
 		text_output="${text_output}${text_part}"
 
@@ -1845,27 +1858,57 @@ ada_panel_draw () {
 
 		if [ "${column_sheet}" -ge "${column_frame_minimum}" ]
 		then
-			printf -v text_part "${format_cursor_position}%s%s%s${format_cursor_position}%s${format_cursor_position}%s%s%s" \
-				"${row_current}" "${column_sheet}" "${lavender}" "${frame_left}" "${reset}" \
-				"${row_current}" "${column_sheet_text}" "${list_sheet[index_line]}" \
-				"${row_current}" "${column_sheet_right}" "${lavender}" "${frame_right}" "${reset}"
+			printf -v text_part "${format_frame}"	\
+				"${row_current}"					\
+				"${column_sheet}"					\
+				"${lavender}"						\
+				"${frame_left}"						\
+				"${reset}"							\
+				"${row_current}"					\
+				"${column_sheet_text}"				\
+				"${list_sheet[index_line]}"			\
+				"${row_current}"					\
+				"${column_sheet_right}"				\
+				"${lavender}"						\
+				"${frame_right}"					\
+				"${reset}"
 
 			text_output="${text_output}${text_part}"
 		fi
 
-		printf -v text_part "${format_cursor_position}%s%s%s${format_cursor_position}%s${format_cursor_position}%s%s%s" \
-			"${row_current}" "${column_frame}" "${lavender}" "${frame_left}" "${reset}" \
-			"${row_current}" "${column_text}" "${line_panel:0:width_text}" \
-			"${row_current}" "${column_right}" "${lavender}" "${frame_right}" "${reset}"
+		printf -v text_part "${format_frame}"	\
+			"${row_current}"					\
+			"${column_frame}"					\
+			"${lavender}"						\
+			"${frame_left}"						\
+			"${reset}"							\
+			"${row_current}"					\
+			"${column_text}"					\
+			"${line_panel:0:width_text}"		\
+			"${row_current}"					\
+			"${column_right}"					\
+			"${lavender}"						\
+			"${frame_right}"					\
+			"${reset}"
 
 		text_output="${text_output}${text_part}"
 
 		if [ "${state_bar}" = "true" ]
 		then
-			printf -v text_part "${format_cursor_position}%s%s%s${format_cursor_position}%s${format_cursor_position}%s%s%s" \
-				"${row_current}" "${column_bar}" "${lavender}" "${frame_left}" "${reset}" \
-				"${row_current}" "${column_bar_text}" "${list_bar[index_line]}" \
-				"${row_current}" "${count_columns}" "${lavender}" "${frame_right}" "${reset}"
+			printf -v text_part "${format_frame}"	\
+				"${row_current}"					\
+				"${column_bar}"						\
+				"${lavender}"						\
+				"${frame_left}"						\
+				"${reset}"							\
+				"${row_current}"					\
+				"${column_bar_text}"				\
+				"${list_bar[index_line]}"			\
+				"${row_current}"					\
+				"${count_columns}"					\
+				"${lavender}"						\
+				"${frame_right}"					\
+				"${reset}"
 
 			text_output="${text_output}${text_part}"
 		fi
@@ -2331,13 +2374,13 @@ ada_status_follow () {
 
 		(( index_frame ++ ))
 
-		printf "${format_marker}" \
-			"${row_status}" \
-			"${column_first}" \
-			"${lavender}" \
-			"${marker_brl}${marker_spc}" \
-			"${list_frames[index_current]}" \
-			"${marker_spc}${marker_brr}" \
+		printf "${format_marker}"				\
+			"${row_status}"						\
+			"${column_first}"					\
+			"${lavender}"						\
+			"${marker_brl}${marker_spc}"		\
+			"${list_frames[index_current]}"		\
+			"${marker_spc}${marker_brr}"		\
 			"${reset}"
 	done
 
