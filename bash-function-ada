@@ -8,66 +8,119 @@ ada () {
 
 	# use to chat with a local model
 
+	# command names and paths
+
 	local path_command
+	local path_agent
 	local name_command
 	local name_service
-	local name_model
-	local name_assistant
 	local name_agent
+	local name_assistant
+	local name_model
+
+	# agent options passed on
+
 	local option_workspace
 	local option_chat
 	local option_model
-	local keep_alive_agent_default
-	local pattern_keep_alive
-	local directory_agent_configuration
-	local file_agent_configuration
-	local text_agent_configuration
-	local text_keep_alive
-	local text_retention
-	local path_agent
-	local name_parameter_threads
-	local keyword_parameter
-	local variable_models
-	local prefix_settings
-	local suffix_latest
-	local label_thinking
-	local label_threads_default
 	local option_think
-	local pattern_number
-	local property_environment
-	local property_pid
-	local separator_values
+	local option_save
+	local option_root
+	local option_ignore
+	local prefix_option
+
+	# run modes and states
+
 	local mode_run
 	local mode_chat
 	local mode_code
 	local state_think
-	local state_found
-	local status_assistant
-	local status_create
+	local state_save
+
+	# usage line
+
+	local text_usage
+
+	# profile checks
+
+	local name_setting
+	local text_setting
+	local kind_setting
+	local state_valid
+	local entry_list
+	local pattern_number
+	local pattern_decimal
+	local pattern_seconds
+	local pattern_duration
+	local code_settings_refused
+
+	# processor threads
+
 	local count_threads
 	local count_threads_minimum
 	local count_threads_maximum
 	local count_threads_model
+	local name_parameter_threads
+	local label_threads_default
+	local pattern_threads
+
+	# agent settings file
+
+	local directory_agent_configuration
+	local file_agent_configuration
+	local text_agent_configuration
+
+	# model retention
+
+	local keep_alive_agent_default
+	local pattern_keep_alive
+	local text_keep_alive
+	local text_retention
+
+	# model settings file
+
 	local directory_models
 	local file_settings
-	local file_terminal
-	local line_threads
-	local entry_environment
-	local index_setting
-	local index_row_first
+	local keyword_parameter
+	local variable_models
+	local prefix_settings
+	local property_environment
 	local text_environment
+	local entry_environment
+	local line_threads
+	local index_setting
+	local state_found
+	local status_create
+
+	# model pick and details
+
+	local suffix_latest
+	local label_thinking
+	local index_row_first
+	local status_assistant
 	local text_details
 	local text_key
 	local text_value
 	local text_rest
+
+	# server
+
 	local protocol_server
 	local address_default
 	local address_server
 	local format_payload
+	local property_pid
 	local pid_status
+	local status_agent
+
+	# session start
+
 	local epoch_start
 	local time_start
 	local format_time_start
+
+	# screen rows
+
 	local row_status
 	local row_gap
 	local row_panel
@@ -75,6 +128,11 @@ ada () {
 	local row_chat
 	local height_panel
 	local column_first
+	local separator_values
+	local file_terminal
+
+	# terminal sequences
+
 	local format_cursor_position
 	local format_scroll_region
 	local sequence_scroll_reset
@@ -82,44 +140,308 @@ ada () {
 	local sequence_cursor_restore
 	local sequence_line_clear
 
+	# lines read and arguments built
+
 	local list_think=()
 	local list_mode=()
 	local list_environment=()
 	local list_settings=()
 	local list_lines=()
+	local list_arguments=()
 
-	# set before the help text
+	# set before the usage block
 
 	name_command="ollama"
-	name_service="${name_command}"
-	name_assistant="ada"
 	name_agent="ada"
+	prefix_option="--"
+	mode_chat="chat"
+	mode_code="code"
+	text_usage="ada [-c] [-t] [-s] [-r threads] [--setting value] [model]"
+
+	# general options
+
+	name_assistant="ada"
+	mode_run="${mode_chat}"
+	state_think="false"
+	state_save="false"
+
+	# profile options
+
+	local -A list_profile=(
+		[threads]=""
+		[context]=""
+		[output]=""
+		[temperature]=""
+		[keep-alive]=""
+		[verbosity]=""
+		[max-steps]=""
+		[tool-chars]=""
+		[preview-chars]=""
+		[warm-up-seconds]=""
+		[host]=""
+		[color]=""
+		[system]=""
+		[system-file]=""
+		[prune-at]=""
+		[prune-to]=""
+		[shell-timeout]=""
+		[shell-output-bytes]=""
+		[search-timeout]=""
+		[sandbox-mask-limit]=""
+		[request-timeout]=""
+	)
+
+	# directories trusted and patterns ignored
+
+	local list_roots=()
+	local list_ignores=()
+
+	while (( $# ))
+	do
+		case "${1}" in
+
+			-c|--code)
+				mode_run="${mode_code}"
+			;;
+
+			-t|--think)
+				state_think="true"
+			;;
+
+			-s|--save)
+				state_save="true"
+			;;
+
+			-r|--threads)
+				list_profile[threads]="${2}"
+
+				shift
+			;;
+
+			--context|				\
+			--output|				\
+			--temperature|			\
+			--keep-alive|			\
+			--verbosity|			\
+			--max-steps|			\
+			--tool-chars|			\
+			--preview-chars|		\
+			--warm-up-seconds|		\
+			--host|					\
+			--color|				\
+			--system|				\
+			--system-file|			\
+			--prune-at|				\
+			--prune-to|				\
+			--shell-timeout|		\
+			--shell-output-bytes|	\
+			--search-timeout|		\
+			--sandbox-mask-limit|	\
+			--request-timeout)
+				name_setting="${1#"${prefix_option}"}"
+				list_profile[${name_setting}]="${2}"
+
+				shift
+			;;
+
+			--root)
+				list_roots+=("${2}")
+
+				shift
+			;;
+
+			--ignore)
+				list_ignores+=("${2}")
+
+				shift
+			;;
+
+			-h|--help)
+				echo
+				echo -e "Usage: ${text_usage}"
+				echo
+				echo -e "Options:"
+				echo
+				echo -e "Note:                       Chat with the ${name_assistant} model, else the one in memory, else the newest installed one, or the model named."
+				echo
+				echo -e "-c, --code                  Open the [c]oding agent in this folder, under the same header and with the same model."
+				echo
+				echo -e "-t, --think                 Let the model [t]hink before it answers."
+				echo
+				echo -e "-s, --save                  Keep and [s]ave the model, thinking and profile settings given in the agent settings file."
+				echo
+				echo -e "-h, --help                  Show [h]elp and usage information."
+				echo
+				echo -e "Profile:"
+				echo
+				echo -e "Note:                       Set for this run only, on top of the agent settings file. Empty values in the function keep the file's own."
+				echo
+				echo -e "-r, --threads               Set the processor th[r]eads, 0 keeps the model's own."
+				echo
+				echo -e "    --context               Set the context window in tokens."
+				echo
+				echo -e "    --output                Set the longest answer in tokens."
+				echo
+				echo -e "    --temperature           Set the sampling temperature, 0 keeps answers steady."
+				echo
+				echo -e "    --keep-alive            Set how long the model stays loaded: seconds, a duration such as 10m, or -1 for always."
+				echo
+				echo -e "    --verbosity             Set the tool output level."
+				echo
+				echo -e "                            [ 0 ] [ Quiet        ]"
+				echo -e "                            [ 1 ] [ Default      ]"
+				echo -e "                            [ 2 ] [ Previews     ]"
+				echo -e "                            [ 3 ] [ Full results ]"
+				echo
+				echo -e "    --max-steps             Set the most tool steps for one request."
+				echo
+				echo -e "    --tool-chars            Set the characters of each tool result the model reads."
+				echo
+				echo -e "    --preview-chars         Set the characters of each tool result shown at verbosity 2."
+				echo
+				echo -e "    --warm-up-seconds       Set the warm-up countdown in seconds, 0 turns it off."
+				echo
+				echo -e "    --host                  Set the ${name_command} server address."
+				echo
+				echo -e "    --color                 Set the colored output."
+				echo
+				echo -e "                            [ auto ]   [ Default ]"
+				echo -e "                            [ always ]"
+				echo -e "                            [ never ]"
+				echo
+				echo -e "    --system                Set the system prompt text."
+				echo
+				echo -e "    --system-file           Set the system prompt file."
+				echo
+				echo -e "    --prune-at              Set the context share that starts pruning."
+				echo
+				echo -e "    --prune-to              Set the context share pruning aims for."
+				echo
+				echo -e "    --shell-timeout         Set the shell command time limit in seconds."
+				echo
+				echo -e "    --shell-output-bytes    Set the shell output kept in bytes."
+				echo
+				echo -e "    --search-timeout        Set the search time limit in seconds."
+				echo
+				echo -e "    --sandbox-mask-limit    Set the most protected paths the sandbox masks."
+				echo
+				echo -e "    --request-timeout       Set the model request time limit in seconds."
+				echo
+				echo -e "    --root                  Trust one more directory, repeatable."
+				echo
+				echo -e "    --ignore                Ignore one more pattern, repeatable."
+				echo
+
+				return 0
+			;;
+
+			"")
+				# handle empty argument:
+				# use default values specified in function
+
+				:
+			;;
+
+			-*)
+				echo
+				echo -e "Usage: ${text_usage}"
+				echo
+				echo -e "Unknown option: 'ada ${1}':"
+				echo -e "Type 'ada -h' for help and usage information."
+				echo
+
+				return 1
+			;;
+
+			*)
+				name_model="${1}"
+			;;
+
+		esac
+
+		shift
+	done
+
+	# internal values
+
+	# agent options
+
 	option_workspace="--workspace"
 	option_model="--model"
 	option_chat="--chat"
-	keep_alive_agent_default="-1"
-	pattern_keep_alive='"keep_alive"[[:space:]]*:[[:space:]]*"?([^",}[:space:]]+)'
+	option_think="--think"
+	option_save="--save"
+	option_root="--root"
+	option_ignore="--ignore"
+
+	# agent code for refused settings
+
+	code_settings_refused="2"
+
+	# agent settings file
+
 	directory_agent_configuration="${ADA_CONFIG_DIR:-${HOME}/.config/ada}"
 	file_agent_configuration="${directory_agent_configuration}/config.json"
-	name_parameter_threads="num_thread"
+	keep_alive_agent_default="-1"
+
+	# model settings file
+
+	name_service="${name_command}"
 	keyword_parameter="PARAMETER"
 	variable_models="OLLAMA_MODELS"
 	prefix_settings="modelfile"
+	property_environment="Environment"
+
+	# processor threads
+
+	name_parameter_threads="num_thread"
+	label_threads_default="default"
+	count_threads_minimum="0"
+
+	# model pick and details
+
 	suffix_latest=":latest"
 	label_thinking="thinking"
-	label_threads_default="default"
-	option_think="--think"
-	pattern_number="^[0-9]+$"
-	property_environment="Environment"
-	property_pid="MainPID"
-	separator_values=" · "
-	mode_chat="chat"
-	mode_code="code"
-	mode_run="${mode_chat}"
-	state_think="false"
-	count_threads_minimum="1"
-	file_terminal="/dev/tty"
 	index_row_first="1"
+
+	# value patterns
+
+	pattern_keep_alive='"keep_alive"[[:space:]]*:[[:space:]]*"?([^",}[:space:]]+)'
+	pattern_threads='"threads"[[:space:]]*:[[:space:]]*([0-9]+)'
+	pattern_number='^[0-9]+$'
+	pattern_decimal='^[0-9]+(\.[0-9]+)?$'
+	pattern_seconds='^-?[0-9]+$'
+	pattern_duration='^([0-9]+h([0-9]+m)?([0-9]+(\.[0-9]+)?s)?|[0-9]+m([0-9]+(\.[0-9]+)?s)?|[0-9]+(\.[0-9]+)?s)$'
+
+	local list_colors=(
+		auto
+		always
+		never
+	)
+
+	local -A list_profile_kinds=(
+		[threads]="number"
+		[context]="number"
+		[output]="number"
+		[temperature]="decimal"
+		[keep-alive]="duration"
+		[verbosity]="number"
+		[max-steps]="number"
+		[tool-chars]="number"
+		[preview-chars]="number"
+		[warm-up-seconds]="number"
+		[host]="text"
+		[color]="color"
+		[system]="text"
+		[system-file]="text"
+		[prune-at]="decimal"
+		[prune-to]="decimal"
+		[shell-timeout]="number"
+		[shell-output-bytes]="number"
+		[search-timeout]="number"
+		[sandbox-mask-limit]="number"
+		[request-timeout]="number"
+	)
 
 	# server address
 
@@ -127,9 +449,12 @@ ada () {
 	address_default="127.0.0.1:11434"
 	address_server="${OLLAMA_HOST:-${address_default}}"
 	format_payload='{"model":"%s"}'
+	property_pid="MainPID"
 
 	# screen rows
 
+	separator_values=" · "
+	file_terminal="/dev/tty"
 	row_status="1"
 	row_gap="2"
 	row_panel="3"
@@ -151,58 +476,6 @@ ada () {
 	sequence_cursor_restore='\e8'
 	sequence_line_clear='\e[2K'
 
-	while (( $# ))
-	do
-		case "${1}" in
-
-			-c|--code)
-				mode_run="${mode_code}"
-			;;
-
-			-t|--think)
-				state_think="true"
-			;;
-
-			-r|--threads)
-				count_threads="${2}"
-
-				shift
-			;;
-
-			-h|--help)
-				cat <<- EOF
-
-				Usage: ada [option] [-r threads] [model]
-
-				Chat with a local ${name_command} model: the ${name_assistant} model, else the one
-				already in memory, else the newest installed one, or the model named.
-
-				Options:
-
-				-c, --code          Open the [c]oding agent in this folder, under the same
-				                    header and with the same model.
-
-				-t, --think         Let the model [t]hink before it answers.
-
-				-r, --threads       Set the ${name_assistant} model's processor th[r]eads and keep
-				                    the setting in its settings file.
-
-				-h, --help          Show this [h]elp message.
-
-				EOF
-
-				return 0
-			;;
-
-			*)
-				name_model="${1}"
-			;;
-
-		esac
-
-		shift
-	done
-
 	# command path
 
 	path_command="$(command -v "${name_command}")"
@@ -214,21 +487,69 @@ ada () {
 		return 1
 	fi
 
-	# set model threads
+	# check profile values
+
+	for name_setting in "${!list_profile[@]}"
+	do
+		text_setting="${list_profile[${name_setting}]}"
+		kind_setting="${list_profile_kinds[${name_setting}]}"
+		state_valid="true"
+
+		if [ -z "${text_setting}" ]
+		then
+			continue
+		fi
+
+		if [ "${kind_setting}" = "number" ] && [[ ! "${text_setting}" =~ ${pattern_number} ]]
+		then
+			state_valid="false"
+
+		elif [ "${kind_setting}" = "decimal" ] && [[ ! "${text_setting}" =~ ${pattern_decimal} ]]
+		then
+			state_valid="false"
+
+		elif [ "${kind_setting}" = "duration" ] &&
+		     [[ ! "${text_setting}" =~ ${pattern_seconds} ]] &&
+		     [[ ! "${text_setting}" =~ ${pattern_duration} ]]
+		then
+			state_valid="false"
+
+		elif [ "${kind_setting}" = "color" ] && [[ " ${list_colors[*]} " != *" ${text_setting} "* ]]
+		then
+			state_valid="false"
+		fi
+
+		if [ "${state_valid}" = "false" ]
+		then
+			frobulator.err "Setting must be a ${kind_setting}" "[ ${prefix_option}${name_setting} ${text_setting} ]"
+
+			return 1
+		fi
+	done
+
+	# processor threads in range
+
+	count_threads="${list_profile[threads]}"
 
 	if [ -n "${count_threads}" ]
 	then
 		count_threads_maximum="$(nproc)"
 
-		if [[ ! "${count_threads}" =~ ${pattern_number} ]] ||
-		   [ "${count_threads}" -lt "${count_threads_minimum}" ] ||
+		if [ "${count_threads}" -lt "${count_threads_minimum}" ] ||
 		   [ "${count_threads}" -gt "${count_threads_maximum}" ]
 		then
 			frobulator.err "Thread count must be ${count_threads_minimum} to ${count_threads_maximum}" "[ ${count_threads} ]"
 
 			return 1
 		fi
+	fi
 
+	# saved threads in model settings
+
+	if [ "${state_save}" = "true" ] &&
+	   [ -n "${count_threads}" ] &&
+	   [ "${count_threads}" -gt "${count_threads_minimum}" ]
+	then
 		# settings file location
 
 		text_environment="$(systemctl show "${name_service}" --property="${property_environment}" --value 2> "${sink}")"
@@ -326,7 +647,7 @@ ada () {
 		return 1
 	fi
 
-	# chat and code both run in the agent
+	# agent for chat and code
 
 	path_agent="$(type -P "${name_agent}")"
 
@@ -337,7 +658,7 @@ ada () {
 		return 1
 	fi
 
-	# retention from the agent settings - ada sends its own
+	# model retention
 
 	text_keep_alive="${keep_alive_agent_default}"
 
@@ -349,6 +670,11 @@ ada () {
 		then
 			text_keep_alive="${BASH_REMATCH[1]}"
 		fi
+	fi
+
+	if [ -n "${list_profile[keep-alive]}" ]
+	then
+		text_keep_alive="${list_profile[keep-alive]}"
 	fi
 
 	if [ -n "${text_keep_alive}" ]
@@ -365,7 +691,7 @@ ada () {
 		list_think=("${option_think}=${state_think}")
 	fi
 
-	# model thread count
+	# thread count shown
 
 	count_threads_model="${label_threads_default}"
 
@@ -376,6 +702,45 @@ ada () {
 			count_threads_model="${text_value}"
 		fi
 	done <<< "${text_details}"
+
+	if [[ "${text_agent_configuration}" =~ ${pattern_threads} ]] &&
+	   [ "${BASH_REMATCH[1]}" -gt "${count_threads_minimum}" ]
+	then
+		count_threads_model="${BASH_REMATCH[1]}"
+	fi
+
+	if [ -n "${count_threads}" ] &&
+	   [ "${count_threads}" -gt "${count_threads_minimum}" ]
+	then
+		count_threads_model="${count_threads}"
+	fi
+
+	# profile settings passed on
+
+	for name_setting in "${!list_profile[@]}"
+	do
+		text_setting="${list_profile[${name_setting}]}"
+
+		if [ -n "${text_setting}" ]
+		then
+			list_arguments+=("${prefix_option}${name_setting}=${text_setting}")
+		fi
+	done
+
+	for entry_list in "${list_roots[@]}"
+	do
+		list_arguments+=("${option_root}=${entry_list}")
+	done
+
+	for entry_list in "${list_ignores[@]}"
+	do
+		list_arguments+=("${option_ignore}=${entry_list}")
+	done
+
+	if [ "${state_save}" = "true" ]
+	then
+		list_arguments+=("${option_save}")
+	fi
 
 	# draw status and panel
 
@@ -392,7 +757,7 @@ ada () {
 
 	pid_status="$(ada_status_follow > "${file_terminal}" 2> "${sink}" & echo "${!}")"
 
-	# the agent warms the model up itself - chat leaves out the tools and the folder
+	# run mode
 
 	list_mode=("${option_chat}")
 
@@ -401,7 +766,14 @@ ada () {
 		list_mode=("${option_workspace}" "${PWD}")
 	fi
 
-	command "${name_agent}" "${list_mode[@]}" "${option_model}" "${name_model}" "${list_think[@]}"
+	command "${name_agent}"	\
+		"${list_mode[@]}"	\
+		"${option_model}"	\
+		"${name_model}"		\
+		"${list_think[@]}"	\
+							"${list_arguments[@]}"
+
+	status_agent="${?}"
 
 	kill "${pid_status}" 2> "${sink}"
 
@@ -409,7 +781,12 @@ ada () {
 
 	printf "${sequence_scroll_reset}"
 
-	clear
+	# refused settings stay readable
+
+	if [ "${status_agent}" -ne "${code_settings_refused}" ]
+	then
+		clear
+	fi
 
 }
 
@@ -419,19 +796,33 @@ ada_retention_describe () {
 
 	# use to describe an ollama keep-alive value
 
+	# keep-alive value
+
 	local value_keep_alive="${1}"
+
+	# description labels
+
 	local label_forever="kept forever"
 	local label_each="unloads after each answer"
 	local label_unloads="unloads"
 	local label_after="after use"
+
+	# value patterns
+
 	local pattern_negative="^-"
 	local pattern_seconds="^[0-9]+$"
 	local pattern_duration="^([0-9]+h)?([0-9]+m)?([0-9]+)?(\\.[0-9]+)?s?$"
+
+	# time units
+
 	local seconds_hour="3600"
 	local seconds_minute="60"
 	local count_hours="0"
 	local count_minutes="0"
 	local count_seconds="0"
+
+	# description parts
+
 	local text_part
 	local text_duration=""
 
@@ -506,19 +897,27 @@ ada_status_draw () {
 
 	# use to draw the status line
 
+	# status labels
+
 	local label_loading="Loading model"
 	local label_chatting="Chatting with model"
 	local label_coding="Coding with model"
 	local label_status="${label_loading}"
-	local character_rule="─"
+
+	# terminal size
+
 	local text_size
 	local count_rows
 	local count_columns
+
+	# status line fitting
+
+	local character_rule="─"
+	local character_rule_pair="──"
+	local pattern_escape=$'\e''(\[[0-9;]*m|\(B)'
 	local text_line
 	local text_visible
 	local count_excess
-	local character_rule_pair="──"
-	local pattern_escape=$'\e''(\[[0-9;]*m|\(B)'
 
 	if [ "${state_loaded}" = "true" ] && [ "${mode_run}" = "${mode_code}" ]
 	then
@@ -538,7 +937,7 @@ ada_status_draw () {
 	count_columns="${text_size##* }"
 	text_line="$(frobulator.llm "${label_status}" "[ ${name_model} ]")"
 
-	# frobulator never lays out under 80 columns - the rule gives up the difference
+	# shorten rule to fit
 
 	text_visible="${text_line}"
 
@@ -556,7 +955,7 @@ ada_status_draw () {
 		(( count_excess -- ))
 	done
 
-	# the session line under the panels divides header and chat
+	# session line under panels
 
 	printf "${sequence_cursor_save}${format_cursor_position}${sequence_line_clear}%s${format_cursor_position}${sequence_line_clear}${format_cursor_position}${sequence_line_clear}${format_scroll_region}${sequence_cursor_restore}" \
 		"${row_status}" \
@@ -577,55 +976,67 @@ ada_panel_update () {
 
 	# use to gather the panel values
 
+	# panel labels
+
 	local label_model="Model"
-	local label_memory="Memory"
 	local label_context="Context"
+	local label_memory="Memory"
 	local label_processor="Processor"
 	local label_system="System"
 	local label_server="Server"
 	local label_session="Session"
+
+	# value words
+
 	local label_tokens="tokens"
 	local label_threads="threads"
 	local label_load="load"
 	local label_memory_used="memory"
-	local label_unloads="unloads in"
-	local label_forever="kept forever"
 	local label_loaded="loaded"
 	local label_unloaded="not loaded"
 	local label_server_down="server not answering"
+
+	# retention words
+
+	local label_unloads="unloads in"
+	local label_forever="kept forever"
 	local label_default="unloads 5 minutes after use (default)"
+	local text_forever="Forever"
+	local suffix_until=" from now"
+
+	# processor names
+
 	local name_processor="CPU"
 	local name_graphics="GPU"
 	local name_shared="${name_processor}/${name_graphics}"
-	local text_forever="Forever"
-	local suffix_until=" from now"
 	local share_none="0%"
+
+	# units and separators
+
 	local unit_share="%"
 	local unit_temperature="°C"
 	local unit_memory="GB"
 	local separator_memory=" / "
-	local key_memory_total="MemTotal:"
-	local key_memory_available="MemAvailable:"
-	local file_processor_stat="/proc/stat"
-	local file_memory="/proc/meminfo"
+
+	# value formats
+
 	local format_tenths="%d.%d"
 	local format_elapsed="%02d:%02d:%02d"
 	local format_label="%-*s%*s%s"
+
+	# unit conversions
+
 	local divisor_degrees="1000"
 	local divisor_memory="1048576"
 	local factor_tenths="10"
 	local factor_percent="100"
+	local factor_kibibyte="1024"
+	local factor_mebibyte="1048576"
 	local seconds_hour="3600"
 	local seconds_minute="60"
-	local padding_label="2"
-	local width_label="0"
-	local share_load="0"
-	local count_memory_total="0"
-	local count_memory_available="0"
-	local text_memory="${label_unloaded}"
-	local count_context
-	local text_until="${text_retention}"
-	local text_context
+
+	# loaded model line
+
 	local text_models
 	local status_models
 	local line_model
@@ -635,9 +1046,20 @@ ada_panel_update () {
 	local unit_size
 	local text_shares
 	local text_processors
+	local count_context
 	local text_rest
 	local share_processor
 	local share_graphics
+
+	# model values
+
+	local text_memory="${label_unloaded}"
+	local text_context
+	local text_until="${text_retention}"
+
+	# processor load
+
+	local file_processor_stat="/proc/stat"
 	local name_stat
 	local count_user
 	local count_nice
@@ -651,83 +1073,140 @@ ada_panel_update () {
 	local stat_idle
 	local delta_total
 	local delta_idle
+	local share_load="0"
 	local count_degrees
 	local text_processor
+
+	# system memory
+
+	local file_memory="/proc/meminfo"
+	local key_memory_total="MemTotal:"
+	local key_memory_available="MemAvailable:"
 	local line_memory
 	local key_memory
 	local value_memory
+	local count_memory_total="0"
+	local count_memory_available="0"
 	local count_memory_used
 	local tenths_used
 	local tenths_total
 	local text_used
 	local text_total
-	local epoch_now
-	local seconds_elapsed
-	local text_elapsed
-	local label
-	local index_label
-	local text_value
+
+	# model memory from the server
+
 	local path_ps="/api/ps"
 	local url_ps="${protocol_server}://${address_server}${path_ps}"
 	local separator_entry='{"name":"'
 	local pattern_size='"size":([0-9]+)'
 	local pattern_vram='"size_vram":([0-9]+)'
-	local name_unit="${name_service}"
-	local pattern_tokens='llama_kv_cache: size =|task\.n_tokens = |stop processing: n_tokens = '
-	local pattern_cache='llama_kv_cache: (size =|.*KV buffer size)'
-	local pattern_cache_size='size = ([0-9]+)[.0-9]* MiB \( *([0-9]+) cells'
-	local pattern_cache_buffer='^llama_kv_cache: +([^ ]+) KV buffer size = +([0-9]+)'
-	local pattern_count_tokens='n_tokens = ([0-9]+)'
-	local name_buffer_processor="CPU"
-	local count_lines_cache="8"
-	local factor_kibibyte="1024"
-	local factor_mebibyte="1048576"
-	local count_bar_rows="${height_panel}"
-	local glyph_memory="█"
-	local glyph_card="▓"
-	local glyph_cache_filled="▒"
-	local glyph_cache_reserved="▒"
-	local glyph_rest="░"
-	local color_memory="${lavender}"
-	local color_card=$'\e[38;5;80m'
-	local color_cache_filled=$'\e[38;5;183m'
-	local color_cache_reserved=$'\e[38;5;60m'
-	local color_rest=$'\e[38;5;237m'
 	local text_ps
 	local entry_ps
 	local name_entry
 	local count_model_size="0"
 	local count_model_vram="0"
+
+	# cache from the server log
+
+	local name_unit="${name_service}"
+	local name_buffer_processor="CPU"
+	local count_lines_cache="8"
+	local pattern_cache='llama_kv_cache: (size =|.*KV buffer size)'
+	local pattern_cache_size='size = ([0-9]+)[.0-9]* MiB \( *([0-9]+) cells'
+	local pattern_cache_buffer='^llama_kv_cache: +([^ ]+) KV buffer size = +([0-9]+)'
+	local line_cache
+	local state_cache_size
+	local key_load
+
+	# tokens in the cache
+
+	local pattern_tokens='llama_kv_cache: size =|task\.n_tokens = |stop processing: n_tokens = '
+	local pattern_count_tokens='n_tokens = ([0-9]+)'
+	local line_log
+	local count_tokens="0"
+
+	# memory bar sizes
+
 	local count_card_total="0"
 	local count_bytes_total
-	local count_cells
 	local count_weights_card
 	local count_weights_memory
 	local count_cache_filled
 	local count_cache_reserved
-	local count_tokens="0"
-	local line_log
-	local line_cache
-	local state_cache_size
-	local key_load
+	local count_cells
+	local count_sum
+	local segment_size
+
+	# memory bar glyphs
+
+	local glyph_memory="█"
+	local glyph_card="▓"
+	local glyph_cache_filled="▒"
+	local glyph_cache_reserved="▒"
+	local glyph_rest="░"
+
+	# memory bar colors
+
+	local color_memory="${lavender}"
+	local color_card=$'\e[38;5;80m'
+	local color_cache_filled=$'\e[38;5;183m'
+	local color_cache_reserved=$'\e[38;5;60m'
+	local color_rest=$'\e[38;5;237m'
+
+	# memory bar drawing
+
+	local count_bar_rows="${height_panel}"
 	local index_bar_row
 	local index_bar_column
 	local index_cell
 	local index_segment
 	local index_segment_last
 	local line_bar
-	local count_sum
-	local segment_size
+
+	# session time
+
+	local epoch_now
+	local seconds_elapsed
+	local text_elapsed
+
+	# label column
+
+	local padding_label="2"
+	local width_label="0"
+	local label
+	local index_label
+	local text_value
+
+	# lines read
 
 	local list_ps=()
 	local list_cache=()
-	local list_segment_sizes=()
-	local list_segment_limits=()
-	local list_segment_glyphs=("${glyph_memory}" "${glyph_card}" "${glyph_cache_filled}" "${glyph_cache_reserved}" "${glyph_rest}")
-	local list_segment_colors=("${color_memory}" "${color_card}" "${color_cache_filled}" "${color_cache_reserved}" "${color_rest}")
-
 	local list_models=()
 	local list_memory=()
+
+	# memory bar parts
+
+	local list_segment_sizes=()
+	local list_segment_limits=()
+
+	local list_segment_glyphs=(
+		"${glyph_memory}"
+		"${glyph_card}"
+		"${glyph_cache_filled}"
+		"${glyph_cache_reserved}"
+		"${glyph_rest}"
+	)
+
+	local list_segment_colors=(
+		"${color_memory}"
+		"${color_card}"
+		"${color_cache_filled}"
+		"${color_cache_reserved}"
+		"${color_rest}"
+	)
+
+	# panel rows
+
 	local list_values=()
 
 	local list_labels=(
@@ -781,7 +1260,7 @@ ada_panel_update () {
 			text_memory="${label_loaded}${separator_values}${count_size} ${unit_size}${separator_values}${share_processor} ${name_processor}${separator_values}${share_graphics} ${name_graphics}"
 			text_context="${count_context} ${label_tokens}${separator_values}"
 
-			# ollama ps only when no setting says
+			# server list as fallback
 
 			if [ -z "${text_retention}" ] && [ "${text_rest}" = "${text_forever}" ]
 			then
@@ -854,7 +1333,7 @@ ada_panel_update () {
 	printf -v text_used "${format_tenths}" "$(( tenths_used / factor_tenths ))" "$(( tenths_used % factor_tenths ))"
 	printf -v text_total "${format_tenths}" "$(( tenths_total / factor_tenths ))" "$(( tenths_total % factor_tenths ))"
 
-	# memory bar - the model's share of system memory plus the card's own memory
+	# memory bar sizes
 
 	if [ -n "${file_card_total}" ] && [ -r "${file_card_total}" ]
 	then
@@ -888,7 +1367,7 @@ ada_panel_update () {
 		done
 	fi
 
-	# cache size and its card share - read again only when the model loads anew, newest log line first
+	# cache size per model load
 
 	key_load="${count_model_size} ${count_model_vram}"
 
@@ -906,7 +1385,7 @@ ada_panel_update () {
 		do
 			if [[ "${line_cache}" =~ ${pattern_cache_size} ]]
 			then
-				# the next size line belongs to an older load
+				# older load size line
 
 				if [ "${state_cache_size}" = "true" ]
 				then
@@ -923,7 +1402,7 @@ ada_panel_update () {
 			fi
 		done
 
-		# a cache larger than the model is from another one
+		# skip cache from another model
 
 		if [ "${count_cache_bytes}" -gt "${count_model_size}" ]
 		then
@@ -932,7 +1411,7 @@ ada_panel_update () {
 		fi
 	fi
 
-	# tokens in the cache - none since the latest load
+	# tokens in the cache
 
 	if [ "${count_model_size}" -gt 0 ] && [ "${count_cache_cells}" -gt 0 ]
 	then
@@ -980,7 +1459,7 @@ ada_panel_update () {
 
 	list_segment_sizes=("${count_weights_memory}" "${count_weights_card}" "${count_cache_filled}" "${count_cache_reserved}")
 
-	# cell where each part ends, rounded to the nearest cell
+	# segment end cells
 
 	count_cells=$(( count_bar_columns * count_bar_rows ))
 	count_sum="0"
@@ -1000,7 +1479,7 @@ ada_panel_update () {
 
 	list_segment_limits+=("${count_cells}")
 
-	# rows from the bottom up, each row left to right
+	# bar rows bottom up
 
 	list_bar=()
 
@@ -1064,7 +1543,7 @@ ada_panel_update () {
 
 	width_label=$(( width_label + padding_label ))
 
-	# values right aligned to the widest so far
+	# values right aligned
 
 	for text_value in "${list_values[@]}"
 	do
@@ -1078,7 +1557,7 @@ ada_panel_update () {
 
 	for index_label in "${!list_labels[@]}"
 	do
-		# padding by characters - printf counts bytes
+		# pad by characters
 
 		text_value="${list_values[index_label]}"
 
@@ -1093,13 +1572,19 @@ ada_panel_draw () {
 
 	# use to draw the critter and panel
 
+	# terminal width
+
+	local count_columns="${size_last##* }"
+	local column_right="${count_columns}"
+
+	# critter
+
 	local width_critter="15"
 	local width_gap_critter="1"
-	local padding_shrink="   "
-	local marker_cut="${marker_elp:-...}"
-	local width_cut
-	local padding_shrunk="  "
-	local count_shrink
+	local column_frame_minimum=$(( width_critter + width_gap_critter + 1 ))
+
+	# frame glyphs
+
 	local width_frame_inner="3"
 	local frame_top_left="⎡"
 	local frame_top_right="⎤"
@@ -1107,21 +1592,30 @@ ada_panel_draw () {
 	local frame_middle_right="⎥"
 	local frame_bottom_left="⎣"
 	local frame_bottom_right="⎦"
-	local count_columns="${size_last##* }"
-	local column_frame_minimum=$(( width_critter + width_gap_critter + 1 ))
+
+	# panel placement
+
 	local index_last=$(( height_panel - 1 ))
 	local column_frame
 	local column_text
 	local width_text
-	local index_line
-	local row_current
-	local frame_left
-	local frame_right
-	local line_panel
-	local text_part
-	local text_output
+
+	# narrow terminal shrinking
+
+	local padding_shrink="   "
+	local padding_shrunk="  "
+	local marker_cut="${marker_elp:-...}"
+	local width_cut
+	local count_shrink
+
+	# cheatsheet views
+
 	local count_ticks_view="40"
 	local count_views="2"
+	local index_view
+
+	# cheatsheet placement
+
 	local width_gap_sheet="1"
 	local padding_command="2"
 	local width_command="0"
@@ -1130,19 +1624,35 @@ ada_panel_draw () {
 	local column_sheet
 	local column_sheet_text
 	local column_sheet_right
-	local index_view
 	local text_command
 	local text_description
 	local line_sheet
+
+	# memory bar placement
+
 	local width_bar_frames="4"
 	local width_bar_block="0"
 	local width_gap_bar="1"
 	local column_bar
 	local column_bar_text
-	local column_right="${count_columns}"
 	local state_bar="false"
 
+	# row output
+
+	local index_line
+	local row_current
+	local frame_left
+	local frame_right
+	local line_panel
+	local text_part
+	local text_output
+
+	# critter lines
+
 	local list_critter=()
+
+	# cheatsheet lines
+
 	local list_sheet=()
 	local list_commands_first=()
 	local list_commands_second=()
@@ -1151,7 +1661,7 @@ ada_panel_draw () {
 	local list_commands_view=()
 	local list_descriptions_view=()
 
-	# cheatsheet - each row alternates between its own two commands, descriptions right aligned
+	# cheatsheet rows
 
 	if [ "${mode_run}" = "${mode_code}" ]
 	then
@@ -1236,7 +1746,7 @@ ada_panel_draw () {
 		"${list_legs[${state_legs}]}"
 	)
 
-	# right aligned, as wide as the widest line so far
+	# panel right aligned
 
 	for line_panel in "${list_panel[@]}"
 	do
@@ -1246,7 +1756,7 @@ ada_panel_draw () {
 		fi
 	done
 
-	# memory bar at the right edge, dropped before the panel shrinks
+	# memory bar at right edge
 
 	if [ "${#list_bar[@]}" -gt 0 ]
 	then
@@ -1272,7 +1782,7 @@ ada_panel_draw () {
 	column_text=$(( column_frame + 2 ))
 	width_text=$(( column_right - column_frame - width_frame_inner ))
 
-	# cheatsheet left of the panel, only when both fit
+	# cheatsheet left of panel
 
 	column_sheet_right=$(( column_frame - width_gap_sheet - 1 ))
 	column_sheet=$(( column_sheet_right - width_sheet - width_frame_inner ))
@@ -1312,7 +1822,7 @@ ada_panel_draw () {
 
 		line_panel="${list_panel[index_line]}"
 
-		# narrow terminal - padding before the value goes first
+		# narrow terminal padding
 
 		count_shrink=$(( ${#line_panel} - width_text ))
 
@@ -1323,7 +1833,7 @@ ada_panel_draw () {
 			(( count_shrink -- ))
 		done
 
-		# still too wide - cut the value and mark the cut
+		# cut value when too wide
 
 		width_cut=$(( width_text - ${#marker_cut} ))
 
@@ -1373,17 +1883,25 @@ ada_server_time () {
 
 	# use to sum server processor time
 
-	local directory_processes="/proc"
-	local name_file_stat="stat"
-	local name_file_children="children"
-	local name_directory_tasks="task"
-	local index_time_user="11"
-	local index_time_system="12"
+	# server process
+
 	local pid_server="${1}"
 	local pid_process
+
+	# process files
+
+	local directory_processes="/proc"
+	local name_directory_tasks="task"
+	local name_file_children="children"
+	local name_file_stat="stat"
 	local file_children
 	local file_stat
 	local text_stat
+
+	# time fields
+
+	local index_time_user="11"
+	local index_time_system="12"
 	local count_time="0"
 
 	local list_fields=()
@@ -1422,97 +1940,159 @@ ada_status_follow () {
 
 	# use to animate status and panel
 
+	# frame timing
+
 	local delay_frame="0.25"
 	local count_frames_size="2"
 	local count_frames_status="8"
-	local count_time_working="2"
-	local count_ticks_blink="20"
-	local count_ticks_antenna="48"
-	local tick_wiggle_last="2"
-	local key_architecture="architecture"
-	local key_parameters="parameters"
-	local key_quantization="quantization"
-	local path_show="/api/show"
-	local url_show="${protocol_server}://${address_server}${path_show}"
-	local pattern_basename='"general\.basename":"([^"]+)"'
-	local pattern_size_label='"general\.size_label":"([^"]+)"'
-	local payload_show
-	local text_show
-	local directory_thermal="/sys/class/thermal"
-	local pattern_zone="thermal_zone*"
-	local name_file_type="type"
-	local name_file_temperature="temp"
-	local name_zone_package="x86_pkg_temp"
-	local option_version="--version"
-	local format_marker="${sequence_cursor_save}${format_cursor_position}%s%s%s%s%s${sequence_cursor_restore}"
-	local state_loaded="false"
-	local state_loaded_last="false"
-	local state_redraw
-	local state_antenna="up"
-	local state_eyes="open"
-	local state_legs="stand"
 	local count_ticks="0"
-	local index_frame="0"
-	local index_mouth="0"
-	local index_talk="0"
-	local pid_server
-	local index_current
-	local count_frames
-	local count_pattern
 	local remainder_size
 	local remainder_status
-	local remainder_step
-	local remainder_blink
-	local remainder_antenna
+
+	# server work
+
+	local count_time_working="2"
+	local pid_server
 	local time_last
 	local time_current
 	local time_delta
-	local size_last
-	local size_current
+
+	# status marker
+
+	local format_marker="${sequence_cursor_save}${format_cursor_position}%s%s%s%s%s${sequence_cursor_restore}"
+	local index_frame="0"
+	local index_current
+	local count_frames
+
+	# critter animation
+
+	local count_ticks_blink="20"
+	local count_ticks_antenna="48"
+	local tick_wiggle_last="2"
+	local state_antenna="up"
+	local state_eyes="open"
+	local state_legs="stand"
+	local index_mouth="0"
+	local index_talk="0"
+	local count_pattern
+	local remainder_step
+	local remainder_blink
+	local remainder_antenna
 	local key_critter
 	local key_critter_last
+
+	# model details
+
+	local key_architecture="architecture"
+	local key_parameters="parameters"
+	local key_quantization="quantization"
 	local key_detail
 	local value_detail
 	local rest_detail
 	local text_architecture
 	local text_parameters
 	local text_quantization
+
+	# model name from the server
+
+	local path_show="/api/show"
+	local url_show="${protocol_server}://${address_server}${path_show}"
+	local pattern_basename='"general\.basename":"([^"]+)"'
+	local pattern_size_label='"general\.size_label":"([^"]+)"'
+	local payload_show
+	local text_show
+
+	# server version
+
+	local option_version="--version"
 	local text_version
-	local text_zone
+
+	# processor temperature sensor
+
+	local directory_thermal="/sys/class/thermal"
+	local pattern_zone="thermal_zone*"
+	local name_file_type="type"
+	local name_file_temperature="temp"
+	local name_zone_package="x86_pkg_temp"
 	local directory_zone
+	local text_zone
 	local file_temperature_cpu
-	local stat_total_last
-	local stat_idle_last
-	local width_panel_widest="0"
-	local width_value_widest="0"
-	local sequence_region_reset='\e[r'
-	local option_columns="cols"
-	local delay_nudge="0.15"
-	local delay_settle="0.25"
-	local count_rows_question="3"
-	local row_input
-	local size_settled
-	local size_nudged
-	local size_check
-	local text_newlines
-	local count_rows_current
-	local count_columns_current
+
+	# graphics card memory
+
 	local directory_cards="/sys/class/drm"
 	local pattern_card="card*"
 	local name_file_card_total="device/mem_info_vram_total"
 	local directory_card
 	local file_card_total
+
+	# panel state
+
+	local state_loaded="false"
+	local state_loaded_last="false"
+	local state_redraw
+	local width_panel_widest="0"
+	local width_value_widest="0"
+	local stat_total_last
+	local stat_idle_last
+
+	# cache and bar state
+
 	local key_load_last
 	local count_cache_bytes="0"
 	local count_cache_card="0"
 	local count_cache_cells="0"
 	local count_bar_columns="22"
 
+	# terminal resize
+
+	local sequence_region_reset='\e[r'
+	local option_columns="cols"
+	local delay_settle="0.25"
+	local delay_nudge="0.15"
+	local count_rows_question="3"
+	local size_last
+	local size_current
+	local size_settled
+	local size_nudged
+	local size_check
+	local count_rows_current
+	local count_columns_current
+	local row_input
+	local text_newlines
+
+	# panel and bar lines
+
 	local list_panel=()
 	local list_bar=()
+
+	# server version lines
+
 	local list_version=()
+
+	# marker frames and mouth pattern
+
 	local list_frames=("${list_ticker_llm_wait[@]}")
-	local list_pattern_mouth=(1 2 1 0 1 2 2 1 0 1 2 1 0 0 0 0 0)
+
+	local list_pattern_mouth=(
+		1
+		2
+		1
+		0
+		1
+		2
+		2
+		1
+		0
+		1
+		2
+		1
+		0
+		0
+		0
+		0
+		0
+	)
 
 	# model details
 
@@ -1532,7 +2112,7 @@ ada_status_follow () {
 		fi
 	done <<< "${text_details}"
 
-	# model name - the metadata names the model, the family stays when it doesn't
+	# model name from metadata
 
 	printf -v payload_show "${format_payload}" "${name_model}"
 
@@ -1566,7 +2146,7 @@ ada_status_follow () {
 		fi
 	done
 
-	# graphics card memory - amd cards report it to the kernel
+	# graphics card memory
 
 	for directory_card in "${directory_cards}"/${pattern_card}
 	do
@@ -1620,7 +2200,7 @@ ada_status_follow () {
 
 			if [ "${size_current}" != "${size_last}" ]
 			then
-				# a maximize or a drag resizes in steps - wait for the last one
+				# wait for resize to settle
 
 				size_settled=""
 
@@ -1636,7 +2216,7 @@ ada_status_follow () {
 				size_last="${size_current}"
 				state_redraw="true"
 
-				# the terminal rewraps old header lines into the chat area - the screen goes to history, nothing is erased
+				# push screen to history
 
 				count_rows_current="${size_current%% *}"
 
@@ -1644,7 +2224,7 @@ ada_status_follow () {
 
 				text_newlines="${text_newlines// /$'\n'}"
 
-				# the input line goes under the header, leaving room for the question lines above it - the terminal may have moved the cursor to the bottom
+				# input line under header
 
 				row_input=$(( row_chat + count_rows_question ))
 
@@ -1652,7 +2232,7 @@ ada_status_follow () {
 
 				ada_status_draw
 
-				# a one column nudge makes the foreground line editor repaint its input line - it ignores a resize signal without a size change
+				# nudge width for repaint
 
 				count_columns_current="${size_current##* }"
 
@@ -1662,7 +2242,7 @@ ada_status_follow () {
 
 				sleep "${delay_nudge}"
 
-				# the width goes back only when the terminal did not resize meanwhile - a newer size is kept and redrawn on the next pass
+				# restore width if unchanged
 
 				size_check="$(stty size 2> "${sink}" < "${file_terminal}")"
 
@@ -1769,30 +2349,78 @@ ada_complete () {
 
 	# use to complete options and models
 
+	# command names
+
 	local name_command="ollama"
+	local name_function="ada"
 	local index_row_first="1"
+
+	# options taking a path
+
+	local option_root="--root"
+	local option_file="--system-file"
+
+	# options from the help
+
+	local option_help="--help"
 	local prefix_option="-"
+	local separator_option=","
+	local count_words_option="2"
+	local pattern_option='^--[a-z][a-z-]*$'
+	local line_help
+	local word_help
+
+	# words on the line
+
 	local text_line="${COMP_LINE:0:COMP_POINT}"
 	local word_current="${text_line##* }"
+	local text_before="${text_line% *}"
+	local word_previous="${text_before##* }"
 	local prefix_colon="${word_current%"${word_current##*:}"}"
+
+	# models installed
+
 	local line_model
 	local name_model
 	local text_rest
 
 	local list_lines=()
 	local list_models=()
-
-	local list_options=(
-		--code
-		--think
-		--threads
-		--help
-	)
+	local list_help=()
+	local list_words=()
+	local list_options=()
 
 	COMPREPLY=()
 
-	if [ "${word_current:0:${#prefix_option}}" = "${prefix_option}" ]
+	# paths, options or models
+
+	if [ "${word_previous}" = "${option_root}" ]
 	then
+		mapfile -t COMPREPLY < <(compgen -d -- "${word_current}")
+
+	elif [ "${word_previous}" = "${option_file}" ]
+	then
+		mapfile -t COMPREPLY < <(compgen -f -- "${word_current}")
+
+	elif [ "${word_current:0:${#prefix_option}}" = "${prefix_option}" ]
+	then
+		mapfile -t list_help < <("${name_function}" "${option_help}" 2> "${sink}")
+
+		for line_help in "${list_help[@]}"
+		do
+			read -r -a list_words <<< "${line_help}"
+
+			for word_help in "${list_words[@]:0:count_words_option}"
+			do
+				word_help="${word_help%"${separator_option}"}"
+
+				if [[ "${word_help}" =~ ${pattern_option} ]]
+				then
+					list_options+=("${word_help}")
+				fi
+			done
+		done
+
 		mapfile -t COMPREPLY < <(compgen -W "${list_options[*]}" -- "${word_current}")
 	else
 		mapfile -t list_lines < <(command "${name_command}" list 2> "${sink}")
