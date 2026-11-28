@@ -180,7 +180,7 @@ directory_files="$(ls -d /media/[fF]iles 2> "${sink}")"
 
 if [ -n "${directory_home}" ]
 then
-	alias 'hd'='cd "${HOME}"'
+	alias 'home'='cd "${HOME}"'
 fi
 
 unset directory_home
@@ -194,14 +194,14 @@ unset directory_media
 
 if [ -n "${directory_external}" ]
 then
-	alias 'ex'='cd /media/[eE]xternal'
+	alias 'external'='cd /media/[eE]xternal'
 fi
 
 unset directory_external
 
 if [ -n "${directory_internal}" ]
 then
-	alias 'in'='cd /media/[iI]nternal'
+	alias 'internal'='cd /media/[iI]nternal'
 fi
 
 unset directory_internal
@@ -226,8 +226,8 @@ then
 	alias 'gp'='git pull'
 	alias 'ga'='git add -A'
 	alias 'gm'="git commit -a -m ${1}"
-	alias 'gs'='git push'
-	alias 'gu'='ga && gm "Code & Features Update" && gs'
+	alias 'gt'='git push'
+	alias 'gu'='ga && gm "Code & Features Update" && gt'
 	alias 'gn'='git ls-files | xargs cat | wc -l'
 fi
 
@@ -279,7 +279,7 @@ then
 	alias 'clean'="${prefix_apt_get}apt-get clean"
 	alias 'distribution-upgrade'="${prefix_apt_get}apt-get dist-upgrade"
 	alias 'download'="${prefix_apt_get}apt-get download"
-	alias 'install'="${prefix_apt_get}apt-get install --no-install-recommends --no-upgrade"
+	alias 'add'="${prefix_apt_get}apt-get install --no-install-recommends --no-upgrade"
 	alias 'purge'="${prefix_apt_get}apt-get purge"
 	alias 'reinstall'="${prefix_apt_get}apt-get reinstall"
 	alias 'repair'="${prefix_apt_get}apt-get -f install"
@@ -311,7 +311,7 @@ then
 	alias 'depend'="${prefix_apt_cache}apt-cache depends"
 	alias 'reverse'="${prefix_apt_cache}apt-cache rdepends"
 	alias 'search'="${prefix_apt_cache}apt-cache search"
-	alias 'status'="${prefix_apt_cache}apt-cache stats"
+	alias 'statistics'="${prefix_apt_cache}apt-cache stats"
 fi
 
 unset command_apt_cache
@@ -327,8 +327,8 @@ if [ -n "${command_sudo}" ] && [ -n "${command_systemctl}" ]
 then
 	alias 'start'='sudo systemctl start'
 	alias 'stop'='sudo systemctl stop'
-	alias 'enable'='sudo systemctl enable'
-	alias 'disable'='sudo systemctl disable'
+	alias 'service-enable'='sudo systemctl enable'
+	alias 'service-disable'='sudo systemctl disable'
 	alias 'status'='sudo systemctl status'
 fi
 
@@ -437,7 +437,7 @@ command_command="$(command -v command)"
 
 if [ -n "${command_command}" ]
 then
-	alias 'which'='command -v'
+	alias 'path'='command -v'
 fi
 
 unset command_command
@@ -468,7 +468,7 @@ command_du="$(command -v du)"
 
 if [ -n "${command_du}" ]
 then
-	alias 'size'='du -a -c -h'
+	alias 'sizes'='du -a -c -h'
 	alias 'usage'="du -a -d 1 -h -S --time 2> /dev/null | sed '/total/ [ Total ]/g"
 fi
 
@@ -480,7 +480,7 @@ command_htop="$(command -v htop)"
 
 if [ -n "${command_htop}" ]
 then
-	alias 'top'='htop'
+	alias 'monitor'='htop'
 	alias 'process'='htop -s USER -t'
 fi
 
@@ -492,7 +492,7 @@ command_ls="$(command -v ls)"
 
 if [ -n "${command_ls}" ]
 then
-	alias last='echo ; ls -a -h -l -t | head -11 ; echo'
+	alias 'latest'='echo ; ls -a -h -l -t | head -11 ; echo'
 	fi
 
 # 'mount' and 'column' paths - empty if not installed
@@ -513,7 +513,7 @@ command_nano="$(command -v nano)"
 
 if [ -n "${command_nano}" ]
 then
-	alias 'edit'='nano -c -g -i -l -m -q -D -F -J 80 -T 4'
+	alias 'text'='nano -c -g -i -l -m -q -D -F -J 80 -T 4'
 fi
 
 unset command_nano
@@ -613,7 +613,7 @@ command_shutdown="$(command -v shutdown)"
 
 if [ -n "${command_shutdown}" ]
 then
-	alias 'shutdown'='shutdown -h now'
+	alias 'off'='shutdown -h now'
 fi
 
 unset command_shutdown
