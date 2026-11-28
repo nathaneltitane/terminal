@@ -65,14 +65,14 @@ frobulator.script
 
 # version ──────────────────────────────────────────────────────────────────────
 
-version="2026-10-04"
+version="2026-11-28"
 
 # usage ────────────────────────────────────────────────────────────────────────
 
 # set before the help text
 
 option_install="install"
-directory_default="/media/internal/LLM/claude"
+directory_default="/media/internal/LLM/"
 
 while (( $# ))
 do
@@ -135,8 +135,13 @@ done
 
 # variables ────────────────────────────────────────────────────────────────────
 
-name_claude=".claude"
+name_claude="claude"
 name_json=".claude.json"
+name_config=".config"
+name_link="claude"
+name_environment="environment.d"
+name_file_environment="claude.conf"
+name_variable="CLAUDE_CONFIG_DIR"
 name_process="claude"
 label_code="claude code"
 prefix_option="-"
@@ -147,11 +152,6 @@ count_wait="5"
 signal_kill="9"
 delay_check="1"
 
-list_items=(
-	"${name_claude}"
-	"${name_json}"
-)
-
 url_install="https://claude.ai/install.sh"
 
 # defaults ─────────────────────────────────────────────────────────────────────
@@ -160,6 +160,14 @@ if [ -z "${directory_storage}" ]
 then
 	directory_storage="${directory_default}"
 fi
+
+# configuration linked into the user configuration directory - claude code finds it through its variable
+
+directory_config="${HOME}/${name_config}"
+directory_claude="${directory_config}/${name_link}"
+directory_storage_claude="${directory_storage}/${name_claude}"
+directory_environment="${directory_config}/${name_environment}"
+file_environment="${directory_environment}/${name_file_environment}"
 
 # validate arguments
 
@@ -259,51 +267,85 @@ claude_install () {
 	frobulator.scs "Installed" "[ ${label_code} ]"
 }
 
+claude_merge () {
+
+	local path_old="${1}"
+	local path_storage="${2}"
+
+	# nothing to merge
+
+	if [ ! -e "${path_old}" ] && [ ! -L "${path_old}" ]
+	then
+		return 0
+	fi
+
+	# add missing files to storage: stored files win - links into storage only need removing
+
+	if [ ! "${path_old}" -ef "${path_storage}" ]
+	then
+		if [ -d "${path_old}" ]
+		then
+			cp --archive --no-clobber "${path_old}${suffix_contents}" "${path_storage}/" 2> "${sink}"
+
+		elif [ -f "${path_old}" ] && [ ! -e "${path_storage}" ]
+		then
+			cp --preserve "${path_old}" "${path_storage}"
+		fi
+
+		if [ ! -e "${path_storage}" ]
+		then
+			frobulator.err "Unable to merge into storage" "[ ${path_old} ]"
+
+			return 1
+		fi
+	fi
+
+	# move replaced item to trash
+
+	gio trash "${path_old}"
+
+	frobulator.fail "Unable to move to trash" "[ ${path_old} ]" || return
+
+	frobulator.inf "Moved to trash" "[ ${path_old} ]"
+}
+
 claude_link () {
 
-	local item="${1}"
-	local path_item_home="${HOME}/${item}"
-	local path_item_storage="${directory_storage}/${item}"
+	# settings file kept inside the configuration directory - stored copy wins over the home one
+
+	claude_merge "${directory_storage}/${name_json}" "${directory_storage_claude}/${name_json}" || return
+
+	claude_merge "${HOME}/${name_json}" "${directory_storage_claude}/${name_json}" || return
+
+	# old home directory link
+
+	claude_merge "${HOME}/${name_claude}" "${directory_storage_claude}" || return
 
 	# already linked
 
-	if [ -L "${path_item_home}" ] && [ "${path_item_home}" -ef "${path_item_storage}" ]
+	if [ -L "${directory_claude}" ] && [ "${directory_claude}" -ef "${directory_storage_claude}" ]
 	then
-		frobulator.inf "Already linked" "[ ${item} ]"
+		frobulator.inf "Already linked" "[ ${directory_claude} ]"
 
 		return 0
 	fi
 
-	if [ -e "${path_item_home}" ] || [ -L "${path_item_home}" ]
-	then
-		# add missing files to storage: stored files win
+	claude_merge "${directory_claude}" "${directory_storage_claude}" || return
 
-		if [ -d "${path_item_home}" ] && [ ! -L "${path_item_home}" ]
-		then
-			cp --archive --no-clobber "${path_item_home}${suffix_contents}" "${path_item_storage}/" 2> "${sink}"
+	frobulator.link "${directory_storage}" "${directory_config}" "${name_claude}" "${name_link}"
+}
 
-		elif [ -f "${path_item_home}" ] && [ ! -L "${path_item_home}" ] && [ ! -e "${path_item_storage}" ]
-		then
-			cp --preserve "${path_item_home}" "${path_item_storage}"
-		fi
+claude_environment () {
 
-		if [ ! -e "${path_item_storage}" ]
-		then
-			frobulator.err "Unable to merge into storage" "[ ${item} ]"
+	# desktop session variable - terminals also get it from bash-configuration
 
-			return 1
-		fi
+	frobulator.directory "${directory_config}" "${name_environment}"
 
-		# move replaced item to trash
+	echo "${name_variable}=${directory_claude}" > "${file_environment}"
 
-		gio trash "${path_item_home}"
+	chown "${USER}:" "${directory_environment}" "${file_environment}"
 
-		frobulator.fail "Unable to move to trash" "[ ${path_item_home} ]" || return
-
-		frobulator.inf "Moved to trash" "[ ${path_item_home} ]"
-	fi
-
-	frobulator.link "${directory_storage}" "${HOME}" "${item}"
+	frobulator.inf "Configured" "[ ${name_variable}=${directory_claude} ]"
 }
 
 # update ───────────────────────────────────────────────────────────────────────
@@ -324,6 +366,10 @@ list=()
 
 # configuration ────────────────────────────────────────────────────────────────
 
+# installer writes into the configuration directory
+
+export ${name_variable}="${directory_claude}"
+
 if [ "${option}" = "${option_install}" ]
 then
 	claude_install
@@ -331,10 +377,11 @@ then
 	frobulator.complete halt
 fi
 
-for item in "${list_items[@]}"
-do
-	claude_link "${item}"
-done
+claude_link
+
+frobulator.fail "Unable to link" "[ ${directory_claude} ]" || exit 1
+
+claude_environment
 
 frobulator.result "${script}"
 

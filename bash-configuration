@@ -496,6 +496,12 @@ unset list_path_android
 
 PATH="${PATH}"
 
+# configuration ────────────────────────────────────────────────────────────────
+
+# claude code settings live in the user configuration directory - linked by utility-claude-link
+
+export CLAUDE_CONFIG_DIR="${HOME}/.config/claude"
+
 # aliases ──────────────────────────────────────────────────────────────────────
 
 if [ -d "${directory_aliases}" ]

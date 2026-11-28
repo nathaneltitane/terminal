@@ -8,6 +8,7 @@ clo () {
 
 	local path_command
 	local name_command
+	local directory_config
 	local directory_projects
 	local command_search_list
 	local file_session
@@ -34,6 +35,7 @@ clo () {
 
 	name_command="claude"
 	name_projects="projects"
+	directory_config="${CLAUDE_CONFIG_DIR:-${HOME}/.config/${name_command}}"
 	pattern_session="*.jsonl"
 	format_search='%T@ %p\n'
 	extension_session=".jsonl"
@@ -78,7 +80,11 @@ clo () {
 		return 1
 	fi
 
-	directory_projects="${HOME}/.${name_command}/${name_projects}"
+	# configuration directory passed on so terminals opened before the variable existed still find it
+
+	export CLAUDE_CONFIG_DIR="${directory_config}"
+
+	directory_projects="${directory_config}/${name_projects}"
 
 	if [ ! -d "${directory_projects}" ]
 	then

@@ -23,6 +23,17 @@ ollama () {
 
 	local list_arguments=("${@}")
 
+	# client settings linked into the user configuration directory - ollama only looks in home,
+	# so home becomes the storage directory holding the linked settings
+
+	local directory_settings="${HOME}/.config/ollama"
+	local directory_home="${HOME}"
+
+	if [ -L "${directory_settings}" ] && [ -d "${directory_settings}" ]
+	then
+		directory_home="$(dirname -- "$(readlink --canonicalize -- "${directory_settings}")")"
+	fi
+
 	# first word swapped when it is a readable name
 
 	if [ -n "${1}" ] && [ -n "${list_names[${1}]}" ]
@@ -30,7 +41,7 @@ ollama () {
 		list_arguments[0]="${list_names[${1}]}"
 	fi
 
-	command ollama "${list_arguments[@]}"
+	HOME="${directory_home}" command ollama "${list_arguments[@]}"
 
 }
 
