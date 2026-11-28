@@ -135,7 +135,7 @@ done
 
 # variables ────────────────────────────────────────────────────────────────────
 
-name_claude="claude"
+name_legacy=".claude"
 name_json=".claude.json"
 name_config=".config"
 name_link="claude"
@@ -165,7 +165,8 @@ fi
 
 directory_config="${HOME}/${name_config}"
 directory_claude="${directory_config}/${name_link}"
-directory_storage_claude="${directory_storage}/${name_claude}"
+directory_storage_parent="$(dirname -- "${directory_storage}")"
+name_storage="$(basename -- "${directory_storage}")"
 directory_environment="${directory_config}/${name_environment}"
 file_environment="${directory_environment}/${name_file_environment}"
 
@@ -177,9 +178,9 @@ then
 
 	exit 1
 
-elif [ ! -d "${directory_storage}/${name_claude}" ]
+elif [ ! -d "${directory_storage}" ]
 then
-	frobulator.err "Configuration not found" "[ ${directory_storage}/${name_claude} ]"
+	frobulator.err "Configuration not found" "[ ${directory_storage} ]"
 
 	exit 1
 fi
@@ -311,28 +312,26 @@ claude_merge () {
 
 claude_link () {
 
-	# settings file kept inside the configuration directory - stored copy wins over the home one
+	# storage holds the configuration directly - old nested and home copies merged in, stored files win
 
-	claude_merge "${directory_storage}/${name_json}" "${directory_storage_claude}/${name_json}" || return
+	claude_merge "${directory_storage}/${name_legacy}" "${directory_storage}" || return
 
-	claude_merge "${HOME}/${name_json}" "${directory_storage_claude}/${name_json}" || return
+	claude_merge "${HOME}/${name_json}" "${directory_storage}/${name_json}" || return
 
-	# old home directory link
-
-	claude_merge "${HOME}/${name_claude}" "${directory_storage_claude}" || return
+	claude_merge "${HOME}/${name_legacy}" "${directory_storage}" || return
 
 	# already linked
 
-	if [ -L "${directory_claude}" ] && [ "${directory_claude}" -ef "${directory_storage_claude}" ]
+	if [ -L "${directory_claude}" ] && [ "${directory_claude}" -ef "${directory_storage}" ]
 	then
 		frobulator.inf "Already linked" "[ ${directory_claude} ]"
 
 		return 0
 	fi
 
-	claude_merge "${directory_claude}" "${directory_storage_claude}" || return
+	claude_merge "${directory_claude}" "${directory_storage}" || return
 
-	frobulator.link "${directory_storage}" "${directory_config}" "${name_claude}" "${name_link}"
+	frobulator.link "${directory_storage_parent}" "${directory_config}" "${name_storage}" "${name_link}"
 }
 
 claude_environment () {
