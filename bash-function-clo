@@ -52,6 +52,17 @@ clo () {
 
 	directory_config_default="${HOME}/${name_config}/${name_command}"
 	directory_config="${CLAUDE_CONFIG_DIR:-${directory_config_default}}"
+	directory_projects="${directory_config}/${name_projects}"
+	status_background="${state_background_default}"
+
+	command_search_list=(
+		find
+		"${directory_projects}"
+		-name
+		"${pattern_session}"
+		-printf
+		"${format_search}"
+	)
 
 	# claude configuration directory
 
@@ -89,16 +100,12 @@ clo () {
 		return 1
 	fi
 
-	directory_projects="${directory_config}/${name_projects}"
-
 	if [ ! -d "${directory_projects}" ]
 	then
 		frobulator.wrn "No session history found."
 
 		return 1
 	fi
-
-	command_search_list=(find "${directory_projects}" -name "${pattern_session}" -printf "${format_search}")
 
 	file_session=$("${command_search_list[@]}" 2>"${sink}" | sort --reverse --numeric-sort | head --lines=1 | cut --delimiter=' ' --fields=2-)
 
@@ -120,8 +127,6 @@ clo () {
 
 	unset kind_agent
 	unset id_agent
-
-	status_background="${state_background_default}"
 
 	while IFS= read -r line_agent
 	do
