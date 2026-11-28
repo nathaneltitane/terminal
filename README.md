@@ -125,7 +125,7 @@ Kept: home directories, themes, the boot theme, drive mounts and every package.
 
 Terminal's scripts are written for [GNU Bash](https://www.gnu.org/software/bash/).
 
-Terminal is related to [Frobulator](https://github.com/nathaneltitane/frobulator), the shell scripting function library behind every Terminal script, [Dextop](https://github.com/nathaneltitane/dextop), a Linux based workstation for Android that downloads its container images from Terminal, and [ADA](https://github.com/nathaneltitane/ada), the local coding agent that the ada shell function opens.
+Terminal is related to [Frobulator](https://github.com/nathaneltitane/frobulator), the shell scripting function library behind every Terminal script, [Dextop](https://github.com/nathaneltitane/dextop), a Linux based workstation for Android that downloads its container images from Terminal, and [ADA](https://github.com/nathaneltitane/ada), the local autonomous development agent that keeps your code on your machine, which the `ada` shell function opens for chatting and `ada --code` for coding.
 
 ---
 
