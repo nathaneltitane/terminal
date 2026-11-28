@@ -6,6 +6,13 @@
 
 ollama () {
 
+	local name_config=".config"
+	local name_process="ollama"
+	local directory_settings="${HOME}/${name_config}/${name_process}"
+	local directory_home="${HOME}"
+
+	local directory_storage
+
 	# readable names for the short commands and flags
 
 	local -A list_names=(
@@ -23,15 +30,14 @@ ollama () {
 
 	local list_arguments=("${@}")
 
-	# client settings linked into the user configuration directory - ollama only looks in home,
-	# so home becomes the storage directory holding the linked settings
+	# settings storage as home
 
-	local directory_settings="${HOME}/.config/ollama"
-	local directory_home="${HOME}"
-
-	if [ -L "${directory_settings}" ] && [ -d "${directory_settings}" ]
+	if [ -L "${directory_settings}" ] &&
+	   [ -d "${directory_settings}" ]
 	then
-		directory_home="$(dirname -- "$(readlink --canonicalize -- "${directory_settings}")")"
+		directory_storage="$(readlink --canonicalize -- "${directory_settings}")"
+
+		directory_home="$(dirname -- "${directory_storage}")"
 	fi
 
 	# first word swapped when it is a readable name

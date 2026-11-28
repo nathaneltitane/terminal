@@ -161,7 +161,7 @@ then
 	directory_storage="${directory_default}"
 fi
 
-# configuration linked into the user configuration directory - claude code finds it through its variable
+# configuration paths
 
 directory_config="${HOME}/${name_config}"
 directory_claude="${directory_config}/${name_link}"
@@ -280,7 +280,7 @@ claude_merge () {
 		return 0
 	fi
 
-	# add missing files to storage: stored files win - links into storage only need removing
+	# add missing files to storage
 
 	if [ ! "${path_old}" -ef "${path_storage}" ]
 	then
@@ -312,7 +312,7 @@ claude_merge () {
 
 claude_link () {
 
-	# storage holds the configuration directly - old nested and home copies merged in, stored files win
+	# merge old copies into storage
 
 	claude_merge "${directory_storage}/${name_legacy}" "${directory_storage}" || return
 
@@ -336,7 +336,7 @@ claude_link () {
 
 claude_environment () {
 
-	# desktop session variable - terminals also get it from bash-configuration
+	# desktop session variable
 
 	frobulator.directory "${directory_config}" "${name_environment}"
 
@@ -365,7 +365,7 @@ list=()
 
 # configuration ────────────────────────────────────────────────────────────────
 
-# installer writes into the configuration directory
+# configuration directory variable
 
 export ${name_variable}="${directory_claude}"
 

@@ -209,12 +209,14 @@ url_model="https://ollama.com/install.sh"
 
 directory="${directory:-${directory_default}}"
 directory_models="${directory}/${label}/${process}"
-name_settings="${prefix_hidden}${process}"
+name_settings="configuration"
+name_lookup="${prefix_hidden}${process}"
 name_config="${prefix_hidden}config"
 directory_settings="${directory_models}/${name_settings}"
+directory_settings_lookup="${directory_models}/${name_lookup}"
 directory_config="${HOME}/${name_config}"
 directory_settings_home="${directory_config}/${process}"
-directory_settings_legacy="${HOME}/${name_settings}"
+directory_settings_legacy="${HOME}/${name_lookup}"
 file_model="${directory_models}/${prefix_modelfile}${name_assistant}"
 file_override="${directory_systemd}/${service}${suffix_dropin}/${process}${suffix_override}"
 
@@ -387,7 +389,7 @@ then
 
 	# first run moves existing settings - stored settings win, home copy kept aside
 
-	for directory_settings_old in "${directory_settings_legacy}" "${directory_settings_home}"
+	for directory_settings_old in "${directory_settings_lookup}" "${directory_settings_legacy}" "${directory_settings_home}"
 	do
 		if [ -d "${directory_settings_old}" ] && [ ! -L "${directory_settings_old}" ]
 		then
@@ -402,7 +404,7 @@ then
 		fi
 	done
 
-	# old home link moved to trash - settings now linked into the user configuration directory
+	# trash old home link
 
 	if [ -L "${directory_settings_legacy}" ]
 	then
@@ -411,15 +413,33 @@ then
 
 	frobulator.directory "${directory_models}" "${name_settings}"
 
-	# linking again over a directory link would nest a link inside it
+	# trash outdated links
 
-	if [ ! -L "${directory_settings_home}" ] || [ ! "${directory_settings_home}" -ef "${directory_settings}" ]
+	for directory_settings_link in "${directory_settings_lookup}" "${directory_settings_home}"
+	do
+		if [ -L "${directory_settings_link}" ] &&
+		   [ ! "${directory_settings_link}" -ef "${directory_settings}" ]
+		then
+			gio trash "${directory_settings_link}"
+		fi
+	done
+
+	# settings lookup link
+
+	if [ ! -L "${directory_settings_lookup}" ]
+	then
+		frobulator.link "${directory_models}" "${directory_models}" "${name_settings}" "${name_lookup}"
+	fi
+
+	# user configuration link
+
+	if [ ! -L "${directory_settings_home}" ]
 	then
 		frobulator.link "${directory_models}" "${directory_config}" "${name_settings}" "${process}"
 	fi
 
 	chown --recursive "${user_service}:${group_service}" "${directory_settings}"
-	chown --no-dereference "${user_service}:${group_service}" "${directory_settings_home}"
+	chown --no-dereference "${user_service}:${group_service}" "${directory_settings_lookup}" "${directory_settings_home}"
 fi
 
 # gpu permissions
@@ -462,7 +482,7 @@ Environment="OLLAMA_NO_CLOUD=true"
 Environment="OLLAMA_KEEP_ALIVE=-1"
 FILE
 
-# ollama only looks for its settings in home - pointed at the storage directory holding them
+# settings storage as home
 
 if [ "${user_service}" != "${process}" ]
 then

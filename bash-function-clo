@@ -8,6 +8,7 @@ clo () {
 
 	local path_command
 	local name_command
+	local directory_config_default
 	local directory_config
 	local directory_projects
 	local command_search_list
@@ -19,6 +20,7 @@ clo () {
 	local id_agent
 	local status_background
 	local name_projects
+	local name_config
 	local pattern_session
 	local format_search
 	local extension_session
@@ -35,7 +37,7 @@ clo () {
 
 	name_command="claude"
 	name_projects="projects"
-	directory_config="${CLAUDE_CONFIG_DIR:-${HOME}/.config/${name_command}}"
+	name_config=".config"
 	pattern_session="*.jsonl"
 	format_search='%T@ %p\n'
 	extension_session=".jsonl"
@@ -47,6 +49,13 @@ clo () {
 	state_found="true"
 	state_background_default="false"
 	length_session_short="8"
+
+	directory_config_default="${HOME}/${name_config}/${name_command}"
+	directory_config="${CLAUDE_CONFIG_DIR:-${directory_config_default}}"
+
+	# claude configuration directory
+
+	export CLAUDE_CONFIG_DIR="${directory_config}"
 
 	case "${1}" in
 
@@ -79,10 +88,6 @@ clo () {
 
 		return 1
 	fi
-
-	# configuration directory passed on so terminals opened before the variable existed still find it
-
-	export CLAUDE_CONFIG_DIR="${directory_config}"
 
 	directory_projects="${directory_config}/${name_projects}"
 
