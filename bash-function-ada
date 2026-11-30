@@ -67,7 +67,7 @@ ada () {
 	local pattern_duration
 	local code_settings_refused
 
-	# processor threads
+	# execution threads
 
 	local count_threads
 	local count_threads_minimum
@@ -178,7 +178,7 @@ ada () {
 	prefix_option="--"
 	mode_chat="chat"
 	mode_code="code"
-	text_usage="ada [-c] [-t] [-s] [-p prompt] [-n] [-j] [-l] [--resume [id]] [-r threads] [--setting value] [model]"
+	text_usage="ada [-c] [-t] [-s] [-p prompt] [-n] [-j] [-l] [-r [id]] [-e threads] [--setting value] [model]"
 	pattern_session='^[0-9]{8}-[0-9]{6}-'
 
 	# general options
@@ -275,7 +275,7 @@ ada () {
 				state_preload="true"
 			;;
 
-			--resume)
+			-r|--resume)
 				state_resume="true"
 
 				# session named, else the latest
@@ -288,7 +288,7 @@ ada () {
 				fi
 			;;
 
-			-r|--threads)
+			-e|--threads)
 				list_profile[threads]="${2}"
 
 				shift
@@ -368,7 +368,7 @@ ada () {
 				echo
 				echo -e "-l, --preload                      Pre[l]oad the model and exit, as the login service does."
 				echo
-				echo -e "    --resume                       Resume the latest session here, or the session id given."
+				echo -e "-r, --resume                       Load and [r]esume the latest session here, or the session id given."
 				echo
 				echo -e "-h, --help                         Show [h]elp and usage information."
 				echo
@@ -376,7 +376,7 @@ ada () {
 				echo
 				echo -e "Note:                              Set for this run only, on top of the agent settings file. Empty values in the function keep the file's own."
 				echo
-				echo -e "-r, --threads                      Set the processor th[r]eads, 0 keeps the model's own."
+				echo -e "-e, --threads                      Set the [e]xecution threads, 0 keeps the model's own."
 				echo
 				echo -e "    --context                      Set the context window in tokens."
 				echo
@@ -534,7 +534,7 @@ ada () {
 	prefix_settings="modelfile"
 	property_environment="Environment"
 
-	# processor threads
+	# execution threads
 
 	name_parameter_threads="num_thread"
 	label_threads_default="default"
@@ -718,7 +718,7 @@ ada () {
 		fi
 	done
 
-	# processor threads in range
+	# execution threads in range
 
 	count_threads="${list_profile[threads]}"
 
@@ -800,7 +800,7 @@ ada () {
 
 		"${path_command}" stop "${name_assistant}" > "${sink}" 2>&1
 
-		frobulator.scs "Processor threads set" "[ ${name_assistant}${separator_values}${count_threads} ]"
+		frobulator.scs "Execution threads set" "[ ${name_assistant}${separator_values}${count_threads} ]"
 	fi
 
 	# pick model
