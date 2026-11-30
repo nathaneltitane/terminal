@@ -182,10 +182,10 @@ ada () {
 		[temperature]=""
 		[keep-alive]=""
 		[verbosity]=""
-		[max-steps]=""
-		[tool-chars]=""
-		[preview-chars]=""
-		[warm-up-seconds]=""
+		[step-limit]=""
+		[tool-characters]=""
+		[preview-characters]=""
+		[preload-seconds]=""
 		[host]=""
 		[color]=""
 		[system]=""
@@ -231,10 +231,10 @@ ada () {
 			--temperature|			\
 			--keep-alive|			\
 			--verbosity|			\
-			--max-steps|			\
-			--tool-chars|			\
-			--preview-chars|		\
-			--warm-up-seconds|		\
+			--step-limit|			\
+			--tool-characters|		\
+			--preview-characters|	\
+			--preload-seconds|		\
 			--host|					\
 			--color|				\
 			--system|				\
@@ -301,13 +301,13 @@ ada () {
 				echo -e "                            [ 2 ] [ Previews     ]"
 				echo -e "                            [ 3 ] [ Full results ]"
 				echo
-				echo -e "    --max-steps             Set the most tool steps for one request."
+				echo -e "    --step-limit            Set the most tool steps for one request."
 				echo
-				echo -e "    --tool-chars            Set the characters of each tool result the model reads."
+				echo -e "    --tool-characters       Set the characters of each tool result the model reads."
 				echo
-				echo -e "    --preview-chars         Set the characters of each tool result shown at verbosity 2."
+				echo -e "    --preview-characters    Set the characters of each tool result shown at verbosity 2."
 				echo
-				echo -e "    --warm-up-seconds       Set the warm-up countdown in seconds, 0 turns it off."
+				echo -e "    --preload-seconds       Set the preload countdown in seconds, 0 turns it off."
 				echo
 				echo -e "    --host                  Set the ${name_command} server address."
 				echo
@@ -435,10 +435,10 @@ ada () {
 		[temperature]="decimal"
 		[keep-alive]="duration"
 		[verbosity]="number"
-		[max-steps]="number"
-		[tool-chars]="number"
-		[preview-chars]="number"
-		[warm-up-seconds]="number"
+		[step-limit]="number"
+		[tool-characters]="number"
+		[preview-characters]="number"
+		[preload-seconds]="number"
 		[host]="text"
 		[color]="color"
 		[system]="text"
