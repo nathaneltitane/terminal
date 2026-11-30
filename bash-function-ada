@@ -188,15 +188,29 @@ ada () {
 		[preload-seconds]=""
 		[host]=""
 		[color]=""
+		[approvals]=""
 		[system]=""
 		[system-file]=""
+		[memory]=""
+		[memory-index-characters]=""
+		[project-file]=""
+		[project-file-characters]=""
+		[repository-map-characters]=""
 		[prune-at]=""
 		[prune-to]=""
 		[shell-timeout]=""
 		[shell-output-bytes]=""
 		[search-timeout]=""
 		[sandbox-mask-limit]=""
+		[sandbox-memory-megabytes]=""
+		[sandbox-processes]=""
 		[request-timeout]=""
+		[sessions-keep]=""
+		[web]=""
+		[search-url]=""
+		[vision-model]=""
+		[diagnostics-timeout]=""
+		[helper-steps]=""
 	)
 
 	# directories trusted and patterns ignored
@@ -226,26 +240,40 @@ ada () {
 				shift
 			;;
 
-			--context|				\
-			--output|				\
-			--temperature|			\
-			--keep-alive|			\
-			--verbosity|			\
-			--step-limit|			\
-			--tool-characters|		\
-			--preview-characters|	\
-			--preload-seconds|		\
-			--host|					\
-			--color|				\
-			--system|				\
-			--system-file|			\
-			--prune-at|				\
-			--prune-to|				\
-			--shell-timeout|		\
-			--shell-output-bytes|	\
-			--search-timeout|		\
-			--sandbox-mask-limit|	\
-			--request-timeout)
+			--context|						\
+			--output|						\
+			--temperature|					\
+			--keep-alive|					\
+			--verbosity|					\
+			--step-limit|					\
+			--tool-characters|				\
+			--preview-characters|			\
+			--preload-seconds|				\
+			--host|							\
+			--color|						\
+			--approvals|					\
+			--system|						\
+			--system-file|					\
+			--memory|						\
+			--memory-index-characters|		\
+			--project-file|					\
+			--project-file-characters|		\
+			--repository-map-characters|	\
+			--prune-at|						\
+			--prune-to|						\
+			--shell-timeout|				\
+			--shell-output-bytes|			\
+			--search-timeout|				\
+			--sandbox-mask-limit|			\
+			--sandbox-memory-megabytes|		\
+			--sandbox-processes|			\
+			--request-timeout|				\
+			--sessions-keep|				\
+			--web|							\
+			--search-url|					\
+			--vision-model|					\
+			--diagnostics-timeout|			\
+			--helper-steps)
 				name_setting="${1#"${prefix_option}"}"
 				list_profile[${name_setting}]="${2}"
 
@@ -270,74 +298,111 @@ ada () {
 				echo
 				echo -e "Options:"
 				echo
-				echo -e "Note:                       Chat with the ${name_assistant} model, else the one in memory, else the newest installed one, or the model named."
+				echo -e "Note:                              Chat with the ${name_assistant} model, else the one in memory, else the newest installed one, or the model named."
 				echo
-				echo -e "-c, --code                  Open the [c]oding agent in this folder, under the same header and with the same model."
+				echo -e "-c, --code                         Open the [c]oding agent in this folder, under the same header and with the same model."
 				echo
-				echo -e "-t, --think                 Let the model [t]hink before it answers."
+				echo -e "-t, --think                        Let the model [t]hink before it answers."
 				echo
-				echo -e "-s, --save                  Keep and [s]ave the model, thinking and profile settings given in the agent settings file."
+				echo -e "-s, --save                         Keep and [s]ave the model, thinking and profile settings given in the agent settings file."
 				echo
-				echo -e "-h, --help                  Show [h]elp and usage information."
+				echo -e "-h, --help                         Show [h]elp and usage information."
 				echo
 				echo -e "Profile:"
 				echo
-				echo -e "Note:                       Set for this run only, on top of the agent settings file. Empty values in the function keep the file's own."
+				echo -e "Note:                              Set for this run only, on top of the agent settings file. Empty values in the function keep the file's own."
 				echo
-				echo -e "-r, --threads               Set the processor th[r]eads, 0 keeps the model's own."
+				echo -e "-r, --threads                      Set the processor th[r]eads, 0 keeps the model's own."
 				echo
-				echo -e "    --context               Set the context window in tokens."
+				echo -e "    --context                      Set the context window in tokens."
 				echo
-				echo -e "    --output                Set the longest answer in tokens."
+				echo -e "    --output                       Set the longest answer in tokens."
 				echo
-				echo -e "    --temperature           Set the sampling temperature, 0 keeps answers steady."
+				echo -e "    --temperature                  Set the sampling temperature, 0 keeps answers steady."
 				echo
-				echo -e "    --keep-alive            Set how long the model stays loaded: seconds, a duration such as 10m, or -1 for always."
+				echo -e "    --keep-alive                   Set how long the model stays loaded: seconds, a duration such as 10m, or -1 for always."
 				echo
-				echo -e "    --verbosity             Set the tool output level."
+				echo -e "    --verbosity                    Set the tool output level."
 				echo
-				echo -e "                            [ 0 ] [ Quiet        ]"
-				echo -e "                            [ 1 ] [ Default      ]"
-				echo -e "                            [ 2 ] [ Previews     ]"
-				echo -e "                            [ 3 ] [ Full results ]"
+				echo -e "                                   [ 0 ] [ Quiet        ]"
+				echo -e "                                   [ 1 ] [ Default      ]"
+				echo -e "                                   [ 2 ] [ Previews     ]"
+				echo -e "                                   [ 3 ] [ Full results ]"
 				echo
-				echo -e "    --step-limit            Set the most tool steps for one request."
+				echo -e "    --step-limit                   Set the most tool steps for one request."
 				echo
-				echo -e "    --tool-characters       Set the characters of each tool result the model reads."
+				echo -e "    --tool-characters              Set the characters of each tool result the model reads."
 				echo
-				echo -e "    --preview-characters    Set the characters of each tool result shown at verbosity 2."
+				echo -e "    --preview-characters           Set the characters of each tool result shown at verbosity 2."
 				echo
-				echo -e "    --preload-seconds       Set the preload countdown in seconds, 0 turns it off."
+				echo -e "    --preload-seconds              Set the preload countdown in seconds, 0 turns it off."
 				echo
-				echo -e "    --host                  Set the ${name_command} server address."
+				echo -e "    --host                         Set the ${name_command} server address."
 				echo
-				echo -e "    --color                 Set the colored output."
+				echo -e "    --color                        Set the colored output."
 				echo
-				echo -e "                            [ auto ]   [ Default ]"
-				echo -e "                            [ always ]"
-				echo -e "                            [ never ]"
+				echo -e "                                   [ auto ]   [ Default ]"
+				echo -e "                                   [ always ]"
+				echo -e "                                   [ never ]"
 				echo
-				echo -e "    --system                Set the system prompt text."
+				echo -e "    --approvals                    Set where always answers count: every directory, or the one they were given in."
 				echo
-				echo -e "    --system-file           Set the system prompt file."
+				echo -e "                                   [ general ]   [ Default ]"
+				echo -e "                                   [ directory ]"
 				echo
-				echo -e "    --prune-at              Set the context share that starts pruning."
+				echo -e "    --system                       Set the system prompt text."
 				echo
-				echo -e "    --prune-to              Set the context share pruning aims for."
+				echo -e "    --system-file                  Set the system prompt file."
 				echo
-				echo -e "    --shell-timeout         Set the shell command time limit in seconds."
+				echo -e "    --memory                       Set the memory index and memory tool."
 				echo
-				echo -e "    --shell-output-bytes    Set the shell output kept in bytes."
+				echo -e "                                   [ true ]  [ Default ]"
+				echo -e "                                   [ false ]"
 				echo
-				echo -e "    --search-timeout        Set the search time limit in seconds."
+				echo -e "    --memory-index-characters      Set the most characters of the memory index read at start, 0 for no limit."
 				echo
-				echo -e "    --sandbox-mask-limit    Set the most protected paths the sandbox masks."
+				echo -e "    --project-file                 Set the project instructions file in the workspace."
 				echo
-				echo -e "    --request-timeout       Set the model request time limit in seconds."
+				echo -e "    --project-file-characters      Set the most characters of the project instructions file read, 0 for no limit."
 				echo
-				echo -e "    --root                  Trust one more directory, repeatable."
+				echo -e "    --repository-map-characters    Set the most characters of the repository map read at start, 0 turns it off."
 				echo
-				echo -e "    --ignore                Ignore one more pattern, repeatable."
+				echo -e "    --prune-at                     Set the context share that starts pruning."
+				echo
+				echo -e "    --prune-to                     Set the context share pruning aims for."
+				echo
+				echo -e "    --shell-timeout                Set the shell command time limit in seconds."
+				echo
+				echo -e "    --shell-output-bytes           Set the shell output kept in bytes."
+				echo
+				echo -e "    --search-timeout               Set the search time limit in seconds."
+				echo
+				echo -e "    --sandbox-mask-limit           Set the most protected paths the sandbox masks."
+				echo
+				echo -e "    --sandbox-memory-megabytes     Set the memory cap for each sandboxed command in megabytes, 0 turns it off."
+				echo
+				echo -e "    --sandbox-processes            Set the process cap for each sandboxed command, 0 turns it off."
+				echo
+				echo -e "    --request-timeout              Set the model request time limit in seconds."
+				echo
+				echo -e "    --sessions-keep                Set the most saved sessions kept, the oldest go to the Trash, 0 keeps all."
+				echo
+				echo -e "    --web                          Set the web fetch and search tools, each call asks."
+				echo
+				echo -e "                                   [ false ] [ Default ]"
+				echo -e "                                   [ true ]"
+				echo
+				echo -e "    --search-url                   Set the search page address, with {query} where the words go."
+				echo
+				echo -e "    --vision-model                 Set the ${name_command} model that reads images for the image tool."
+				echo
+				echo -e "    --diagnostics-timeout          Set the language server time limit in seconds."
+				echo
+				echo -e "    --helper-steps                 Set the most tool steps for a helper started by the task tool."
+				echo
+				echo -e "    --root                         Trust one more directory, repeatable."
+				echo
+				echo -e "    --ignore                       Ignore one more pattern, repeatable."
 				echo
 
 				return 0
@@ -428,6 +493,16 @@ ada () {
 		never
 	)
 
+	local list_approvals=(
+		general
+		directory
+	)
+
+	local list_booleans=(
+		true
+		false
+	)
+
 	local -A list_profile_kinds=(
 		[threads]="number"
 		[context]="number"
@@ -441,15 +516,29 @@ ada () {
 		[preload-seconds]="number"
 		[host]="text"
 		[color]="color"
+		[approvals]="approvals"
 		[system]="text"
 		[system-file]="text"
+		[memory]="boolean"
+		[memory-index-characters]="number"
+		[project-file]="text"
+		[project-file-characters]="number"
+		[repository-map-characters]="number"
 		[prune-at]="decimal"
 		[prune-to]="decimal"
 		[shell-timeout]="number"
 		[shell-output-bytes]="number"
 		[search-timeout]="number"
 		[sandbox-mask-limit]="number"
+		[sandbox-memory-megabytes]="number"
+		[sandbox-processes]="number"
 		[request-timeout]="number"
+		[sessions-keep]="number"
+		[web]="boolean"
+		[search-url]="text"
+		[vision-model]="text"
+		[diagnostics-timeout]="number"
+		[helper-steps]="number"
 	)
 
 	# server address
@@ -526,11 +615,19 @@ ada () {
 		elif [ "${kind_setting}" = "color" ] && [[ " ${list_colors[*]} " != *" ${text_setting} "* ]]
 		then
 			state_valid="false"
+
+		elif [ "${kind_setting}" = "approvals" ] && [[ " ${list_approvals[*]} " != *" ${text_setting} "* ]]
+		then
+			state_valid="false"
+
+		elif [ "${kind_setting}" = "boolean" ] && [[ " ${list_booleans[*]} " != *" ${text_setting} "* ]]
+		then
+			state_valid="false"
 		fi
 
 		if [ "${state_valid}" = "false" ]
 		then
-			frobulator.err "Setting must be a ${kind_setting}" "[ ${prefix_option}${name_setting} ${text_setting} ]"
+			frobulator.err "Wrong ${kind_setting} value" "[ ${prefix_option}${name_setting} ${text_setting} ]"
 
 			return 1
 		fi
