@@ -2,6 +2,90 @@
 
 # loaded by "${HOME}"/.local/bin/bash-functions
 
+# ollama update ────────────────────────────────────────────────────────────────
+
+ollama_update () {
+
+	# use to upgrade ollama with the official installer
+
+	local url_installer="https://ollama.com/install.sh"
+	local name_process="ollama"
+	local name_pull="pull"
+	local command_shell="sh"
+
+	local file_installer
+	local line_process
+	local status_fetch
+	local status_install
+	local version_before
+	local version_after
+
+	local list_processes=()
+
+	# downloads break when the service restarts
+
+	mapfile -t list_processes < <(pgrep --list-full --exact "${name_process}")
+
+	for line_process in "${list_processes[@]}"
+	do
+		if [[ " ${line_process} " == *" ${name_process} ${name_pull} "* ]]
+		then
+			echo "Ollama not updated: a model download is running. Stop it or let it finish, then try again."
+			echo "${line_process}"
+
+			return 1
+		fi
+
+	done
+
+	version_before="$(command ollama --version 2> /dev/null)"
+
+	file_installer="$(mktemp)"
+
+	# fetch the installer first
+
+	curl								\
+		--fail							\
+		--silent						\
+		--show-error					\
+		--location						\
+		--output "${file_installer}"	\
+										"${url_installer}"
+
+	status_fetch="${?}"
+
+	if [ "${status_fetch}" -ne 0 ] ||
+	   [ ! -s "${file_installer}" ]
+	then
+		echo "Ollama not updated: the installer could not be fetched from ${url_installer}."
+
+		rm --force -- "${file_installer}"
+
+		return 1
+	fi
+
+	# installer replaces binary and restarts service
+
+	sudo "${command_shell}" "${file_installer}"
+
+	status_install="${?}"
+
+	rm --force -- "${file_installer}"
+
+	if [ "${status_install}" -ne 0 ]
+	then
+		echo "Ollama not updated: the installer failed."
+
+		return 1
+	fi
+
+	version_after="$(command ollama --version 2> /dev/null)"
+
+	echo "Before: ${version_before}"
+	echo "After:  ${version_after}"
+
+}
+
 # ollama ───────────────────────────────────────────────────────────────────────
 
 ollama () {
@@ -28,7 +112,18 @@ ollama () {
 		[version]="--version"
 	)
 
+	local name_update="update"
+
 	local list_arguments=("${@}")
+
+	# update runs the official installer
+
+	if [ "${1}" = "${name_update}" ]
+	then
+		ollama_update
+
+		return
+	fi
 
 	# settings storage as home
 
@@ -87,6 +182,7 @@ ollama_complete () {
 		signin
 		signout
 		unload
+		update
 		upload
 		verbose
 		version
