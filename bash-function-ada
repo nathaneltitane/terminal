@@ -1125,12 +1125,19 @@ ada_panel_update () {
 
 	local name_unit="${name_service}"
 	local name_buffer_processor="CPU"
-	local count_lines_cache="8"
-	local pattern_cache='llama_kv_cache: (size =|.*KV buffer size)'
+	local output_unix="short-unix"
+	local output_plain="cat"
+	local count_seconds_before="5"
+	local count_seconds_after="1"
+	local pattern_cache_line='llama_kv_cache: size ='
+	local pattern_cache_lines='KV buffer size'
 	local pattern_cache_size='size = ([0-9]+)[.0-9]* MiB \( *([0-9]+) cells'
 	local pattern_cache_buffer='^llama_kv_cache: +([^ ]+) KV buffer size = +([0-9]+)'
 	local line_cache
-	local state_cache_size
+	local line_size
+	local time_size
+	local time_since
+	local time_until
 	local key_load
 
 	# tokens in the cache
@@ -1392,30 +1399,32 @@ ada_panel_update () {
 		count_cache_bytes="0"
 		count_cache_card="0"
 		count_cache_cells="0"
-		state_cache_size="false"
 
-		mapfile -t list_cache < <(journalctl --quiet --unit "${name_unit}" --output cat --no-pager --reverse --lines "${count_lines_cache}" --grep "${pattern_cache}" 2> "${sink}")
+		# latest size line, one match stops the search
 
-		for line_cache in "${list_cache[@]}"
-		do
-			if [[ "${line_cache}" =~ ${pattern_cache_size} ]]
-			then
-				# older load size line
+		line_size="$(journalctl --quiet --unit "${name_unit}" --output "${output_unix}" --no-pager --reverse --lines 1 --grep "${pattern_cache_line}" 2> "${sink}")"
 
-				if [ "${state_cache_size}" = "true" ]
+		if [[ "${line_size}" =~ ${pattern_cache_size} ]]
+		then
+			count_cache_bytes=$(( BASH_REMATCH[1] * factor_mebibyte ))
+			count_cache_cells="${BASH_REMATCH[2]}"
+
+			# buffer lines of the same load
+
+			time_size="${line_size%%.*}"
+			time_since=$(( time_size - count_seconds_before ))
+			time_until=$(( time_size + count_seconds_after ))
+
+			mapfile -t list_cache < <(journalctl --quiet --unit "${name_unit}" --output "${output_plain}" --no-pager --since "@${time_since}" --until "@${time_until}" --grep "${pattern_cache_lines}" 2> "${sink}")
+
+			for line_cache in "${list_cache[@]}"
+			do
+				if [[ "${line_cache}" =~ ${pattern_cache_buffer} ]] && [ "${BASH_REMATCH[1]}" != "${name_buffer_processor}" ]
 				then
-					break
+					count_cache_card=$(( count_cache_card + BASH_REMATCH[2] * factor_mebibyte ))
 				fi
-
-				state_cache_size="true"
-				count_cache_bytes=$(( BASH_REMATCH[1] * factor_mebibyte ))
-				count_cache_cells="${BASH_REMATCH[2]}"
-
-			elif [ "${state_cache_size}" = "true" ] && [[ "${line_cache}" =~ ${pattern_cache_buffer} ]] && [ "${BASH_REMATCH[1]}" != "${name_buffer_processor}" ]
-			then
-				count_cache_card=$(( count_cache_card + BASH_REMATCH[2] * factor_mebibyte ))
-			fi
-		done
+			done
+		fi
 
 		# skip cache from another model
 
