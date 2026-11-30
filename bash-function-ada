@@ -522,8 +522,8 @@ ada () {
 
 	# agent settings file
 
-	directory_agent_configuration="${ADA_CONFIG_DIR:-${HOME}/.config/ada}"
-	file_agent_configuration="${directory_agent_configuration}/config.json"
+	directory_agent_configuration="${ADA_CONFIGURATION_DIRECTORY:-${HOME}/.config/ada}"
+	file_agent_configuration="${directory_agent_configuration}/configuration.json"
 	keep_alive_agent_default="-1"
 
 	# model settings file
@@ -1249,6 +1249,7 @@ ada_panel_update () {
 	local label_load="load"
 	local label_memory_used="memory"
 	local label_loaded="loaded"
+	local label_warming="warming up at login"
 	local label_unloaded="not loaded"
 	local label_server_down="server not answering"
 
@@ -1482,9 +1483,17 @@ ada_panel_update () {
 		"${label_session}"
 	)
 
+	# login preload still warming the model
+
+	local name_login="ada-preload.service"
+	local state_activating="activating"
+	local state_login
+
 	# model memory and context
 
 	state_loaded="false"
+
+	state_login="$(systemctl --user is-active "${name_login}" 2> "${sink}")"
 
 	text_models="$("${path_command}" ps 2> "${sink}")"
 
@@ -1521,6 +1530,14 @@ ada_panel_update () {
 			fi
 
 			text_memory="${label_loaded}${separator_values}${count_size} ${unit_size}${separator_values}${share_processor} ${name_processor}${separator_values}${share_graphics} ${name_graphics}"
+
+			# not ready while the login preload runs
+
+			if [ "${state_login}" = "${state_activating}" ]
+			then
+				state_loaded="false"
+				text_memory="${label_warming}${text_memory#"${label_loaded}"}"
+			fi
 			text_context="${count_context} ${label_tokens}${separator_values}"
 
 			# server list as fallback
@@ -1935,14 +1952,14 @@ ada_panel_draw () {
 
 	if [ "${mode_run}" = "${mode_code}" ]
 	then
-		list_commands_first=("/help" "/cd" "/stats" "/reset" "/save" "/model" "/exit")
+		list_commands_first=("/help" "/cd" "/statistics" "/reset" "/save" "/model" "/exit")
 		list_descriptions_first=("all commands" "switch directory" "statistics" "fresh session" "save session" "show or set model" "exit session")
-		list_commands_second=("/help" "/cd" "/context" "/resume" "/sessions" "/config" "/exit")
+		list_commands_second=("/help" "/cd" "/context" "/resume" "/sessions" "/configuration" "/exit")
 		list_descriptions_second=("all commands" "switch directory" "context occupancy" "resume session" "list sessions" "configuration" "exit session")
 	else
-		list_commands_first=("/help" "/stats" "/reset" "/save" "/model" "/config" "/exit")
+		list_commands_first=("/help" "/statistics" "/reset" "/save" "/model" "/configuration" "/exit")
 		list_descriptions_first=("all commands" "statistics" "fresh session" "save session" "show or set model" "configuration" "exit session")
-		list_commands_second=("/help" "/context" "/resume" "/sessions" "/model" "/config" "/exit")
+		list_commands_second=("/help" "/context" "/resume" "/sessions" "/model" "/configuration" "/exit")
 		list_descriptions_second=("all commands" "context occupancy" "resume session" "list sessions" "show or set model" "configuration" "exit session")
 	fi
 
