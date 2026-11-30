@@ -115,6 +115,12 @@ ada () {
 	local pid_status
 	local status_agent
 
+	# first panel before the agent
+
+	local delay_ready="5"
+	local descriptor_ready
+	local text_ready
+
 	# session start
 
 	local epoch_start
@@ -764,9 +770,15 @@ ada () {
 
 	printf "${format_cursor_position}" "${row_chat}" "${column_first}"
 
-	# follow status outside job table
+	# follow status outside job table, agent waits for the first panel
 
-	pid_status="$(ada_status_follow > "${file_terminal}" 2> "${sink}" & echo "${!}")"
+	exec {descriptor_ready}< <(ada_status_follow 2> "${sink}")
+
+	pid_status="${!}"
+
+	read -r -t "${delay_ready}" -u "${descriptor_ready}" text_ready
+
+	exec {descriptor_ready}<&-
 
 	# run mode
 
@@ -2129,6 +2141,11 @@ ada_status_follow () {
 	local list_panel=()
 	local list_bar=()
 
+	# ready signal to the caller
+
+	local text_ready="ready"
+	local descriptor_ready
+
 	# server version lines
 
 	local list_version=()
@@ -2156,6 +2173,10 @@ ada_status_follow () {
 		0
 		0
 	)
+
+	# drawing to the terminal, pipe kept for the ready signal
+
+	exec {descriptor_ready}>&1 > "${file_terminal}"
 
 	# model details
 
@@ -2229,6 +2250,12 @@ ada_status_follow () {
 	ada_status_draw
 
 	ada_panel_draw
+
+	# first panel drawn, agent may start
+
+	printf '%s\n' "${text_ready}" >&"${descriptor_ready}"
+
+	exec {descriptor_ready}>&-
 
 	state_loaded_last="${state_loaded}"
 	key_critter_last="${state_antenna} ${state_eyes} ${state_legs} ${index_mouth}"
