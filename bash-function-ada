@@ -27,6 +27,11 @@ ada () {
 	local option_save
 	local option_root
 	local option_ignore
+	local option_resume
+	local option_prompt
+	local option_no_session
+	local option_json_statistics
+	local option_preload
 	local prefix_option
 
 	# run modes and states
@@ -36,6 +41,14 @@ ada () {
 	local mode_code
 	local state_think
 	local state_save
+	local state_resume
+	local state_prompt
+	local state_no_session
+	local state_json_statistics
+	local state_preload
+	local id_resume
+	local text_prompt
+	local pattern_session
 
 	# usage line
 
@@ -156,6 +169,7 @@ ada () {
 	local list_settings=()
 	local list_lines=()
 	local list_arguments=()
+	local list_run=()
 
 	# set before the usage block
 
@@ -164,7 +178,8 @@ ada () {
 	prefix_option="--"
 	mode_chat="chat"
 	mode_code="code"
-	text_usage="ada [-c] [-t] [-s] [-r threads] [--setting value] [model]"
+	text_usage="ada [-c] [-t] [-s] [-p prompt] [-n] [-j] [-P] [--resume [id]] [-r threads] [--setting value] [model]"
+	pattern_session='^[0-9]{8}-[0-9]{6}-'
 
 	# general options
 
@@ -172,6 +187,13 @@ ada () {
 	mode_run="${mode_chat}"
 	state_think="false"
 	state_save="false"
+	state_resume="false"
+	state_prompt="false"
+	state_no_session="false"
+	state_json_statistics="false"
+	state_preload="false"
+	id_resume=""
+	text_prompt=""
 
 	# profile options
 
@@ -232,6 +254,38 @@ ada () {
 
 			-s|--save)
 				state_save="true"
+			;;
+
+			-p|--prompt)
+				state_prompt="true"
+				text_prompt="${2}"
+
+				shift
+			;;
+
+			-n|--no-session)
+				state_no_session="true"
+			;;
+
+			-j|--json-statistics)
+				state_json_statistics="true"
+			;;
+
+			-P|--preload)
+				state_preload="true"
+			;;
+
+			--resume)
+				state_resume="true"
+
+				# session named, else the latest
+
+				if [[ "${2}" =~ ${pattern_session} ]]
+				then
+					id_resume="${2}"
+
+					shift
+				fi
 			;;
 
 			-r|--threads)
@@ -305,6 +359,16 @@ ada () {
 				echo -e "-t, --think                        Let the model [t]hink before it answers."
 				echo
 				echo -e "-s, --save                         Keep and [s]ave the model, thinking and profile settings given in the agent settings file."
+				echo
+				echo -e "-p, --prompt                       Run one request from the [p]rompt given, without the chat screen, and exit."
+				echo
+				echo -e "-n, --no-session                   Keep [n]o session record of this run."
+				echo
+				echo -e "-j, --json-statistics              Print request statistics as [j]son on exit, with --prompt."
+				echo
+				echo -e "-P, --preload                      Load the model and exit, as the [p]reload login service does."
+				echo
+				echo -e "    --resume                       Resume the latest session here, or the session id given."
 				echo
 				echo -e "-h, --help                         Show [h]elp and usage information."
 				echo
@@ -446,6 +510,11 @@ ada () {
 	option_save="--save"
 	option_root="--root"
 	option_ignore="--ignore"
+	option_resume="--resume"
+	option_prompt="--prompt"
+	option_no_session="--no-session"
+	option_json_statistics="--json-statistics"
+	option_preload="--preload"
 
 	# agent code for refused settings
 
@@ -581,6 +650,22 @@ ada () {
 	if [ -z "${path_command}" ]
 	then
 		frobulator.err "Command not found" "[ ${name_command} ]"
+
+		return 1
+	fi
+
+	# run options that need another
+
+	if [ "${state_prompt}" = "true" ] && [ -z "${text_prompt}" ]
+	then
+		frobulator.err "Prompt is empty" "[ ${option_prompt} <request> ]"
+
+		return 1
+	fi
+
+	if [ "${state_json_statistics}" = "true" ] && [ "${state_prompt}" = "false" ]
+	then
+		frobulator.err "Statistics need a prompt" "[ ${option_json_statistics} ${option_prompt} ]"
 
 		return 1
 	fi
@@ -856,6 +941,61 @@ ada () {
 		list_arguments+=("${option_save}")
 	fi
 
+	# run options passed on
+
+	if [ "${state_resume}" = "true" ] && [ -n "${id_resume}" ]
+	then
+		list_run+=("${option_resume}=${id_resume}")
+
+	elif [ "${state_resume}" = "true" ]
+	then
+		list_run+=("${option_resume}")
+	fi
+
+	if [ "${state_prompt}" = "true" ]
+	then
+		list_run+=("${option_prompt}=${text_prompt}")
+	fi
+
+	if [ "${state_no_session}" = "true" ]
+	then
+		list_run+=("${option_no_session}")
+	fi
+
+	if [ "${state_json_statistics}" = "true" ]
+	then
+		list_run+=("${option_json_statistics}")
+	fi
+
+	if [ "${state_preload}" = "true" ]
+	then
+		list_run+=("${option_preload}")
+	fi
+
+	# run mode
+
+	list_mode=("${option_chat}")
+
+	if [ "${mode_run}" = "${mode_code}" ]
+	then
+		list_mode=("${option_workspace}" "${PWD}")
+	fi
+
+	# one request and preload skip the screen
+
+	if [ "${state_prompt}" = "true" ] || [ "${state_preload}" = "true" ]
+	then
+		command "${name_agent}"		\
+			"${list_mode[@]}"		\
+			"${option_model}"		\
+			"${name_model}"			\
+			"${list_think[@]}"		\
+			"${list_arguments[@]}"	\
+									"${list_run[@]}"
+
+		return "${?}"
+	fi
+
 	# draw status and panel
 
 	printf -v epoch_start '%(%s)T' -1
@@ -877,21 +1017,13 @@ ada () {
 
 	exec {descriptor_ready}<&-
 
-	# run mode
-
-	list_mode=("${option_chat}")
-
-	if [ "${mode_run}" = "${mode_code}" ]
-	then
-		list_mode=("${option_workspace}" "${PWD}")
-	fi
-
 	command "${name_agent}"		\
 		"${list_mode[@]}"		\
 		"${option_model}"		\
 		"${name_model}"			\
 		"${list_think[@]}"		\
-								"${list_arguments[@]}"
+		"${list_arguments[@]}"	\
+								"${list_run[@]}"
 
 	status_agent="${?}"
 
