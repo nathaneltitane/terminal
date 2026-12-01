@@ -2476,7 +2476,6 @@ ada_status_follow () {
 	local option_columns="cols"
 	local delay_settle="0.25"
 	local delay_nudge="0.15"
-	local count_rows_question="3"
 	local signal_session="USR1"
 	local file_children="/proc/${$}/task/${$}/children"
 	local name_cmdline="cmdline"
@@ -2491,8 +2490,9 @@ ada_status_follow () {
 	local size_check
 	local count_rows_current
 	local count_columns_current
-	local row_input
-	local text_newlines
+	local row_clear
+	local text_clear_row
+	local text_clear_rows
 
 	# panel and bar lines
 
@@ -2664,19 +2664,20 @@ ada_status_follow () {
 				size_last="${size_current}"
 				state_redraw="true"
 
-				# push screen to history
+				# clear rows above chat, conversation and prompt stay
 
 				count_rows_current="${size_current%% *}"
 
-				printf -v text_newlines '%*s' "${count_rows_current}" ""
+				text_clear_rows=""
 
-				text_newlines="${text_newlines// /$'\n'}"
+				for (( row_clear = row_status; row_clear < row_chat; row_clear ++ ))
+				do
+					printf -v text_clear_row "${format_cursor_position}${sequence_line_clear}" "${row_clear}" "${column_first}"
 
-				# input line under header
+					text_clear_rows+="${text_clear_row}"
+				done
 
-				row_input=$(( row_chat + count_rows_question ))
-
-				printf "${sequence_region_reset}${format_cursor_position}%s${format_cursor_position}" "${count_rows_current}" "${column_first}" "${text_newlines}" "${row_input}" "${column_first}"
+				printf "${sequence_cursor_save}${sequence_region_reset}%s${sequence_cursor_restore}" "${text_clear_rows}"
 
 				ada_status_draw
 
