@@ -1270,7 +1270,7 @@ ada_panel_update () {
 	local label_load="load"
 	local label_memory_used="memory"
 	local label_loaded="loaded"
-	local label_warming="warming up at login"
+	local label_preloading="preloading"
 	local label_unloaded="not loaded"
 	local label_server_down="server not answering"
 
@@ -1550,7 +1550,7 @@ else:
 			if [ "${state_login}" = "${state_activating}" ]
 			then
 				state_loaded="false"
-				text_memory="${label_warming}"
+				text_memory="${label_preloading}"
 			fi
 
 			text_context="${count_context} ${label_tokens}${separator_values}"
