@@ -1279,15 +1279,11 @@ ada_panel_update () {
 	local label_unloads="unloads in"
 	local label_forever="kept forever"
 	local label_default="unloads 5 minutes after use (default)"
-	local text_forever="Forever"
-	local suffix_until=" from now"
 
 	# processor names
 
 	local name_processor="CPU"
 	local name_graphics="GPU"
-	local name_shared="${name_processor}/${name_graphics}"
-	local share_none="0%"
 
 	# units and separators
 
@@ -1315,21 +1311,13 @@ ada_panel_update () {
 	local seconds_hour="3600"
 	local seconds_minute="60"
 
-	# loaded model line
+	# loaded model
 
-	local text_models
-	local status_models
-	local line_model
-	local name_loaded
-	local text_identifier
-	local count_size
-	local unit_size
-	local text_shares
-	local text_processors
 	local count_context
+	local text_models
+	local epoch_expiry
+	local seconds_remaining
 	local text_rest
-	local share_processor
-	local share_graphics
 
 	# model values
 
@@ -1377,12 +1365,6 @@ ada_panel_update () {
 
 	local path_ps="/api/ps"
 	local url_ps="${protocol_server}://${address_server}${path_ps}"
-	local separator_entry='{"name":"'
-	local pattern_size='"size":([0-9]+)'
-	local pattern_vram='"size_vram":([0-9]+)'
-	local text_ps
-	local entry_ps
-	local name_entry
 	local count_model_size="0"
 	local count_model_vram="0"
 	local count_models_loaded="0"
@@ -1484,9 +1466,7 @@ ada_panel_update () {
 
 	# lines read
 
-	local list_ps=()
 	local list_cache=()
-	local list_models=()
 	local list_memory=()
 
 	# memory bar parts
@@ -1536,63 +1516,57 @@ ada_panel_update () {
 
 	state_login="$(systemctl --user is-active "${name_login}" 2> "${sink}")"
 
-	text_models="$("${path_command}" ps 2> "${sink}")"
+	text_models="$(curl --fail --silent --max-time 1 "${url_ps}" 2> "${sink}" | python3 -c '
+import datetime
+import json
+import sys
 
-	status_models="${?}"
+models = json.load(sys.stdin)["models"]
+name = sys.argv[1]
+model = next((entry for entry in models if entry.get("name") in (name, name + ":latest")), None)
+if model is None:
+	print(len(models), 0, 0, 0, 0)
+else:
+	expiry = model.get("expires_at", "")
+	try:
+		when = datetime.datetime.fromisoformat(expiry.replace("Z", "+00:00"))
+		expiry = -1 if when.year == 9999 else int(when.timestamp())
+	except (TypeError, ValueError, OverflowError):
+		expiry = 0
+	print(len(models), model.get("size") or 0, model.get("size_vram") or 0, model.get("context_length") or 0, expiry)
+' "${name_model}" 2> "${sink}")"
 
-	mapfile -t list_models <<< "${text_models}"
-
-	if [ "${status_models}" -ne 0 ]
+	if [ -z "${text_models}" ]
 	then
 		text_memory="${label_server_down}"
-		list_models=()
-	fi
+	else
+		read -r count_models_loaded count_model_size count_model_vram count_context epoch_expiry <<< "${text_models}"
 
-	for line_model in "${list_models[@]:index_row_first}"
-	do
-		read -r name_loaded text_identifier count_size unit_size text_shares text_processors count_context text_rest <<< "${line_model}"
-
-		if [ "${name_loaded}" = "${name_model}" ] || [ "${name_loaded}" = "${name_model}${suffix_latest}" ]
+		if [ "${count_model_size}" -gt 0 ]
 		then
 			state_loaded="true"
-
-			if [ "${text_processors}" = "${name_shared}" ]
-			then
-				share_processor="${text_shares%%/*}"
-				share_graphics="${text_shares##*/}"
-
-			elif [ "${text_processors}" = "${name_graphics}" ]
-			then
-				share_processor="${share_none}"
-				share_graphics="${text_shares}"
-			else
-				share_processor="${text_shares}"
-				share_graphics="${share_none}"
-			fi
-
-			text_memory="${label_loaded}${separator_values}${count_size} ${unit_size}${separator_values}${share_processor} ${name_processor}${separator_values}${share_graphics} ${name_graphics}"
-
-			# not ready while the login preload runs
+			text_memory="${label_loaded}"
 
 			if [ "${state_login}" = "${state_activating}" ]
 			then
 				state_loaded="false"
-				text_memory="${label_warming}${text_memory#"${label_loaded}"}"
+				text_memory="${label_warming}"
 			fi
+
 			text_context="${count_context} ${label_tokens}${separator_values}"
 
-			# server list as fallback
-
-			if [ -z "${text_retention}" ] && [ "${text_rest}" = "${text_forever}" ]
+			if [ -z "${text_retention}" ] && [ "${epoch_expiry}" -eq -1 ]
 			then
 				text_until="${label_forever}"
 
-			elif [ -z "${text_retention}" ]
+			elif [ -z "${text_retention}" ] && [ "${epoch_expiry}" -gt 0 ]
 			then
-				text_until="${label_unloads} ${text_rest%"${suffix_until}"}"
+				printf -v epoch_now '%(%s)T' -1
+				seconds_remaining=$(( epoch_expiry > epoch_now ? epoch_expiry - epoch_now : 0 ))
+				text_until="${label_unloads} ${seconds_remaining}s"
 			fi
 		fi
-	done
+	fi
 
 	if [ -z "${text_until}" ]
 	then
@@ -1663,35 +1637,6 @@ ada_panel_update () {
 
 	count_bytes_total=$(( count_memory_total * factor_kibibyte + count_card_total ))
 
-	if [ "${state_loaded}" = "true" ]
-	then
-		text_ps="$(curl --silent --max-time 1 "${url_ps}" 2> "${sink}")"
-
-		mapfile -t list_ps <<< "${text_ps//"${separator_entry}"/$'\n'}"
-
-		for entry_ps in "${list_ps[@]:index_row_first}"
-		do
-			name_entry="${entry_ps%%\"*}"
-
-			if [ "${name_entry}" = "${name_model}" ] || [ "${name_entry}" = "${name_model}${suffix_latest}" ]
-			then
-				if [[ "${entry_ps}" =~ ${pattern_size} ]]
-				then
-					count_model_size="${BASH_REMATCH[1]}"
-				fi
-
-				if [[ "${entry_ps}" =~ ${pattern_vram} ]]
-				then
-					count_model_vram="${BASH_REMATCH[1]}"
-				fi
-			fi
-
-			if [ -n "${name_entry}" ]
-			then
-				(( count_models_loaded ++ ))
-			fi
-		done
-	fi
 
 	# one loaded model owns the one runner, found once and kept while it lives
 
@@ -1743,6 +1688,10 @@ ada_panel_update () {
 			count_model_size=$(( count_resident + count_model_vram ))
 		fi
 
+	fi
+
+	if [ "${count_model_size}" -gt 0 ]
+	then
 		# memory line from the measured size, decimal gigabytes as the server prints them
 
 		count_size_tenths=$(( ( count_model_size * factor_tenths + divisor_gigabyte / 2 ) / divisor_gigabyte ))
@@ -2370,6 +2319,7 @@ ada_status_follow () {
 	local delay_frame="0.25"
 	local count_frames_size="2"
 	local count_frames_status="8"
+	local count_frames_idle="24"
 	local count_ticks="0"
 	local remainder_size
 	local remainder_status
@@ -2640,7 +2590,12 @@ ada_status_follow () {
 		fi
 
 		remainder_size=$(( count_ticks % count_frames_size ))
-		remainder_status=$(( count_ticks % count_frames_status ))
+		if [ "${state_loaded}" = "true" ] && [ "${time_delta}" -le "${count_time_working}" ]
+		then
+			remainder_status=$(( count_ticks % count_frames_idle ))
+		else
+			remainder_status=$(( count_ticks % count_frames_status ))
+		fi
 
 		if [ "${remainder_size}" -eq 0 ]
 		then
