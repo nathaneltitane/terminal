@@ -211,6 +211,7 @@ ada () {
 		[host]=""
 		[color]=""
 		[approvals]=""
+		[mode]=""
 		[system]=""
 		[system-file]=""
 		[memory]=""
@@ -306,6 +307,7 @@ ada () {
 			--host|							\
 			--color|						\
 			--approvals|					\
+			--mode|							\
 			--system|						\
 			--system-file|					\
 			--memory|						\
@@ -413,6 +415,11 @@ ada () {
 				echo
 				echo -e "                                   [ general ]   [ Default ]"
 				echo -e "                                   [ directory ]"
+				echo
+				echo -e "    --mode                         Set how tightly ADA keeps to its rules: tools for tasks, exact paths and projects only, or near paths and any folder."
+				echo
+				echo -e "                                   [ strict ]   [ Default ]"
+				echo -e "                                   [ lenient ]"
 				echo
 				echo -e "    --system                       Set the system prompt text."
 				echo
@@ -567,6 +574,11 @@ ada () {
 		directory
 	)
 
+	local list_modes=(
+		strict
+		lenient
+	)
+
 	local list_booleans=(
 		true
 		false
@@ -586,6 +598,7 @@ ada () {
 		[host]="text"
 		[color]="color"
 		[approvals]="approvals"
+		[mode]="mode"
 		[system]="text"
 		[system-file]="text"
 		[memory]="boolean"
@@ -702,6 +715,10 @@ ada () {
 			state_valid="false"
 
 		elif [ "${kind_setting}" = "approvals" ] && [[ " ${list_approvals[*]} " != *" ${text_setting} "* ]]
+		then
+			state_valid="false"
+
+		elif [ "${kind_setting}" = "mode" ] && [[ " ${list_modes[*]} " != *" ${text_setting} "* ]]
 		then
 			state_valid="false"
 
