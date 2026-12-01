@@ -4,9 +4,24 @@
 
 # ada ──────────────────────────────────────────────────────────────────────────
 
+# this file, sourced again by ada so open terminals run the latest copy
+
+file_function_ada="${BASH_SOURCE[0]}"
+
 ada () {
 
 	# use to chat with a local model
+
+	# latest copy of this file first, then run once from it
+
+	if [ "${state_ada_reloaded}" != "true" ] && [ -r "${file_function_ada}" ]
+	then
+		source "${file_function_ada}"
+
+		state_ada_reloaded="true" ada "${@}"
+
+		return "${?}"
+	fi
 
 	# command names and paths
 
