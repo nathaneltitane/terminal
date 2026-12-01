@@ -135,6 +135,21 @@ ollama () {
 		directory_home="$(dirname -- "${directory_storage}")"
 	fi
 
+	# unload without a name frees every loaded model
+
+	if [ "${1}" = "unload" ] && [ -z "${2}" ]
+	then
+		local line_loaded
+
+		while read -r line_loaded _
+		do
+			HOME="${directory_home}" command ollama stop "${line_loaded}" && echo "Unloaded: ${line_loaded}"
+
+		done < <(HOME="${directory_home}" command ollama ps | tail --lines="+2")
+
+		return 0
+	fi
+
 	# first word swapped when it is a readable name
 
 	if [ -n "${1}" ] && [ -n "${list_names[${1}]}" ]

@@ -715,6 +715,19 @@ fi
 
 unset command_lsblk
 
+# models ───────────────────────────────────────────────────────────────────────
+
+# 'ollama' path - empty if not installed
+
+command_ollama="$(command -v ollama)"
+
+if [ -n "${command_ollama}" ]
+then
+	alias 'unload'='ollama unload'
+fi
+
+unset command_ollama
+
 # dextop ───────────────────────────────────────────────────────────────────────
 
 if [ -n "${TERMUX_VERSION}" ]
