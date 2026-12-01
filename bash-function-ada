@@ -2027,13 +2027,13 @@ ada_panel_draw () {
 	then
 		list_commands_first=("/help" "/cd" "/statistics" "/reset" "/save" "/model" "/exit")
 		list_descriptions_first=("all commands" "switch directory" "statistics" "fresh session" "save session" "show or set model" "exit session")
-		list_commands_second=("/help" "/cd" "/context" "/resume" "/sessions" "/configuration" "/exit")
-		list_descriptions_second=("all commands" "switch directory" "context occupancy" "resume session" "list sessions" "configuration" "exit session")
+		list_commands_second=("/help" "/unload" "/context" "/resume" "/sessions" "/configuration" "/exit")
+		list_descriptions_second=("all commands" "free model memory" "context occupancy" "resume session" "list sessions" "configuration" "exit session")
 	else
 		list_commands_first=("/help" "/statistics" "/reset" "/save" "/model" "/configuration" "/exit")
 		list_descriptions_first=("all commands" "statistics" "fresh session" "save session" "show or set model" "configuration" "exit session")
-		list_commands_second=("/help" "/context" "/resume" "/sessions" "/model" "/configuration" "/exit")
-		list_descriptions_second=("all commands" "context occupancy" "resume session" "list sessions" "show or set model" "configuration" "exit session")
+		list_commands_second=("/help" "/context" "/resume" "/sessions" "/unload" "/configuration" "/exit")
+		list_descriptions_second=("all commands" "context occupancy" "resume session" "list sessions" "free model memory" "configuration" "exit session")
 	fi
 
 	# fixed width across both views
