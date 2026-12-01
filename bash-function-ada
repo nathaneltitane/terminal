@@ -15,6 +15,7 @@ ada () {
 	local name_command
 	local name_service
 	local name_agent
+	local name_row_session
 	local name_assistant
 	local name_model
 
@@ -175,6 +176,7 @@ ada () {
 
 	name_command="ollama"
 	name_agent="ada"
+	name_row_session="ADA_ROW_SESSION"
 	prefix_option="--"
 	mode_chat="chat"
 	mode_code="code"
@@ -1034,7 +1036,9 @@ ada () {
 
 	exec {descriptor_ready}<&-
 
-	command "${name_agent}"		\
+	# row of the agent's session line, drawn back after a resize
+
+	env "${name_row_session}=${row_chat}" "${name_agent}"	\
 		"${list_mode[@]}"		\
 		"${option_model}"		\
 		"${name_model}"			\
@@ -1306,6 +1310,8 @@ ada_panel_update () {
 	local factor_percent="100"
 	local factor_kibibyte="1024"
 	local factor_mebibyte="1048576"
+	local divisor_gigabyte="1000000000"
+	local unit_gigabyte="GB"
 	local seconds_hour="3600"
 	local seconds_minute="60"
 
@@ -1379,6 +1385,24 @@ ada_panel_update () {
 	local name_entry
 	local count_model_size="0"
 	local count_model_vram="0"
+	local count_models_loaded="0"
+
+	# resident model memory from the runner, the server leaves mapped weights out
+
+	local path_processes="/proc"
+	local name_cmdline="cmdline"
+	local name_status="status"
+	local list_runners=("llama-server" "ollama runner")
+	local option_runner_model="--model"
+	local pattern_resident='^VmRSS:[[:space:]]+([0-9]+)'
+	local path_process
+	local list_cmdline=()
+	local text_cmdline
+	local name_runner
+	local line_status
+	local count_resident="0"
+	local count_size_tenths
+	local share_graphics_percent
 
 	# cache from the server log
 
@@ -1661,7 +1685,70 @@ ada_panel_update () {
 					count_model_vram="${BASH_REMATCH[1]}"
 				fi
 			fi
+
+			if [ -n "${name_entry}" ]
+			then
+				(( count_models_loaded ++ ))
+			fi
 		done
+	fi
+
+	# one loaded model owns the one runner, found once and kept while it lives
+
+	if [ "${count_model_size}" -gt 0 ] && [ "${count_models_loaded}" -eq 1 ]
+	then
+		if [ -z "${pid_runner}" ] || [ ! -r "${path_processes}/${pid_runner}/${name_status}" ]
+		then
+			pid_runner=""
+
+			for path_process in "${path_processes}"/[0-9]*
+			do
+				[ -r "${path_process}/${name_cmdline}" ] || continue
+
+				mapfile -t -d '' list_cmdline < "${path_process}/${name_cmdline}" 2> "${sink}"
+
+				text_cmdline="${list_cmdline[*]}"
+
+				for name_runner in "${list_runners[@]}"
+				do
+					if [[ "${text_cmdline}" == *"${name_runner}"* ]] && [[ "${text_cmdline}" == *"${option_runner_model}"* ]]
+					then
+						pid_runner="${path_process##*/}"
+
+						break 2
+					fi
+				done
+			done
+		fi
+
+		count_resident="0"
+
+		if [ -n "${pid_runner}" ]
+		then
+			while read -r line_status
+			do
+				if [[ "${line_status}" =~ ${pattern_resident} ]]
+				then
+					count_resident=$(( BASH_REMATCH[1] * factor_kibibyte ))
+
+					break
+				fi
+			done < "${path_processes}/${pid_runner}/${name_status}" 2> "${sink}"
+		fi
+
+		# system memory held by the runner plus the card's share
+
+		if [ $(( count_resident + count_model_vram )) -gt "${count_model_size}" ]
+		then
+			count_model_size=$(( count_resident + count_model_vram ))
+		fi
+
+		# memory line from the measured size, decimal gigabytes as the server prints them
+
+		count_size_tenths=$(( ( count_model_size * factor_tenths + divisor_gigabyte / 2 ) / divisor_gigabyte ))
+		share_graphics_percent=$(( ( count_model_vram * factor_percent + count_model_size / 2 ) / count_model_size ))
+
+		text_memory="${text_memory%%"${separator_values}"*}${separator_values}$(( count_size_tenths / factor_tenths )).$(( count_size_tenths % factor_tenths )) ${unit_gigabyte}${separator_values}$(( factor_percent - share_graphics_percent ))% ${name_processor}${separator_values}${share_graphics_percent}% ${name_graphics}"
 	fi
 
 	# cache size per model load
@@ -2377,6 +2464,7 @@ ada_status_follow () {
 	# cache and bar state
 
 	local key_load_last
+	local pid_runner
 	local count_cache_bytes="0"
 	local count_cache_card="0"
 	local count_cache_cells="0"
@@ -2389,6 +2477,13 @@ ada_status_follow () {
 	local delay_settle="0.25"
 	local delay_nudge="0.15"
 	local count_rows_question="3"
+	local signal_session="USR1"
+	local file_children="/proc/${$}/task/${$}/children"
+	local name_cmdline="cmdline"
+	local list_children=()
+	local pid_child
+	local list_cmdline_child=()
+	local text_cmdline_child
 	local size_last
 	local size_current
 	local size_settled
@@ -2584,6 +2679,22 @@ ada_status_follow () {
 				printf "${sequence_region_reset}${format_cursor_position}%s${format_cursor_position}" "${count_rows_current}" "${column_first}" "${text_newlines}" "${row_input}" "${column_first}"
 
 				ada_status_draw
+
+				# agent draws its session line back
+
+				read -r -a list_children < "${file_children}" 2> "${sink}"
+
+				for pid_child in "${list_children[@]}"
+				do
+					mapfile -t -d '' list_cmdline_child < "/proc/${pid_child}/${name_cmdline}" 2> "${sink}"
+
+					text_cmdline_child="${list_cmdline_child[*]} "
+
+					if [[ "${text_cmdline_child}" == *"/${name_agent} "* ]]
+					then
+						kill -s "${signal_session}" "${pid_child}" 2> "${sink}"
+					fi
+				done
 
 				# nudge width for repaint
 
