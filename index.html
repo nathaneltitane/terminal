@@ -970,7 +970,7 @@
 
 				<article class="command" id="command-utility-llm-gpu" data-group="System">
 					<div class="command-body">
-						<div class="command-head"><h3>utility-llm-gpu</h3><span class="command-meta">System // 2026-10-04</span></div>
+						<div class="command-head"><h3>utility-llm-gpu</h3><span class="command-meta">System // 2026-11-28</span></div>
 						<p>Installs Ollama with a model on a separate models directory, running on a Vulkan GPU.</p>
 						<pre><code>utility-llm-gpu -m [Model] -e [Version] -s [Size] -v [Vulkan device] -d [Directory] | -h</code></pre>
 					</div>
@@ -978,19 +978,19 @@
 					<div class="option">
 						<code>-m, --model <span class="argument">[Model] -e [Version] -s [Size] -v [Vulkan device] -d [Directory]</span></code>
 						<p>Specify <span class="marker">m</span>odel name.</p>
-						<div class="values"><span class="value">qwen <i>// Default</i></span></div>
+						<div class="values"><span class="value">qwen3-coder <i>// Default</i></span></div>
 					</div>
 
 					<div class="option">
 						<code>-e, --model-version</code>
 						<p>Specify mod<span class="marker">e</span>l version.</p>
-						<div class="values"><span class="value">3.6 <i>// Default</i></span></div>
+						<div class="values"><span class="value">none <i>// Default</i></span></div>
 					</div>
 
 					<div class="option">
 						<code>-s, --size</code>
 						<p>Specify model <span class="marker">s</span>ize.</p>
-						<div class="values"><span class="value">27b <i>// Default</i></span></div>
+						<div class="values"><span class="value">30b <i>// Default</i></span></div>
 					</div>
 
 					<div class="option">
@@ -1047,7 +1047,7 @@
 
 				<article class="command" id="command-utility-claude-link" data-group="System">
 					<div class="command-body">
-						<div class="command-head"><h3>utility-claude-link</h3><span class="command-meta">System // 2026-10-04</span></div>
+						<div class="command-head"><h3>utility-claude-link</h3><span class="command-meta">System // 2026-11-28</span></div>
 						<p>Links the Claude Code configuration to a storage directory, installing Claude Code first if asked.</p>
 						<pre><code>utility-claude-link -d [Directory] -i | -h</code></pre>
 					</div>
@@ -1055,7 +1055,7 @@
 					<div class="option">
 						<code>-d, --directory <span class="argument">[Directory] -i</span></code>
 						<p>Specify storage <span class="marker">d</span>irectory for claude configuration.</p>
-						<div class="values"><span class="value">/media/internal/LLM/claude <i>// Default</i></span></div>
+						<div class="values"><span class="value">/media/internal/LLM/ <i>// Default</i></span></div>
 					</div>
 
 					<div class="option">
@@ -1599,7 +1599,7 @@
 					<div class="option">
 						<code>-m, --model</code>
 						<p>Set the chat <span class="marker">m</span>odel.</p>
-						<div class="values"><span class="value">${model_chat_default} <i>// Default</i></span></div>
+						<div class="values"><span class="value">gpt-6-luna <i>// Default</i></span></div>
 					</div>
 
 					<div class="option">
@@ -1617,25 +1617,25 @@
 					<div class="option">
 						<code>-x, --max-tokens</code>
 						<p>Set the ma<span class="marker">x</span>imum tokens per answer - reasoning included.</p>
-						<div class="values"><span class="value">${count_tokens_maximum_default} <i>// Default</i></span></div>
+						<div class="values"><span class="value">4096 <i>// Default</i></span></div>
 					</div>
 
 					<div class="option">
 						<code>-c, --context</code>
 						<p>Set the conversation <span class="marker">c</span>ontext kept - estimated tokens - oldest messages dropped first.</p>
-						<div class="values"><span class="value">${count_tokens_context_default} <i>// Default</i></span></div>
+						<div class="values"><span class="value">32000 <i>// Default</i></span></div>
 					</div>
 
 					<div class="option">
 						<code>-i, --image-model</code>
 						<p>Set the <span class="marker">i</span>mage model.</p>
-						<div class="values"><span class="value">${model_image_default} <i>// Default</i></span></div>
+						<div class="values"><span class="value">gpt-image-2.5-flare <i>// Default</i></span></div>
 					</div>
 
 					<div class="option">
 						<code>-z, --size</code>
 						<p>Set the image si<span class="marker">z</span>e - width x height.</p>
-						<div class="values"><span class="value">${size_image_default} <i>// Default</i></span></div>
+						<div class="values"><span class="value">1024x1024 <i>// Default</i></span></div>
 					</div>
 
 					<div class="option">
@@ -2143,12 +2143,12 @@
 		<section id="functions" class="section reveal">
 			<header class="section-head">
 				<span class="icon big logo-button-blue" aria-hidden="true"></span>
-				<h2>FUNCTIONS // 48 SHELL FUNCTIONS</h2>
+				<h2>FUNCTIONS // 49 SHELL FUNCTIONS</h2>
 			</header>
 
 			<p class="lead">The shell setup installs every function of the repository, read from its files.</p>
 			<h3>General</h3>
-			<p><span class="package">address</span> <span class="package">audio</span> <span class="package">audio-combine</span> <span class="package">clo</span> <span class="package">colors</span> <span class="package">command-correct</span> <span class="package">countd</span> <span class="package">countf</span> <span class="package">dimensions</span> <span class="package">directory</span> <span class="package">duplicate</span> <span class="package">export-vector</span> <span class="package">extract</span> <span class="package">hex</span> <span class="package">icons</span> <span class="package">list</span> <span class="package">locate</span> <span class="package">media</span> <span class="package">music-mirror</span> <span class="package">pipx</span> <span class="package">play</span> <span class="package">preview</span> <span class="package">record</span> <span class="package">rgb</span> <span class="package">snippet</span> <span class="package">ssh</span> <span class="package">ssh-check</span> <span class="package">temperature</span> <span class="package">terminate</span> <span class="package">weather</span> <span class="package">when</span> <span class="package">where</span> <span class="package">who</span></p>
+			<p><span class="package">ada</span> <span class="package">address</span> <span class="package">audio</span> <span class="package">audio-combine</span> <span class="package">clo</span> <span class="package">colors</span> <span class="package">command-correct</span> <span class="package">countd</span> <span class="package">countf</span> <span class="package">dimensions</span> <span class="package">directory</span> <span class="package">duplicate</span> <span class="package">export-vector</span> <span class="package">extract</span> <span class="package">hex</span> <span class="package">icons</span> <span class="package">list</span> <span class="package">locate</span> <span class="package">media</span> <span class="package">music-mirror</span> <span class="package">ollama</span> <span class="package">play</span> <span class="package">preview</span> <span class="package">record</span> <span class="package">rgb</span> <span class="package">snippet</span> <span class="package">ssh</span> <span class="package">ssh-check</span> <span class="package">temperature</span> <span class="package">terminate</span> <span class="package">weather</span> <span class="package">when</span> <span class="package">where</span> <span class="package">who</span></p>
 			<h3>Android, over adb</h3>
 			<p><span class="package">adb-device</span> <span class="package">adb-disable-phantom-killer</span> <span class="package">adb-download</span> <span class="package">adb-install-package</span> <span class="package">adb-keycode</span> <span class="package">adb-pull-package</span> <span class="package">adb-record</span> <span class="package">adb-remove-package</span> <span class="package">adb-reset-apk</span> <span class="package">adb-screenshot</span> <span class="package">adb-set-environment</span> <span class="package">adb-settings-get</span> <span class="package">adb-settings-put</span> <span class="package">adb-vendor-ids</span> <span class="package">adb-write</span></p>
 
@@ -2196,7 +2196,7 @@
 		<div class="copyright reveal">
 			<p>Terminal's scripts are written for <a href="https://www.gnu.org/software/bash/">GNU Bash</a>.</p>
 			<p>Terminal is free software released under the GNU General Public License version 3.</p>
-			<p>Terminal is related to <a href="https://frobulator.app">Frobulator</a>, the shell scripting function library behind every Terminal script, and <a href="https://dextop.app">Dextop</a>, a Linux based workstation for Android that downloads its container images from Terminal.</p>
+			<p>Terminal is related to <a href="https://frobulator.app">Frobulator</a>, the shell scripting function library behind every Terminal script, <a href="https://dextop.app">Dextop</a>, a Linux based workstation for Android that downloads its container images from Terminal, and <a href="https://github.com/nathaneltitane/ada">ADA</a>, the local coding agent that the ada shell function opens.</p>
 			<p>Linux is a registered trademark of Linus Torvalds. Android is a trademark of Google LLC. Neither sponsors, authorizes or endorses this project.</p>
 			<div class="authorship">
 				<a class="avatar" href="https://nathaneltitane.com" aria-label="N Λ T H Λ N E L"><img src="resources/avatar/avatar-bird.png" alt="" width="64" height="64"></a>
