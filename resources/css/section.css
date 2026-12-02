@@ -19,13 +19,15 @@
 
 /* section title */
 
-.section-head h2 {
+.section-title {
 	font-size: clamp(20px, 2.5vw, 25px);
 }
 
 /* section subtitle */
 
-.section h3 {
+.section-subtitle,
+.disclosure-subtitle,
+.section .help-group {
 	margin: 30px 0px 10px 0px;
 	font-size: 15px;
 }
@@ -49,14 +51,14 @@
 
 /* one feature point */
 
-.points li {
+.point {
 	border-left: 5px solid #3fbf7f;
 	padding: 5px 0px 5px 10px;
 }
 
 /* long code wraps */
 
-.points code {
+.point-code {
 	overflow-wrap: anywhere;
 }
 
@@ -69,21 +71,21 @@
 
 /* one step */
 
-.steps li {
+.step {
 	margin: 0px 0px 10px 0px;
 	padding: 0px 0px 0px 5px;
 }
 
 /* step number */
 
-.steps li::marker {
+.step::marker {
 	color: #3fbf7f;
 	font-weight: bold;
 }
 
 /* read more link */
 
-.more a {
+.more-link {
 	font-weight: bold;
 }
 
