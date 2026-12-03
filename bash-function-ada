@@ -2500,6 +2500,10 @@ ada_status_follow () {
 	local size_last
 	local size_current
 	local size_settled
+	local count_columns_previous
+	local count_columns_current
+	local count_rows_current
+	local count_rows_overflow
 	local row_clear
 	local text_clear_row
 	local text_clear_rows
@@ -2678,6 +2682,24 @@ ada_status_follow () {
 
 					size_current="$(stty size 2> "${sink}" < "${file_terminal}")"
 				done
+
+				count_columns_previous="${size_last##* }"
+				count_columns_current="${size_current##* }"
+				count_rows_current="${size_current%% *}"
+
+				# remove continuation rows left when the old panel reflows into a narrower screen
+
+				if [ "${count_columns_current}" -lt "${count_columns_previous}" ]
+				then
+					count_rows_overflow=$(( height_panel * (( count_columns_previous - 1 ) / count_columns_current) + 1 ))
+
+					printf "${sequence_cursor_save}${sequence_region_reset}${format_scroll_region}${format_cursor_position}\\e[%sM${sequence_region_reset}${sequence_cursor_restore}" \
+						"${row_gap_panel}" \
+						"${count_rows_current}" \
+						"${row_gap_panel}" \
+						"${column_first}" \
+						"${count_rows_overflow}"
+				fi
 
 				size_last="${size_current}"
 				state_redraw="true"
