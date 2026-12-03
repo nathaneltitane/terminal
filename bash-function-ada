@@ -1974,7 +1974,9 @@ ada_panel_draw () {
 	# terminal width
 
 	local count_columns="${size_last##* }"
-	local column_right="${count_columns}"
+	# keep the frame off the terminal's final column; writing there leaves
+	# autowrap pending, and the next animation frame can scroll into the chat
+	local column_right=$(( count_columns - 1 ))
 
 	# critter
 
@@ -2167,7 +2169,7 @@ ada_panel_draw () {
 		width_bar_block=$(( count_bar_columns + width_bar_frames ))
 	fi
 
-	column_bar=$(( count_columns - width_bar_block + 1 ))
+	column_bar=$(( count_columns - width_bar_block ))
 	column_bar_text=$(( column_bar + 2 ))
 
 	if [ "${width_bar_block}" -gt 0 ] && [ $(( column_bar - width_gap_bar - 1 - width_panel_widest - width_frame_inner )) -ge "${column_frame_minimum}" ]
