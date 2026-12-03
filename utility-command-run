@@ -266,10 +266,6 @@ intent_terminal_open () {
 
 	local name_terminal="${1}"
 	local format_command="%q "
-	local count_columns="120"
-	local count_rows="30"
-	local property_columns="TerminalColumns"
-	local property_rows="TerminalRows"
 
 	shift
 
@@ -285,7 +281,7 @@ intent_terminal_open () {
 
 	if [ "${name_base}" = "${name_terminal_konsole}" ]
 	then
-		exec "${name_terminal}" -p "${property_columns}=${count_columns}" -p "${property_rows}=${count_rows}" -e "${list_command[@]}"
+		exec "${name_terminal}" -e "${list_command[@]}"
 
 	elif [ "${name_base}" = "${name_terminal_gnome}" ] || [ "${name_base}" = "${name_terminal_kgx}" ]
 	then
