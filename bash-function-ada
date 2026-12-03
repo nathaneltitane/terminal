@@ -1451,6 +1451,7 @@ ada_panel_update () {
 	local text_cmdline
 	local name_runner
 	local line_status
+	local list_status=()
 	local count_resident="0"
 	local count_size_tenths
 	local share_graphics_percent
@@ -1737,9 +1738,13 @@ else:
 
 		count_resident="0"
 
+		# whole file in one read, a line by line read seeks back and the kernel rebuilds the file between reads
+
 		if [ -n "${pid_runner}" ]
 		then
-			while read -r line_status
+			mapfile -t list_status < "${path_processes}/${pid_runner}/${name_status}" 2> "${sink}"
+
+			for line_status in "${list_status[@]}"
 			do
 				if [[ "${line_status}" =~ ${pattern_resident} ]]
 				then
@@ -1747,7 +1752,7 @@ else:
 
 					break
 				fi
-			done < "${path_processes}/${pid_runner}/${name_status}" 2> "${sink}"
+			done
 		fi
 
 		# system memory held by the runner plus the card's share
