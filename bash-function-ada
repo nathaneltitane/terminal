@@ -1253,7 +1253,7 @@ ada_status_draw () {
 
 	# session line format
 
-	local format_session="${sequence_cursor_save}${format_cursor_position}${sequence_line_clear}%s${format_cursor_position}${sequence_line_clear}${format_cursor_position}${sequence_line_clear}${format_scroll_region}${sequence_cursor_restore}"
+	local format_session="${sequence_cursor_save}\e[?7l${format_cursor_position}${sequence_line_clear}%s${format_cursor_position}${sequence_line_clear}${format_cursor_position}${sequence_line_clear}${format_scroll_region}\e[?7h${sequence_cursor_restore}"
 
 	if [ "${state_loaded}" = "true" ] && [ "${mode_run}" = "${mode_code}" ]
 	then
