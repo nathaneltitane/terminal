@@ -193,6 +193,7 @@ ada () {
 	name_command="ollama"
 	name_agent="ada"
 	name_row_session="ADA_ROW_SESSION"
+	name_pid_status="ADA_PID_STATUS"
 	prefix_option="--"
 	mode_chat="chat"
 	mode_code="code"
@@ -1097,7 +1098,7 @@ ada () {
 
 	# row of the agent's session line, drawn back after a resize
 
-	env "${name_row_session}=${row_chat}" "${name_agent}"	\
+	env "${name_row_session}=${row_chat}" "${name_pid_status}=${pid_status}" "${name_agent}"	\
 		"${list_mode[@]}"		\
 		"${option_model}"		\
 		"${name_model}"			\
@@ -2502,6 +2503,9 @@ ada_status_follow () {
 	local row_clear
 	local text_clear_row
 	local text_clear_rows
+	local state_session_redrawn="false"
+	local count_wait_redraw
+	trap 'state_session_redrawn="true"' USR2
 
 	# panel and bar lines
 
@@ -2705,7 +2709,18 @@ ada_status_follow () {
 
 					if [[ "${text_cmdline_child}" == *"/${name_agent} "* ]]
 					then
+						state_session_redrawn="false"
 						kill -s "${signal_session}" "${pid_child}" 2> "${sink}"
+
+						for (( count_wait_redraw = 0 ; count_wait_redraw < 100 ; count_wait_redraw ++ ))
+						do
+							if [ "${state_session_redrawn}" = "true" ]
+							then
+								break
+							fi
+
+							sleep "0.01"
+						done
 					fi
 				done
 			fi
