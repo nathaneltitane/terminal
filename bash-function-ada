@@ -1974,9 +1974,7 @@ ada_panel_draw () {
 	# terminal width
 
 	local count_columns="${size_last##* }"
-	# keep the frame off the terminal's final column; writing there leaves
-	# autowrap pending, and the next animation frame can scroll into the chat
-	local column_right=$(( count_columns - 1 ))
+	local column_right="${count_columns}"
 
 	# critter
 
@@ -2169,7 +2167,7 @@ ada_panel_draw () {
 		width_bar_block=$(( count_bar_columns + width_bar_frames ))
 	fi
 
-	column_bar=$(( count_columns - width_bar_block ))
+	column_bar=$(( count_columns - width_bar_block + 1 ))
 	column_bar_text=$(( column_bar + 2 ))
 
 	if [ "${width_bar_block}" -gt 0 ] && [ $(( column_bar - width_gap_bar - 1 - width_panel_widest - width_frame_inner )) -ge "${column_frame_minimum}" ]
@@ -2194,7 +2192,8 @@ ada_panel_draw () {
 	column_sheet=$(( column_sheet_right - width_sheet - width_frame_inner ))
 	column_sheet_text=$(( column_sheet + 2 ))
 
-	printf -v text_output "${sequence_cursor_save}"
+	# keep the frame flush right without leaving autowrap pending at the last column
+	printf -v text_output "${sequence_cursor_save}\e[?7l"
 
 	for (( index_line = 0 ; index_line <= index_last ; index_line ++ ))
 	do
@@ -2311,7 +2310,7 @@ ada_panel_draw () {
 		fi
 	done
 
-	printf -v text_part "${sequence_cursor_restore}"
+	printf -v text_part "\e[?7h${sequence_cursor_restore}"
 
 	printf '%s' "${text_output}${text_part}"
 
