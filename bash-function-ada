@@ -31,6 +31,7 @@ ada () {
 	local name_service
 	local name_agent
 	local name_row_session
+	local name_pid_panels
 	local name_assistant
 	local name_model
 
@@ -193,6 +194,7 @@ ada () {
 	name_command="ollama"
 	name_agent="ada"
 	name_row_session="ADA_ROW_SESSION"
+	name_pid_panels="ADA_PID_PANELS"
 	prefix_option="--"
 	mode_chat="chat"
 	mode_code="code"
@@ -1095,9 +1097,9 @@ ada () {
 
 	exec {descriptor_ready}<&-
 
-	# conversation row for resize repaints
+	# conversation row for resize repaints, panels held while a pager or editor has the screen
 
-	env "${name_row_session}=${row_chat}" "${name_agent}"	\
+	env "${name_row_session}=${row_chat}" "${name_pid_panels}=${pid_status}" "${name_agent}"	\
 		"${list_mode[@]}"		\
 		"${option_model}"		\
 		"${name_model}"			\
@@ -1107,7 +1109,10 @@ ada () {
 
 	status_agent="${?}"
 
+	# panels continued in case the agent left them held
+
 	kill "${pid_status}" 2> "${sink}"
+	kill -s CONT "${pid_status}" 2> "${sink}"
 
 	# restore whole screen, cursor kept
 
