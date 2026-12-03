@@ -193,7 +193,6 @@ ada () {
 	name_command="ollama"
 	name_agent="ada"
 	name_row_session="ADA_ROW_SESSION"
-	name_pid_status="ADA_PID_STATUS"
 	prefix_option="--"
 	mode_chat="chat"
 	mode_code="code"
@@ -1096,9 +1095,9 @@ ada () {
 
 	exec {descriptor_ready}<&-
 
-	# row of the agent's session line, drawn back after a resize
+	# conversation row for resize repaints
 
-	env "${name_row_session}=${row_chat}" "${name_pid_status}=${pid_status}" "${name_agent}"	\
+	env "${name_row_session}=${row_chat}" "${name_agent}"	\
 		"${list_mode[@]}"		\
 		"${option_model}"		\
 		"${name_model}"			\
@@ -1110,9 +1109,9 @@ ada () {
 
 	kill "${pid_status}" 2> "${sink}"
 
-	# restore whole screen
+	# restore whole screen, cursor kept
 
-	printf "${sequence_scroll_reset}"
+	printf "${sequence_cursor_save}${sequence_scroll_reset}${sequence_cursor_restore}"
 
 	# refused settings stay readable
 
@@ -2042,8 +2041,10 @@ ada_panel_draw () {
 	local format_critter="${format_cursor_position}${sequence_line_clear}%s%s%s"
 	local format_frame="${format_cursor_position}%s%s%s${format_cursor_position}%s${format_cursor_position}%s%s%s"
 
-	# row output
+	# row output, one write per row
 
+	local sequence_row_start="${sequence_cursor_save}\e[?7l"
+	local sequence_row_end="\e[?7h${sequence_cursor_restore}"
 	local index_line
 	local row_current
 	local frame_left
@@ -2193,24 +2194,23 @@ ada_panel_draw () {
 	column_sheet=$(( column_sheet_right - width_sheet - width_frame_inner ))
 	column_sheet_text=$(( column_sheet + 2 ))
 
-	# keep the frame flush right without leaving autowrap pending at the last column
-	printf -v text_output "${sequence_cursor_save}\e[?7l"
-
 	for (( index_line = 0 ; index_line <= index_last ; index_line ++ ))
 	do
 		row_current=$(( row_panel + index_line ))
 
-		printf -v text_part "${format_critter}"		\
-			"${row_current}"						\
-			"${column_first}"						\
-			"${lavender}"							\
-			"${list_critter[index_line]}"			\
+		printf -v text_output "${sequence_row_start}${format_critter}"	\
+			"${row_current}"										\
+			"${column_first}"										\
+			"${lavender}"											\
+			"${list_critter[index_line]}"							\
 			"${reset}"
 
-		text_output="${text_output}${text_part}"
+		# critter alone when panel hidden
 
 		if [ "${width_text}" -lt 1 ]
 		then
+			printf "%s${sequence_row_end}" "${text_output}"
+
 			continue
 		fi
 
@@ -2309,11 +2309,11 @@ ada_panel_draw () {
 
 			text_output="${text_output}${text_part}"
 		fi
+
+		# whole row in one write
+
+		printf "%s${sequence_row_end}" "${text_output}"
 	done
-
-	printf -v text_part "\e[?7h${sequence_cursor_restore}"
-
-	printf '%s' "${text_output}${text_part}"
 
 }
 
@@ -2383,7 +2383,7 @@ ada_status_follow () {
 	# frame timing
 
 	local delay_frame="0.25"
-	local count_frames_size="2"
+	local count_frames_size="1"
 	local count_frames_status="8"
 	local count_frames_idle="24"
 	local count_ticks="0"
@@ -2488,7 +2488,7 @@ ada_status_follow () {
 
 	# terminal resize
 
-	local sequence_region_reset='\e[r'
+	local sequence_history_clear='\e[3J'
 	local delay_settle="0.25"
 	local signal_session="USR1"
 	local file_children="/proc/${$}/task/${$}/children"
@@ -2500,16 +2500,9 @@ ada_status_follow () {
 	local size_last
 	local size_current
 	local size_settled
-	local count_columns_previous
-	local count_columns_current
-	local count_rows_current
-	local count_rows_overflow
 	local row_clear
 	local text_clear_row
 	local text_clear_rows
-	local state_session_redrawn="false"
-	local count_wait_redraw
-	trap 'state_session_redrawn="true"' USR2
 
 	# panel and bar lines
 
@@ -2683,28 +2676,10 @@ ada_status_follow () {
 					size_current="$(stty size 2> "${sink}" < "${file_terminal}")"
 				done
 
-				count_columns_previous="${size_last##* }"
-				count_columns_current="${size_current##* }"
-				count_rows_current="${size_current%% *}"
-
-				# remove continuation rows left when the old panel reflows into a narrower screen
-
-				if [ "${count_columns_current}" -lt "${count_columns_previous}" ]
-				then
-					count_rows_overflow=$(( height_panel * (( count_columns_previous - 1 ) / count_columns_current) + 1 ))
-
-					printf "${sequence_cursor_save}${sequence_region_reset}${format_scroll_region}${format_cursor_position}\\e[%sM${sequence_region_reset}${sequence_cursor_restore}" \
-						"${row_gap_panel}" \
-						"${count_rows_current}" \
-						"${row_gap_panel}" \
-						"${column_first}" \
-						"${count_rows_overflow}"
-				fi
-
 				size_last="${size_current}"
 				state_redraw="true"
 
-				# clear rows above chat, conversation and prompt stay
+				# clear rows above conversation
 
 				text_clear_rows=""
 
@@ -2715,11 +2690,13 @@ ada_status_follow () {
 					text_clear_rows+="${text_clear_row}"
 				done
 
-				printf "${sequence_cursor_save}${sequence_region_reset}%s${sequence_cursor_restore}" "${text_clear_rows}"
+				# drop reflow leftovers from history
+
+				printf "${sequence_cursor_save}%s${sequence_history_clear}${sequence_cursor_restore}" "${text_clear_rows}"
 
 				ada_status_draw
 
-				# agent draws its session line back
+				# agent repaints its conversation
 
 				read -r -a list_children < "${file_children}" 2> "${sink}"
 
@@ -2731,18 +2708,7 @@ ada_status_follow () {
 
 					if [[ "${text_cmdline_child}" == *"/${name_agent} "* ]]
 					then
-						state_session_redrawn="false"
 						kill -s "${signal_session}" "${pid_child}" 2> "${sink}"
-
-						for (( count_wait_redraw = 0 ; count_wait_redraw < 100 ; count_wait_redraw ++ ))
-						do
-							if [ "${state_session_redrawn}" = "true" ]
-							then
-								break
-							fi
-
-							sleep "0.01"
-						done
 					fi
 				done
 			fi
