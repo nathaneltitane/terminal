@@ -2020,7 +2020,7 @@ ada_panel_draw () {
 	# cheatsheet views
 
 	local count_ticks_view="40"
-	local count_views="2"
+	local count_views
 	local index_view
 
 	# cheatsheet placement
@@ -2072,8 +2072,10 @@ ada_panel_draw () {
 	local list_sheet=()
 	local list_commands_first=()
 	local list_commands_second=()
+	local list_commands_third=()
 	local list_descriptions_first=()
 	local list_descriptions_second=()
+	local list_descriptions_third=()
 	local list_commands_view=()
 	local list_descriptions_view=()
 
@@ -2085,16 +2087,27 @@ ada_panel_draw () {
 		list_descriptions_first=("all commands" "switch directory" "statistics" "fresh session" "save session" "show or set model" "exit session")
 		list_commands_second=("/help" "/unload" "/context" "/resume" "/sessions" "/configuration" "/exit")
 		list_descriptions_second=("all commands" "free model memory" "context occupancy" "resume session" "list sessions" "configuration" "exit session")
+		list_commands_third=("/help" "/history" "/memory" "/context" "/statistics" "/configuration" "/exit")
+		list_descriptions_third=("all commands" "read conversation" "memory topics" "context occupancy" "statistics" "configuration" "exit session")
 	else
 		list_commands_first=("/help" "/statistics" "/reset" "/save" "/model" "/configuration" "/exit")
 		list_descriptions_first=("all commands" "statistics" "fresh session" "save session" "show or set model" "configuration" "exit session")
-		list_commands_second=("/help" "/context" "/resume" "/sessions" "/unload" "/configuration" "/exit")
-		list_descriptions_second=("all commands" "context occupancy" "resume session" "list sessions" "free model memory" "configuration" "exit session")
+		list_commands_second=("/help" "/context" "/resume" "/sessions" "/unload" "/history" "/exit")
+		list_descriptions_second=("all commands" "context occupancy" "resume session" "list sessions" "free model memory" "read conversation" "exit session")
 	fi
 
-	# fixed width across both views
+	# one view per filled list
 
-	for text_command in "${list_commands_first[@]}" "${list_commands_second[@]}"
+	count_views="2"
+
+	if [ "${#list_commands_third[@]}" -gt 0 ]
+	then
+		count_views="3"
+	fi
+
+	# fixed width across every view
+
+	for text_command in "${list_commands_first[@]}" "${list_commands_second[@]}" "${list_commands_third[@]}"
 	do
 		if [ "${#text_command}" -gt "${width_command}" ]
 		then
@@ -2102,7 +2115,7 @@ ada_panel_draw () {
 		fi
 	done
 
-	for text_description in "${list_descriptions_first[@]}" "${list_descriptions_second[@]}"
+	for text_description in "${list_descriptions_first[@]}" "${list_descriptions_second[@]}" "${list_descriptions_third[@]}"
 	do
 		if [ "${#text_description}" -gt "${width_description}" ]
 		then
@@ -2118,9 +2131,13 @@ ada_panel_draw () {
 	then
 		list_commands_view=("${list_commands_first[@]}")
 		list_descriptions_view=("${list_descriptions_first[@]}")
-	else
+	elif [ "${index_view}" -eq 1 ]
+	then
 		list_commands_view=("${list_commands_second[@]}")
 		list_descriptions_view=("${list_descriptions_second[@]}")
+	else
+		list_commands_view=("${list_commands_third[@]}")
+		list_descriptions_view=("${list_descriptions_third[@]}")
 	fi
 
 	for index_line in "${!list_commands_view[@]}"
@@ -2390,6 +2407,10 @@ ada_status_follow () {
 
 	# use to animate status and panel
 
+	# shell that started the panels
+
+	local pid_shell="${$}"
+
 	# frame timing
 
 	local delay_frame="0.25"
@@ -2641,6 +2662,13 @@ ada_status_follow () {
 	while true
 	do
 		sleep "${delay_frame}"
+
+		# panels end with the shell when its terminal closes
+
+		if ! kill -0 "${pid_shell}" 2> "${sink}"
+		then
+			return
+		fi
 
 		(( count_ticks ++ ))
 
