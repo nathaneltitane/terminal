@@ -25,12 +25,10 @@ temperature () {
 	local width_label
 	local width_terminal
 	local width_bar
-	local count_filled
 	local text_values
 	local text_maximum
 	local text_critical
 	local text_bar
-	local index_block
 	local name_hwmon
 	local label_sensor
 	local directory_thermal
@@ -64,12 +62,6 @@ temperature () {
 	local format_line
 	local unit_temperature
 	local text_missing
-	local glyph_filled
-	local glyph_pointer
-	local color_rest
-	local color_none
-	local color_reset
-	local text_rest
 	local divisor_degrees
 	local degrees_valid_lowest
 	local degrees_valid_highest
@@ -107,11 +99,6 @@ temperature () {
 	format_line='%-*s%s  %s\n'
 	unit_temperature="°C"
 	text_missing="    –"
-	glyph_filled="█"
-	glyph_pointer=" "
-	color_rest=$'\e[38;2;187;187;187m'
-	color_none=$'\e[38;2;102;102;102m'
-	color_reset=$'\e[0m'
 	divisor_degrees="1000"
 	degrees_valid_lowest="1"
 	degrees_valid_highest="200"
@@ -285,56 +272,17 @@ temperature () {
 
 		printf -v text_values "${format_values}%s%s%s%s" "${degrees}" "${unit_temperature}" "${separator_values}" "${text_maximum}" "${separator_values}" "${text_critical}"
 
-		# blocks across the rest of the line, current against maximum, else critical
+		# gauge across the rest of the line, current against maximum, else critical
 
 		degrees_limit="${degrees_maximum:-${degrees_critical}}"
 		width_bar=$(( width_terminal - width_label - ${#text_values} - 2 ))
 		text_bar=""
-		text_rest=""
 
-		if [ -n "${degrees_limit}" ] && [ "${width_bar}" -gt 0 ]
+		if [ "${width_bar}" -gt 0 ]
 		then
-			# a partly reached block counts as filled
+			frobulator.gauge "${degrees}" "${degrees_limit}" "${width_bar}" > /dev/null
 
-			count_filled=$(( ( width_bar * degrees + degrees_limit - 1 ) / degrees_limit ))
-
-			if [ "${count_filled}" -gt "${width_bar}" ]
-			then
-				count_filled="${width_bar}"
-			fi
-
-			text_rest=""
-
-			# the block the temperature reaches stays empty as its pointer
-
-			for (( index_block = 0; index_block < width_bar; index_block ++ ))
-			do
-				if [ "${index_block}" -lt $(( count_filled - 1 )) ]
-				then
-					text_bar+="${glyph_filled}"
-
-				elif [ "${index_block}" -eq $(( count_filled - 1 )) ]
-				then
-					text_bar+="${glyph_pointer}"
-				else
-					text_rest+="${glyph_filled}"
-				fi
-			done
-
-			# filled in the font color, the rest in #bbbbbb
-
-			text_bar+="${color_rest}${text_rest}${color_reset}"
-
-		elif [ "${width_bar}" -gt 0 ]
-		then
-			# no limit to measure against, the whole bar in #666666
-
-			for (( index_block = 0; index_block < width_bar; index_block ++ ))
-			do
-				text_rest+="${glyph_filled}"
-			done
-
-			text_bar="${color_none}${text_rest}${color_reset}"
+			text_bar="${frobulator_return[0]}"
 		fi
 
 		printf "${format_line}" "${width_label}" "${label}:" "${text_values}" "${text_bar}"
