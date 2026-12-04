@@ -1276,12 +1276,11 @@ ada_status_draw () {
 	text_size="$(stty size 2> "${sink}" < "${file_terminal}")"
 	count_rows="${text_size%% *}"
 	count_columns="${text_size##* }"
-	text_line="$(frobulator.llm "${label_status}" "[ ${name_model} ]")"
+	text_line="$(frobulator.llm "${label_status}" "")"
 
-	# label and model name in the text color, brackets and rule stay lavender
+	# label in the text color, brackets and rule stay lavender
 
 	text_line="${text_line/"${label_status}"/${reset}${label_status}${lavender}}"
-	text_line="${text_line/"[ ${name_model} ]"/[ ${reset}${name_model}${lavender} ]}"
 
 	# shorten rule to fit
 
