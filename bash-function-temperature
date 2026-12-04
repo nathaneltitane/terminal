@@ -65,6 +65,7 @@ temperature () {
 	local unit_temperature
 	local text_missing
 	local glyph_filled
+	local glyph_pointer
 	local color_rest
 	local color_none
 	local color_reset
@@ -107,6 +108,7 @@ temperature () {
 	unit_temperature="°C"
 	text_missing="    –"
 	glyph_filled="█"
+	glyph_pointer=" "
 	color_rest=$'\e[38;2;187;187;187m'
 	color_none=$'\e[38;2;102;102;102m'
 	color_reset=$'\e[0m'
@@ -303,11 +305,17 @@ temperature () {
 
 			text_rest=""
 
+			# the block the temperature reaches stays empty as its pointer
+
 			for (( index_block = 0; index_block < width_bar; index_block ++ ))
 			do
-				if [ "${index_block}" -lt "${count_filled}" ]
+				if [ "${index_block}" -lt $(( count_filled - 1 )) ]
 				then
 					text_bar+="${glyph_filled}"
+
+				elif [ "${index_block}" -eq $(( count_filled - 1 )) ]
+				then
+					text_bar+="${glyph_pointer}"
 				else
 					text_rest+="${glyph_filled}"
 				fi
