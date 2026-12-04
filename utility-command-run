@@ -41,6 +41,7 @@ file_functions="${HOME}/.local/bin/bash-functions"
 separator_dash="-"
 separator_underscore="_"
 status_closed="0"
+status_interrupted="130"
 
 # functions ────────────────────────────────────────────────────────────────────
 
@@ -366,14 +367,44 @@ shift
 # interactive functions set it to false when they end
 
 state_run_hold="true"
+state_run_interrupted="false"
 
-"${name_function}" "${@}"
+# Ctrl+C stops the function and keeps the window open - programs that handle it themselves carry on
+
+trap ':' INT
+
+# function in a subshell so Ctrl+C ends all of it - output to the terminal, its hold flag back through a spare descriptor
+
+exec 4>&1
+
+state_run_hold="$( ( "${name_function}" "${@}"; printf '%s' "${state_run_hold}" >&3 ) 3>&1 1>&4 )"
+
+status_function="${?}"
+
+exec 4>&-
+
+if [ "${status_function}" -eq "${status_interrupted}" ]
+then
+	state_run_interrupted="true"
+fi
+
+trap - INT
+
+if [ "${state_run_interrupted}" = "true" ] || [ -z "${state_run_hold}" ]
+then
+	state_run_hold="true"
+fi
 
 # keep own window open
 
 if [ -n "${name_window_run}" ] && [ "${state_run_hold}" = "true" ]
 then
-	# blank line between the output and the separator
+	# blank line between the output and the separator, the ^C line ended first
+
+	if [ "${state_run_interrupted}" = "true" ]
+	then
+		echo
+	fi
 
 	echo
 
