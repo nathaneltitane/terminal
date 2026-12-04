@@ -66,11 +66,7 @@ temperature () {
 	local text_missing
 	local glyph_filled
 	local color_rest
-	local format_color
-	local level_block
-	local level_start
-	local level_end
-	local step_level
+	local color_none
 	local color_reset
 	local text_rest
 	local divisor_degrees
@@ -112,11 +108,8 @@ temperature () {
 	unit_temperature="°C"
 	text_missing="    –"
 	glyph_filled="█"
-	color_rest=$'\e[38;2;102;102;102m'
-	format_color='\e[38;2;%s;%s;%sm'
-	level_start="255"
-	level_end="221"
-	step_level="2"
+	color_rest=$'\e[38;2;221;221;221m'
+	color_none=$'\e[38;2;102;102;102m'
 	color_reset=$'\e[0m'
 	divisor_degrees="1000"
 	degrees_valid_lowest="1"
@@ -297,6 +290,7 @@ temperature () {
 		degrees_limit="${degrees_maximum:-${degrees_critical}}"
 		width_bar=$(( width_terminal - width_label - ${#text_values} - 2 ))
 		text_bar=""
+		text_rest=""
 
 		if [ -n "${degrees_limit}" ] && [ "${width_bar}" -gt 0 ]
 		then
@@ -308,28 +302,31 @@ temperature () {
 			fi
 
 			text_rest=""
-			level_block="${level_start}"
-
-			# filled blocks from #ffffff, 2 darker each, down to #dddddd
 
 			for (( index_block = 0; index_block < width_bar; index_block ++ ))
 			do
 				if [ "${index_block}" -lt "${count_filled}" ]
 				then
-					printf -v text_bar "%s${format_color}%s" "${text_bar}" "${level_block}" "${level_block}" "${level_block}" "${glyph_filled}"
-
-					if [ "${level_block}" -gt "${level_end}" ]
-					then
-						level_block=$(( level_block - step_level ))
-					fi
+					text_bar+="${glyph_filled}"
 				else
 					text_rest+="${glyph_filled}"
 				fi
 			done
 
-			# no temperature in #666666
+			# filled in the font color, the rest in #dddddd
 
 			text_bar+="${color_rest}${text_rest}${color_reset}"
+
+		elif [ "${width_bar}" -gt 0 ]
+		then
+			# no limit to measure against, the whole bar in #666666
+
+			for (( index_block = 0; index_block < width_bar; index_block ++ ))
+			do
+				text_rest+="${glyph_filled}"
+			done
+
+			text_bar="${color_none}${text_rest}${color_reset}"
 		fi
 
 		printf "${format_line}" "${width_label}" "${label}:" "${text_values}" "${text_bar}"
