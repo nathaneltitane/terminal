@@ -118,6 +118,8 @@ ada -c
 
 Panels above the conversation show the model, its context, how its memory splits between processor and graphics card, the processor's load and temperature, system memory, the server and the session. The session line shows what ADA is doing right now, with a running time, and the panels are drawn again when the window is resized. Tab completes the options, installed models and folders. `-e` sets the model's processor threads, `-u` unloads every model and `ada -h` lists the rest.
 
+`ada -o` measures your machine and offers the fastest thread count. It tries the physical cores, all logical threads and half the cores, two rounds in alternating order so heat falls on each, and shows the model setup, reading and writing speed, and the time to the first and the whole answer, best marked. `ada -o context` also tries context windows of 32768, 16384 and 8192 tokens at the best thread count: a smaller one fits more of the model on the graphics card, but the model keeps less in mind. Then yes opens a chat with the best settings, always saves them, and no keeps yours and loads your model again. It refuses while an ADA session, a model download or the login preload is running, asks before unloading models, and puts everything back if a trial fails or you press Ctrl+C. Each trial runs one short request in a throwaway folder, about 10 minutes for the thread trials.
+
 ---
 
 ### Uninstall:

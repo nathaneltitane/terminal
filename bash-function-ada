@@ -66,6 +66,9 @@ function ada () {
 	local state_json_statistics
 	local state_preload
 	local state_unload
+	local state_optimize
+	local state_optimize_context
+	local word_optimize_context
 	local id_resume
 	local text_prompt
 	local pattern_session
@@ -200,7 +203,8 @@ function ada () {
 	prefix_option="--"
 	mode_chat="chat"
 	mode_code="code"
-	text_usage="ada [-c] [-t] [-s] [-p prompt] [-n] [-j] [-l] [-u] [-r [id]] [-e threads] [--setting value] [model]"
+	word_optimize_context="context"
+	text_usage="ada [-c] [-t] [-s] [-p prompt] [-n] [-j] [-l] [-u] [-o [context]] [-r [id]] [-e threads] [--setting value] [model]"
 	pattern_session='^[0-9]{8}-[0-9]{6}-'
 
 	# general options
@@ -215,6 +219,8 @@ function ada () {
 	state_json_statistics="false"
 	state_preload="false"
 	state_unload="false"
+	state_optimize="false"
+	state_optimize_context="false"
 	id_resume=""
 	text_prompt=""
 
@@ -301,6 +307,19 @@ function ada () {
 
 			-u|--unload)
 				state_unload="true"
+			;;
+
+			-o|--optimize)
+				state_optimize="true"
+
+				# context trials when named
+
+				if [ "${2}" = "${word_optimize_context}" ]
+				then
+					state_optimize_context="true"
+
+					shift
+				fi
 			;;
 
 			-r|--resume)
@@ -398,6 +417,8 @@ function ada () {
 				echo -e "-l, --preload                      Pre[l]oad the model and exit, as the login service does."
 				echo
 				echo -e "-u, --unload                       [U]nload every model from memory, processor and card, and exit."
+				echo
+				echo -e "-o, --optimize                     Measure the thread counts, and the context windows with '${word_optimize_context}', then [o]ffer the fastest."
 				echo
 				echo -e "-r, --resume                       Load and [r]esume the latest session here, or the session id given."
 				echo
@@ -929,6 +950,24 @@ function ada () {
 		frobulator.err "Agent not installed" "[ bash ada/install.sh ]"
 
 		return 1
+	fi
+
+	# measure and offer the fastest settings
+
+	if [ "${state_optimize}" = "true" ]
+	then
+		text_details="$("${path_command}" show "${name_model}" 2> "${sink}")"
+
+		if [[ "${text_details}" == *"${label_thinking}"* ]]
+		then
+			list_think=("${option_think}=false")
+		fi
+
+		# own shell, so its traps stay inside
+
+		( ada_optimize "${path_command}" "${path_agent}" "${name_model}" "${state_optimize_context}" "${list_think[@]}" )
+
+		return "${?}"
 	fi
 
 	# model retention
@@ -2850,6 +2889,688 @@ ada_status_follow () {
 
 }
 
+# optimize ─────────────────────────────────────────────────────────────────────
+
+ada_optimize () {
+
+	# use to measure thread counts and context windows, then offer the fastest
+
+	local path_command="${1}"
+	local path_agent="${2}"
+	local name_model="${3}"
+	local state_context="${4}"
+
+	# trial request and limits
+
+	local text_trial_prompt="Count from 1 to 40, separated by spaces."
+	local seconds_trial_limit="600"
+	local seconds_trial_estimate="105"
+	local count_rounds="2"
+	local signal_trial_stop="INT"
+
+	# names and services
+
+	local name_function="ada"
+	local name_process_command="ollama"
+	local name_pull="pull"
+	local name_create="create"
+	local name_service_preload="ada-preload.service"
+	local state_service_activating="activating"
+	local template_trial="ada-optimize.XXXXXX"
+	local directory_processes="/proc"
+	local name_cmdline="cmdline"
+	local index_row_first="1"
+
+	# agent options for one trial
+
+	local option_workspace="--workspace"
+	local option_root="--root"
+	local option_model="--model"
+	local option_threads="--threads"
+	local option_context="--context"
+	local option_prompt="--prompt"
+	local option_no_session="--no-session"
+	local option_json_statistics="--json-statistics"
+
+	# wrapper options for the answer
+
+	local option_threads_wrapper="-e"
+	local option_context_wrapper="--context"
+	local option_save_wrapper="-s"
+
+	# processor layout
+
+	local label_cores="Core(s) per socket:"
+	local label_sockets="Socket(s):"
+	local count_cores_socket="1"
+	local count_sockets="1"
+	local count_cores
+	local count_logical
+	local count_half
+
+	# context windows tried
+
+	local -a list_contexts=(
+		32768
+		16384
+		8192
+	)
+
+	# statistics read from each trial
+
+	local key_load="load_seconds"
+	local key_prompt_tokens="prompt_tokens"
+	local key_prompt_seconds="prompt_evaluation_seconds"
+	local key_generated_tokens="generated_tokens"
+	local key_generation_seconds="generation_seconds"
+	local pattern_statistics_value='[[:space:]]*:[[:space:]]*([0-9.eE+-]+)'
+	local pattern_json_line='^\{'
+	local pattern_exponent='[eE]'
+
+	# answers
+
+	local answer_yes="yes"
+	local answer_no="no"
+	local answer_always="always"
+	local answer_short_yes="y"
+	local answer_short_no="n"
+	local answer_short_always="a"
+
+	# table layout
+
+	local format_row='%-10s%-10s%-10s%-10s%-15s%-15s%s\n'
+	local label_column_threads="Threads"
+	local label_column_context="Context"
+	local label_column_setup="Setup"
+	local label_column_reading="Reading"
+	local label_column_writing="Writing"
+	local label_column_first="First answer"
+	local label_column_whole="Whole answer"
+	local label_best="◀ best"
+	local separator_values=" · "
+
+	# working values
+
+	local directory_trial
+	local file_trial
+	local line_process
+	local line_trial
+	local line_json
+	local line_lscpu
+	local entry_process
+	local text_service
+	local text_trap
+	local text_answer
+	local count_trials
+	local count_minutes
+	local index_trial
+	local index_round
+	local value_candidate
+	local count_threads_best
+	local count_context_best
+	local status_trial
+
+	local -a list_think_trial=("${@:5}")
+	local -a list_arguments_process=()
+	local -a list_running=()
+	local -a list_loaded=()
+	local -a list_lscpu=()
+	local -a list_threads=()
+	local -a list_order=()
+	local -a list_lines_trial=()
+	local -a list_apply=()
+
+	local -A list_setup=()
+	local -A list_reading=()
+	local -A list_writing=()
+	local -A list_first=()
+	local -A list_whole=()
+
+	# refuse while a session or a download runs
+
+	for entry_process in "${directory_processes}"/[0-9]*/"${name_cmdline}"
+	do
+		mapfile -d '' -t list_arguments_process 2> "${sink}" < "${entry_process}"
+
+		if [ "${list_arguments_process[0]}" = "${path_agent}" ] ||
+		   [ "${list_arguments_process[1]}" = "${path_agent}" ]
+		then
+			list_running+=("${name_function}${separator_values}${entry_process//[!0-9]/}")
+
+		elif [ "${list_arguments_process[0]##*/}" = "${name_process_command}" ] &&
+		     [ "${list_arguments_process[1]}" = "${name_pull}" ]
+		then
+			list_running+=("${name_process_command} ${name_pull}${separator_values}${entry_process//[!0-9]/}")
+
+		elif [ "${list_arguments_process[0]##*/}" = "${name_process_command}" ] &&
+		     [ "${list_arguments_process[1]}" = "${name_create}" ]
+		then
+			list_running+=("${name_process_command} ${name_create}${separator_values}${entry_process//[!0-9]/}")
+		fi
+	done
+
+	# preload loading counts as running
+
+	text_service="$(systemctl --user show "${name_service_preload}" --property=ActiveState --value 2> "${sink}")"
+
+	if [ "${text_service}" = "${state_service_activating}" ]
+	then
+		list_running+=("${name_service_preload}")
+	fi
+
+	if [ "${#list_running[@]}" -gt 0 ]
+	then
+		frobulator.err "Close these first, trials need the model alone"
+
+		for line_process in "${list_running[@]}"
+		do
+			frobulator.ind "[ ${line_process} ]"
+		done
+
+		return 1
+	fi
+
+	# thread counts from the processor layout
+
+	mapfile -t list_lscpu < <(lscpu 2> "${sink}")
+
+	for line_lscpu in "${list_lscpu[@]}"
+	do
+		if [[ "${line_lscpu}" == "${label_cores}"* ]]
+		then
+			read -r count_cores_socket <<< "${line_lscpu#"${label_cores}"}"
+
+		elif [[ "${line_lscpu}" == "${label_sockets}"* ]]
+		then
+			read -r count_sockets <<< "${line_lscpu#"${label_sockets}"}"
+		fi
+	done
+
+	count_cores=$(( count_cores_socket * count_sockets ))
+	count_logical="$(nproc)"
+	count_half=$(( count_cores / 2 ))
+
+	# physical, logical and half, each once
+
+	for value_candidate in "${count_cores}" "${count_logical}" "${count_half}"
+	do
+		if [ "${value_candidate}" -gt 0 ] && [[ " ${list_threads[*]} " != *" ${value_candidate} "* ]]
+		then
+			list_threads+=("${value_candidate}")
+		fi
+	done
+
+	# time estimate
+
+	count_trials=$(( ${#list_threads[@]} * count_rounds ))
+
+	if [ "${state_context}" = "true" ]
+	then
+		count_trials=$(( count_trials + ${#list_contexts[@]} * count_rounds ))
+	fi
+
+	count_minutes=$(( ( count_trials * seconds_trial_estimate + 59 ) / 60 ))
+
+	frobulator.inf "Measuring ${name_model}" "[ ${count_trials} trials${separator_values}about ${count_minutes} minutes ]"
+
+	if [ "${state_context}" = "true" ]
+	then
+		frobulator.ind "A smaller context fits more of the model on the card, but the model keeps less in mind."
+	fi
+
+	# ask before unloading
+
+	mapfile -t list_loaded < <("${path_command}" ps 2> "${sink}" | tail --lines="+2")
+
+	if [ "${#list_loaded[@]}" -gt 0 ]
+	then
+		frobulator.qst "Unload the models in memory for the trials? [ ${answer_yes} / ${answer_no} ]"
+
+		frobulator.read -r text_answer
+
+		if [ "${text_answer}" != "${answer_yes}" ] && [ "${text_answer}" != "${answer_short_yes}" ]
+		then
+			frobulator.inf "Nothing measured" "[ ${name_model} ]"
+
+			return 0
+		fi
+	fi
+
+	# throwaway trusted folder, put back on any stop
+
+	directory_trial="$(mktemp -d -t "${template_trial}")"
+	file_trial="${directory_trial}.json"
+
+	printf -v text_trap 'ada_optimize_restore %q %q %q' "${path_command}" "${directory_trial}" "${file_trial}"
+
+	trap "${text_trap}" EXIT
+
+	trap "exit 130" INT TERM
+
+	# thread trials, rounds alternate so heat falls on all
+
+	index_trial="0"
+
+	for (( index_round = 0 ; index_round < count_rounds ; index_round ++ ))
+	do
+		list_order=("${list_threads[@]}")
+
+		if (( index_round % 2 == 1 ))
+		then
+			ada_list_reverse list_order
+		fi
+
+		for value_candidate in "${list_order[@]}"
+		do
+			(( index_trial ++ ))
+
+			frobulator.fwd "Trial ${index_trial} of ${count_trials}" "[ ${value_candidate} threads ]"
+
+			ada_optimize_trial "${value_candidate}" "" || return 1
+
+			ada_optimize_add "${value_candidate}"
+		done
+	done
+
+	# best threads, shortest whole answer
+
+	count_threads_best="$(ada_optimize_best "${list_threads[@]}")"
+
+	ada_optimize_table "${label_column_threads}" "${count_threads_best}" "${list_threads[@]}"
+
+	# context trials at the best thread count
+
+	if [ "${state_context}" = "true" ]
+	then
+		list_setup=()
+		list_reading=()
+		list_writing=()
+		list_first=()
+		list_whole=()
+
+		for (( index_round = 0 ; index_round < count_rounds ; index_round ++ ))
+		do
+			list_order=("${list_contexts[@]}")
+
+			if (( index_round % 2 == 1 ))
+			then
+				ada_list_reverse list_order
+			fi
+
+			for value_candidate in "${list_order[@]}"
+			do
+				(( index_trial ++ ))
+
+				frobulator.fwd "Trial ${index_trial} of ${count_trials}" "[ ${count_threads_best} threads${separator_values}${value_candidate} context ]"
+
+				ada_optimize_trial "${count_threads_best}" "${value_candidate}" || return 1
+
+				ada_optimize_add "${value_candidate}"
+			done
+		done
+
+		count_context_best="$(ada_optimize_best "${list_contexts[@]}")"
+
+		ada_optimize_table "${label_column_context}" "${count_context_best}" "${list_contexts[@]}"
+	fi
+
+	# trials done, folder and models put back
+
+	trap - INT TERM
+
+	trap - EXIT
+
+	ada_optimize_restore "${path_command}" "${directory_trial}" "${file_trial}" "false"
+
+	# offer the best settings
+
+	list_apply=("${option_threads_wrapper}" "${count_threads_best}")
+
+	if [ -n "${count_context_best}" ]
+	then
+		list_apply+=("${option_context_wrapper}" "${count_context_best}")
+	fi
+
+	frobulator.qst "Use ${list_apply[*]}? [ ${answer_yes} / ${answer_no} / ${answer_always} ]"
+
+	frobulator.read -r text_answer
+
+	if [ "${text_answer}" = "${answer_yes}" ] || [ "${text_answer}" = "${answer_short_yes}" ]
+	then
+		"${name_function}" "${list_apply[@]}" "${name_model}"
+
+	elif [ "${text_answer}" = "${answer_always}" ] || [ "${text_answer}" = "${answer_short_always}" ]
+	then
+		"${name_function}" "${list_apply[@]}" "${option_save_wrapper}" "${name_model}"
+	else
+		frobulator.inf "Settings kept" "[ ${name_model} ]"
+
+		ada_preload_start
+	fi
+
+}
+
+ada_optimize_trial () {
+
+	# use to run one trial and read its statistics
+
+	local count_threads_trial="${1}"
+	local count_context_trial="${2}"
+
+	local -a list_context_trial=()
+
+	# every trial starts from an empty memory
+
+	ada_models_unload "${path_command}"
+
+	if [ -n "${count_context_trial}" ]
+	then
+		list_context_trial=("${option_context}=${count_context_trial}")
+	fi
+
+	# one request, time limited
+
+	timeout --foreground --signal="${signal_trial_stop}" "${seconds_trial_limit}"	\
+		"${path_agent}"																\
+		"${option_workspace}" "${directory_trial}"									\
+		"${option_root}=${directory_trial}"											\
+		"${option_model}" "${name_model}"											\
+		"${list_think_trial[@]}"													\
+		"${option_threads}=${count_threads_trial}"									\
+		"${list_context_trial[@]}"													\
+		"${option_prompt}=${text_trial_prompt}"										\
+		"${option_no_session}"														\
+		"${option_json_statistics}"													\
+																					> "${file_trial}" 2> "${sink}"
+
+	status_trial="${?}"
+
+	# last json line holds the statistics
+
+	unset line_json
+
+	mapfile -t list_lines_trial < "${file_trial}"
+
+	for line_trial in "${list_lines_trial[@]}"
+	do
+		if [[ "${line_trial}" =~ ${pattern_json_line} ]]
+		then
+			line_json="${line_trial}"
+		fi
+	done
+
+	if [ "${status_trial}" -ne 0 ] || [ -z "${line_json}" ]
+	then
+		frobulator.err "Trial failed, settings put back" "[ ${count_threads_trial} threads${count_context_trial:+${separator_values}${count_context_trial} context}${separator_values}status ${status_trial} ]"
+
+		return 1
+	fi
+
+}
+
+ada_optimize_add () {
+
+	# use to add one trial to its candidate totals
+
+	local value_key="${1}"
+
+	local milliseconds_load
+	local milliseconds_prompt
+	local milliseconds_generation
+	local count_prompt_tokens
+	local count_generated_tokens
+	local rate_reading
+	local rate_writing
+
+	ada_statistics_read "${key_load}" milliseconds_load "true"
+
+	ada_statistics_read "${key_prompt_seconds}" milliseconds_prompt "true"
+
+	ada_statistics_read "${key_generation_seconds}" milliseconds_generation "true"
+
+	ada_statistics_read "${key_prompt_tokens}" count_prompt_tokens "false"
+
+	ada_statistics_read "${key_generated_tokens}" count_generated_tokens "false"
+
+	# speeds in tenths of tokens per second
+
+	rate_reading="0"
+	rate_writing="0"
+
+	if [ "${milliseconds_prompt}" -gt 0 ]
+	then
+		rate_reading=$(( count_prompt_tokens * 10000 / milliseconds_prompt ))
+	fi
+
+	if [ "${milliseconds_generation}" -gt 0 ]
+	then
+		rate_writing=$(( count_generated_tokens * 10000 / milliseconds_generation ))
+	fi
+
+	list_setup[${value_key}]=$(( ${list_setup[${value_key}]:-0} + milliseconds_load ))
+	list_reading[${value_key}]=$(( ${list_reading[${value_key}]:-0} + rate_reading ))
+	list_writing[${value_key}]=$(( ${list_writing[${value_key}]:-0} + rate_writing ))
+	list_first[${value_key}]=$(( ${list_first[${value_key}]:-0} + milliseconds_load + milliseconds_prompt ))
+	list_whole[${value_key}]=$(( ${list_whole[${value_key}]:-0} + milliseconds_load + milliseconds_prompt + milliseconds_generation ))
+
+	frobulator.ind "[ setup $(ada_tenths_format $(( milliseconds_load / 100 ))) seconds${separator_values}reading $(ada_tenths_format "${rate_reading}")${separator_values}writing $(ada_tenths_format "${rate_writing}") tokens per second ]"
+
+}
+
+ada_optimize_best () {
+
+	# use to name the candidate with the shortest whole answer
+
+	local value_candidate
+	local value_best
+	local milliseconds_best
+	local milliseconds_candidate
+
+	for value_candidate in "${@}"
+	do
+		milliseconds_candidate="${list_whole[${value_candidate}]}"
+
+		if [ -z "${milliseconds_best}" ] || [ "${milliseconds_candidate}" -lt "${milliseconds_best}" ]
+		then
+			milliseconds_best="${milliseconds_candidate}"
+			value_best="${value_candidate}"
+		fi
+	done
+
+	echo "${value_best}"
+
+}
+
+ada_optimize_table () {
+
+	# use to print the averages, best marked
+
+	local label_column_first_cell="${1}"
+	local value_best="${2}"
+
+	shift 2
+
+	local value_candidate
+	local text_mark
+
+	echo
+
+	printf "${format_row}"				\
+		"${label_column_first_cell}"	\
+		"${label_column_setup}"			\
+		"${label_column_reading}"		\
+		"${label_column_writing}"		\
+		"${label_column_first}"			\
+		"${label_column_whole}"			\
+										""
+
+	for value_candidate in "${@}"
+	do
+		unset text_mark
+
+		if [ "${value_candidate}" = "${value_best}" ]
+		then
+			text_mark="${label_best}"
+		fi
+
+		printf "${format_row}"																	\
+			"${value_candidate}"																\
+			"$(ada_tenths_format $(( list_setup[${value_candidate}] / count_rounds / 100 )))"	\
+			"$(ada_tenths_format $(( list_reading[${value_candidate}] / count_rounds )))"		\
+			"$(ada_tenths_format $(( list_writing[${value_candidate}] / count_rounds )))"		\
+			"$(ada_tenths_format $(( list_first[${value_candidate}] / count_rounds / 100 )))"	\
+			"$(ada_tenths_format $(( list_whole[${value_candidate}] / count_rounds / 100 )))"	\
+																								"${text_mark}"
+	done
+
+	echo
+
+	frobulator.ind "Times in seconds, speeds in tokens per second, averages of ${count_rounds} rounds."
+
+}
+
+ada_optimize_restore () {
+
+	# use to put back the models and remove the trial folder
+
+	local path_command="${1}"
+	local directory_trial="${2}"
+	local file_trial="${3}"
+	local state_preload="${4:-true}"
+
+	ada_models_unload "${path_command}"
+
+	# trial files go to the trash
+
+	gio trash "${directory_trial}" "${file_trial}" > "${sink}" 2>&1
+
+	# stopped early, the usual model comes back
+
+	if [ "${state_preload}" = "true" ]
+	then
+		ada_preload_start
+	fi
+
+}
+
+ada_models_unload () {
+
+	# use to unload every model quietly
+
+	local path_command="${1}"
+
+	local line_loaded
+
+	local -a list_loaded=()
+
+	mapfile -t list_loaded < <("${path_command}" ps 2> "${sink}" | tail --lines="+2")
+
+	for line_loaded in "${list_loaded[@]}"
+	do
+		"${path_command}" stop "${line_loaded%% *}" > "${sink}" 2>&1
+	done
+
+}
+
+ada_preload_start () {
+
+	# use to load the usual model in the background
+
+	local name_service_preload="ada-preload.service"
+
+	local text_unit
+
+	text_unit="$(systemctl --user show "${name_service_preload}" --property=LoadState --value 2> "${sink}")"
+
+	if [ "${text_unit}" = "loaded" ]
+	then
+		systemctl --user start --no-block "${name_service_preload}" > "${sink}" 2>&1
+	fi
+
+}
+
+ada_statistics_read () {
+
+	# use to read one statistics value, seconds as milliseconds
+
+	local key_statistics="${1}"
+	local -n reference_value="${2}"
+	local state_seconds="${3}"
+
+	local pattern_key="\"${key_statistics}\"${pattern_statistics_value}"
+	local text_number
+	local text_whole
+	local text_fraction
+	local text_fraction_padded
+
+	reference_value="0"
+
+	if [[ ! "${line_json}" =~ ${pattern_key} ]]
+	then
+		return 0
+	fi
+
+	text_number="${BASH_REMATCH[1]}"
+
+	# tiny exponent values count as zero
+
+	if [[ "${text_number}" =~ ${pattern_exponent} ]]
+	then
+		return 0
+	fi
+
+	if [ "${state_seconds}" != "true" ]
+	then
+		reference_value="${text_number%%.*}"
+
+		return 0
+	fi
+
+	# seconds to milliseconds without floats
+
+	text_whole="${text_number%%.*}"
+	text_fraction="${text_number#*.}"
+
+	if [ "${text_fraction}" = "${text_number}" ]
+	then
+		text_fraction="0"
+	fi
+
+	text_fraction_padded="${text_fraction}000"
+
+	reference_value=$(( 10#${text_whole:-0} * 1000 + 10#${text_fraction_padded:0:3} ))
+
+}
+
+ada_tenths_format () {
+
+	# use to print tenths as a decimal
+
+	local count_tenths="${1:-0}"
+
+	echo "$(( count_tenths / 10 )).$(( count_tenths % 10 ))"
+
+}
+
+ada_list_reverse () {
+
+	# use to reverse an array in place
+
+	local -n reference_list="${1}"
+
+	local index_item
+
+	local -a list_reversed=()
+
+	for (( index_item = ${#reference_list[@]} - 1 ; index_item >= 0 ; index_item -- ))
+	do
+		list_reversed+=("${reference_list[index_item]}")
+	done
+
+	reference_list=("${list_reversed[@]}")
+
+}
+
 # tab completion ───────────────────────────────────────────────────────────────
 
 ada_complete () {
@@ -2866,6 +3587,12 @@ ada_complete () {
 
 	local option_root="--root"
 	local option_file="--system-file"
+
+	# optimize and its word
+
+	local option_optimize="--optimize"
+	local option_optimize_short="-o"
+	local word_optimize_context="context"
 
 	# options from the help
 
@@ -2908,6 +3635,11 @@ ada_complete () {
 	elif [ "${word_previous}" = "${option_file}" ]
 	then
 		mapfile -t COMPREPLY < <(compgen -f -- "${word_current}")
+
+	elif [ "${word_previous}" = "${option_optimize}" ] ||
+	     [ "${word_previous}" = "${option_optimize_short}" ]
+	then
+		mapfile -t COMPREPLY < <(compgen -W "${word_optimize_context}" -- "${word_current}")
 
 	elif [ "${word_current:0:${#prefix_option}}" = "${prefix_option}" ]
 	then
