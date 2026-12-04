@@ -198,7 +198,7 @@ ada () {
 	prefix_option="--"
 	mode_chat="chat"
 	mode_code="code"
-	text_usage="ada [-c] [-t] [-s] [-p prompt] [-n] [-j] [-l] [-r [id]] [-e threads] [--setting value] [model]"
+	text_usage="ada [-c] [-t] [-s] [-p prompt] [-n] [-j] [-l] [-u] [-r [id]] [-e threads] [--setting value] [model]"
 	pattern_session='^[0-9]{8}-[0-9]{6}-'
 
 	# general options

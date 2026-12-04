@@ -107,6 +107,19 @@ Debian and Ubuntu are bootstrapped with `debootstrap`, both stages, so every pac
 
 ---
 
+### ADA:
+
+`ada` opens [ADA](https://github.com/nathaneltitane/ada), the local coding agent, for chatting, and `ada -c` for coding in the current folder:
+
+```
+ada
+ada -c
+```
+
+Panels above the conversation show the model, its context, how its memory splits between processor and graphics card, the processor's load and temperature, system memory, the server and the session. The session line shows what ADA is doing right now, with a running time, and the panels are drawn again when the window is resized. Tab completes the options, installed models and folders. `-e` sets the model's processor threads, `-u` unloads every model and `ada -h` lists the rest.
+
+---
+
 ### Uninstall:
 
 To remove what the terminal setup installed, run:
