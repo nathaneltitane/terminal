@@ -74,7 +74,6 @@ temperature () {
 	local degrees_valid_highest
 	local padding_label
 	local width_terminal_default
-	local factor_percent
 
 	directory_thermal="/sys/class/thermal"
 	directory_sensors="/sys/class/hwmon"
@@ -116,7 +115,6 @@ temperature () {
 	degrees_valid_highest="200"
 	padding_label="4"
 	width_terminal_default="80"
-	factor_percent="100"
 
 	# output starts one line below the command
 
@@ -294,7 +292,9 @@ temperature () {
 
 		if [ -n "${degrees_limit}" ] && [ "${width_bar}" -gt 0 ]
 		then
-			count_filled=$(( width_bar * degrees * factor_percent / degrees_limit / factor_percent ))
+			# a partly reached block counts as filled
+
+			count_filled=$(( ( width_bar * degrees + degrees_limit - 1 ) / degrees_limit ))
 
 			if [ "${count_filled}" -gt "${width_bar}" ]
 			then
