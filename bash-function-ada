@@ -8,7 +8,9 @@
 
 file_function_ada="${BASH_SOURCE[0]}"
 
-ada () {
+# function keyword, so an ada alias loaded first leaves the name alone
+
+function ada () {
 
 	# use to chat with a local model
 
