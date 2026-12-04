@@ -108,7 +108,7 @@ temperature () {
 	unit_temperature="°C"
 	text_missing="    –"
 	glyph_filled="█"
-	color_rest=$'\e[38;2;221;221;221m'
+	color_rest=$'\e[38;2;187;187;187m'
 	color_none=$'\e[38;2;102;102;102m'
 	color_reset=$'\e[0m'
 	divisor_degrees="1000"
@@ -313,7 +313,7 @@ temperature () {
 				fi
 			done
 
-			# filled in the font color, the rest in #dddddd
+			# filled in the font color, the rest in #bbbbbb
 
 			text_bar+="${color_rest}${text_rest}${color_reset}"
 
