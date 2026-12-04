@@ -1085,7 +1085,9 @@ ada () {
 
 	ada_status_draw
 
-	printf "${format_cursor_position}" "${row_chat}" "${column_first}"
+	# session line on its own row, a blank line, then the conversation
+
+	printf "${format_cursor_position}" "$(( row_chat + 2 ))" "${column_first}"
 
 	# follow status outside job table, agent waits for the first panel
 
@@ -1311,7 +1313,7 @@ ada_status_draw () {
 		"${column_first}"		\
 		"${row_gap_panel}"		\
 		"${column_first}"		\
-		"${row_chat}"			\
+		"$(( row_chat + 1 ))"	\
 		"${count_rows}"
 
 }
