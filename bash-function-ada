@@ -2963,8 +2963,16 @@ ada_optimize () {
 	local signal_trial_stop="INT"
 	local code_trial_interrupted="130"
 	local code_trial_timeout="124"
-	local message_trial_timeout="The trial reached its time limit of"
+	local code_candidate_slow="3"
+	local message_trial_slow="Trial over the time limit"
+	local label_unit_threads="threads"
+	local label_unit_context="context"
+	local notice_trial_slow="Too slow on this machine, so this setting is left out of the comparison and of later rounds."
+	local message_none_finished="No setting finished within the time limit"
 	local label_minutes_limit="minutes"
+	local label_over_limit="over"
+	local label_cell_empty="-"
+	local status_candidate
 
 	# progress ticker
 
@@ -2988,6 +2996,7 @@ ada_optimize () {
 	local name_service_preload="ada-preload.service"
 	local state_service_activating="activating"
 	local template_trial="ada-optimize.XXXXXX"
+	local directory_trials="${XDG_CACHE_HOME:-${HOME}/.cache}/ada-optimize"
 	local directory_processes="/proc"
 	local name_cmdline="cmdline"
 	local index_row_first="1"
@@ -3131,6 +3140,7 @@ ada_optimize () {
 	local -A list_writing=()
 	local -A list_first=()
 	local -A list_whole=()
+	local -A list_timed_out=()
 
 	# terminal settings go through even after the terminal changed hands
 
@@ -3294,7 +3304,9 @@ ada_optimize () {
 
 	# throwaway trusted folder, put back on any stop
 
-	directory_trial="$(mktemp -d -t "${template_trial}")"
+	mkdir -p "${directory_trials}"
+
+	directory_trial="$(mktemp -d -p "${directory_trials}" "${template_trial}")"
 	file_trial="${directory_trial}.json"
 	file_trial_errors="${directory_trial}.errors"
 
@@ -3326,11 +3338,33 @@ ada_optimize () {
 
 		for value_candidate in "${list_order[@]}"
 		do
+			# too slow once, left out of later rounds
+
+			if [ -n "${list_timed_out[${value_candidate}]}" ]
+			then
+				continue
+			fi
+
 			(( index_trial ++ ))
 
 			frobulator.fwd "Trial ${index_trial} of ${count_trials}" "[ ${value_candidate} threads ]"
 
-			ada_optimize_trial "${value_candidate}" "" || { ada_optimize_restart "${@}" ; return "${?}" ; }
+			ada_optimize_trial "${value_candidate}" ""
+
+			status_candidate="${?}"
+
+			if [ "${status_candidate}" -eq "${code_candidate_slow}" ]
+			then
+				ada_optimize_slow "${value_candidate}" "${label_unit_threads}"
+
+				continue
+
+			elif [ "${status_candidate}" -ne 0 ]
+			then
+				ada_optimize_restart "${@}"
+
+				return "${?}"
+			fi
 
 			ada_optimize_add "${value_candidate}"
 		done
@@ -3339,6 +3373,15 @@ ada_optimize () {
 	# best threads, shortest whole answer
 
 	count_threads_best="$(ada_optimize_best "${list_threads[@]}")"
+
+	if [ -z "${count_threads_best}" ]
+	then
+		frobulator.err "${message_none_finished}" "[ ${name_model} ]"
+
+		ada_optimize_stopped
+
+		return 1
+	fi
 
 	ada_optimize_table "${label_column_threads}" "${count_threads_best}" "${list_threads[@]}"
 
@@ -3351,6 +3394,7 @@ ada_optimize () {
 		list_writing=()
 		list_first=()
 		list_whole=()
+		list_timed_out=()
 
 		for (( index_round = 0 ; index_round < count_rounds ; index_round ++ ))
 		do
@@ -3363,17 +3407,48 @@ ada_optimize () {
 
 			for value_candidate in "${list_order[@]}"
 			do
+				# too slow once, left out of later rounds
+
+				if [ -n "${list_timed_out[${value_candidate}]}" ]
+				then
+					continue
+				fi
+
 				(( index_trial ++ ))
 
 				frobulator.fwd "Trial ${index_trial} of ${count_trials}" "[ ${count_threads_best} threads${separator_values}${value_candidate} context ]"
 
-				ada_optimize_trial "${count_threads_best}" "${value_candidate}" || { ada_optimize_restart "${@}" ; return "${?}" ; }
+				ada_optimize_trial "${count_threads_best}" "${value_candidate}"
+
+				status_candidate="${?}"
+
+				if [ "${status_candidate}" -eq "${code_candidate_slow}" ]
+				then
+					ada_optimize_slow "${value_candidate}" "${label_unit_context}"
+
+					continue
+
+				elif [ "${status_candidate}" -ne 0 ]
+				then
+					ada_optimize_restart "${@}"
+
+					return "${?}"
+				fi
 
 				ada_optimize_add "${value_candidate}"
 			done
 		done
 
 		count_context_best="$(ada_optimize_best "${list_contexts[@]}")"
+
+		if [ -z "${count_context_best}" ]
+		then
+			frobulator.err "${message_none_finished}" "[ ${name_model} ]"
+
+			ada_optimize_stopped
+
+			return 1
+		fi
 
 		ada_optimize_table "${label_column_context}" "${count_context_best}" "${list_contexts[@]}"
 	fi
@@ -3673,20 +3748,20 @@ ada_optimize_trial () {
 		fi
 	done
 
+	# over the time limit is a result, not a failure
+
+	if [ "${status_trial}" -eq "${code_trial_timeout}" ]
+	then
+		return "${code_candidate_slow}"
+	fi
+
 	if [ "${status_trial}" -ne 0 ] || [ -z "${line_json}" ]
 	then
 		frobulator.err "Trial failed" "[ ${count_threads_trial} threads${count_context_trial:+${separator_values}${count_context_trial} context}${separator_values}status ${status_trial} ]"
 
-		# agent's own last message, or the time limit reached
+		# agent's own last message
 
 		ada_trial_reason
-
-		if [ "${status_trial}" -eq "${code_trial_timeout}" ]
-		then
-			ada_time_format "${seconds_trial_limit}" text_reason
-
-			text_reason="${message_trial_timeout} ${text_reason} ${label_minutes_limit}."
-		fi
 
 		if [ -n "${text_reason}" ]
 		then
@@ -3810,6 +3885,32 @@ ada_time_format () {
 	local -n reference_time="${2}"
 
 	printf -v reference_time '%d:%02d' "$(( seconds_total / 60 ))" "$(( seconds_total % 60 ))"
+
+}
+
+ada_optimize_slow () {
+
+	# use to report a candidate over the time limit and leave it out
+
+	local value_slow="${1}"
+	local label_unit="${2}"
+	local text_limit
+	local count_rounds_left
+
+	ada_time_format "${seconds_trial_limit}" text_limit
+
+	frobulator.wrn "${message_trial_slow}" "[ ${value_slow} ${label_unit}${separator_values}${text_limit} ${label_minutes_limit} ]"
+
+	spaced_marker="false"
+
+	frobulator.ind "${notice_trial_slow}"
+
+	list_timed_out[${value_slow}]="true"
+
+	# trials it would have had are dropped from the count
+
+	count_rounds_left=$(( count_rounds - index_round - 1 ))
+	count_trials=$(( count_trials - count_rounds_left ))
 
 }
 
@@ -4012,6 +4113,13 @@ ada_optimize_best () {
 
 	for value_candidate in "${@}"
 	do
+		# over the limit never wins
+
+		if [ -n "${list_timed_out[${value_candidate}]}" ] || [ -z "${list_whole[${value_candidate}]}" ]
+		then
+			continue
+		fi
+
 		milliseconds_candidate="${list_whole[${value_candidate}]}"
 
 		if [ -z "${milliseconds_best}" ] || [ "${milliseconds_candidate}" -lt "${milliseconds_best}" ]
@@ -4055,6 +4163,24 @@ ada_optimize_table () {
 			text_mark="${label_best}"
 		fi
 
+		# over the limit, no measures to show
+
+		if [ -n "${list_timed_out[${value_candidate}]}" ]
+		then
+			ada_time_format "${seconds_trial_limit}" text_mark
+
+			printf "${format_row}"						\
+				"${value_candidate}"					\
+				"${label_cell_empty}"					\
+				"${label_cell_empty}"					\
+				"${label_cell_empty}"					\
+				"${label_cell_empty}"					\
+				"${label_over_limit} ${text_mark}"		\
+														""
+
+			continue
+		fi
+
 		printf "${format_row}"																	\
 			"${value_candidate}"																\
 			"$(ada_tenths_format $(( list_setup[${value_candidate}] / count_rounds / 100 )))"	\
@@ -4081,6 +4207,7 @@ ada_optimize_restore () {
 	local directory_trial="${2}"
 	local file_trial="${3}"
 	local state_preload="${4:-true}"
+	local path_trial
 	local sequence_cursor_show='\e[?25h'
 
 	# cursor and typing back after the ticker
@@ -4099,7 +4226,13 @@ ada_optimize_restore () {
 
 	# trial files go to the trash
 
-	gio trash "${directory_trial}" "${file_trial}" "${directory_trial}.errors" > "${sink}" 2>&1
+	for path_trial in "${directory_trial}" "${file_trial}" "${directory_trial}.errors"
+	do
+		if [ -e "${path_trial}" ]
+		then
+			gio trash "${path_trial}" > "${sink}" 2>&1
+		fi
+	done
 
 	# stopped early, the usual model comes back
 
