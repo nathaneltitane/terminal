@@ -107,7 +107,7 @@ temperature () {
 	unit_temperature="°C"
 	text_missing="    –"
 	glyph_filled="█"
-	color_rest=$'\e[38;5;237m'
+	color_rest=$'\e[38;2;17;17;17m'
 	color_reset=$'\e[0m'
 	divisor_degrees="1000"
 	degrees_valid_lowest="1"
@@ -310,7 +310,7 @@ temperature () {
 				fi
 			done
 
-			# the rest of the bar in the panel's dark shade
+			# the rest of the bar in #111111
 
 			text_bar+="${color_rest}${text_rest}${color_reset}"
 		fi
