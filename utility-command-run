@@ -372,6 +372,10 @@ state_run_hold="true"
 
 if [ -n "${name_window_run}" ] && [ "${state_run_hold}" = "true" ]
 then
+	# blank line between the output and the separator
+
+	echo
+
 	frobulator.separate
 
 	frobulator.rtn "Press to close" "[ ${name_window_run} // '${name_function}' ]"

@@ -8,19 +8,50 @@ temperature () {
 
 	local count_acpitz
 	local label_cpu
-	local degrees_cpu
+	local line_cpu
 	local list_lines
 	local length_label_longest
 	local directory_zone
+	local directory_hwmon
 	local label
+	local name_zone
 	local degrees
+	local degrees_maximum
+	local degrees_critical
+	local degrees_trip
+	local type_trip
+	local file_trip
+	local degrees_limit
 	local width_label
+	local width_terminal
+	local width_bar
+	local count_filled
+	local text_values
+	local text_maximum
+	local text_critical
+	local text_bar
+	local index_block
+	local name_hwmon
+	local label_sensor
 	local directory_thermal
+	local directory_sensors
 	local pattern_zone
+	local pattern_hwmon
+	local pattern_trip
 	local file_type
 	local file_temperature
+	local file_name
+	local file_label
 	local name_acpitz
 	local name_package
+	local name_coretemp
+	local label_coretemp_package
+	local suffix_maximum
+	local suffix_critical
+	local suffix_label
+	local suffix_temperature
+	local suffix_type
+	local type_critical
 	local pattern_chipset
 	local pattern_wifi
 	local label_system
@@ -28,17 +59,38 @@ temperature () {
 	local label_wifi
 	local label_package
 	local separator_fields
+	local separator_values
+	local format_values
 	local format_line
 	local unit_temperature
+	local text_missing
+	local glyph_filled
 	local divisor_degrees
+	local degrees_valid_lowest
+	local degrees_valid_highest
 	local padding_label
+	local width_terminal_default
+	local factor_percent
 
 	directory_thermal="/sys/class/thermal"
+	directory_sensors="/sys/class/hwmon"
 	pattern_zone="thermal_zone*"
+	pattern_hwmon="hwmon*"
+	pattern_trip="trip_point_*_temp"
 	file_type="type"
 	file_temperature="temp"
+	file_name="name"
+	file_label="temp*_label"
 	name_acpitz="acpitz"
 	name_package="x86_pkg_temp"
+	name_coretemp="coretemp"
+	label_coretemp_package="Package id 0"
+	suffix_maximum="_max"
+	suffix_critical="_crit"
+	suffix_label="_label"
+	suffix_temperature="_temp"
+	suffix_type="_type"
+	type_critical="critical"
 	pattern_chipset="pch_*"
 	pattern_wifi="iwlwifi_*"
 	label_system="System"
@@ -46,81 +98,208 @@ temperature () {
 	label_wifi="WiFi"
 	label_package="CPU"
 	separator_fields="|"
-	format_line='%-*s%s%s\n'
+	separator_values=" / "
+	format_values='%3s%s'
+	format_line='%-*s%s  %s\n'
 	unit_temperature="°C"
+	text_missing="    –"
+	glyph_filled="█"
 	divisor_degrees="1000"
+	degrees_valid_lowest="1"
+	degrees_valid_highest="200"
 	padding_label="4"
+	width_terminal_default="80"
+	factor_percent="100"
 
 	# output starts one line below the command
 
 	echo
 
-	if [ -d "${directory_thermal}" ]
+	if [ ! -d "${directory_thermal}" ]
 	then
-		count_acpitz=0
-		length_label_longest=0
+		return
+	fi
 
-		unset label_cpu degrees_cpu
+	# terminal width for the bars
 
-		list_lines=()
+	width_terminal="$(tput cols 2> /dev/null)"
 
-		for directory_zone in "${directory_thermal}"/${pattern_zone}
-		do
-			label=$(cat "${directory_zone}/${file_type}")
+	if [ -z "${width_terminal}" ]
+	then
+		width_terminal="${width_terminal_default}"
+	fi
 
-			if [ "${label}" = "${name_acpitz}" ]
-			then
-				count_acpitz=$(( count_acpitz + 1 ))
+	count_acpitz=0
+	length_label_longest=0
+	label_cpu=""
+	line_cpu=""
 
-				label="${label_system} ${count_acpitz}"
+	list_lines=()
 
-			elif [[ "${label}" = ${pattern_chipset} ]]
-			then
-				label="${label_chipset}"
+	for directory_zone in "${directory_thermal}"/${pattern_zone}
+	do
+		read -r name_zone < "${directory_zone}/${file_type}"
 
-			elif [[ "${label}" = ${pattern_wifi} ]]
-			then
-				label="${label_wifi}"
-
-			elif [ "${label}" = "${name_package}" ]
-			then
-				label="${label_package}"
-
-			else
-				label="${label//_/ }"
-			fi
-
-			degrees=$(cat "${directory_zone}/${file_temperature}")
-			degrees=$(( degrees / divisor_degrees ))
-
-			if [ "${#label}" -gt "${length_label_longest}" ]
-			then
-				length_label_longest="${#label}"
-			fi
-
-			if [ "${label}" = "${label_package}" ]
-			then
-				label_cpu="${label}"
-				degrees_cpu="${degrees}"
-			else
-				list_lines+=("${label}${separator_fields}${degrees}")
-			fi
-		done
-
-		width_label=$(( length_label_longest + padding_label ))
-
-		if [ -n "${label_cpu}" ]
+		if [ "${name_zone}" = "${name_acpitz}" ]
 		then
-			printf "${format_line}" "${width_label}" "${label_cpu}:" "${degrees_cpu}" "${unit_temperature}"
+			count_acpitz=$(( count_acpitz + 1 ))
+
+			label="${label_system} ${count_acpitz}"
+
+		elif [[ "${name_zone}" = ${pattern_chipset} ]]
+		then
+			label="${label_chipset}"
+
+		elif [[ "${name_zone}" = ${pattern_wifi} ]]
+		then
+			label="${label_wifi}"
+
+		elif [ "${name_zone}" = "${name_package}" ]
+		then
+			label="${label_package}"
+
+		else
+			label="${name_zone//_/ }"
 		fi
 
-		printf '%s\n' "${list_lines[@]}" | sort |
-		while IFS="${separator_fields}" read -r label degrees
+		read -r degrees < "${directory_zone}/${file_temperature}"
+
+		degrees=$(( degrees / divisor_degrees ))
+
+		# critical limit from the zone's trip points, placeholders skipped
+
+		degrees_maximum=""
+		degrees_critical=""
+
+		for file_trip in "${directory_zone}"/${pattern_trip}
 		do
-			printf "${format_line}" "${width_label}" "${label}:" "${degrees}" "${unit_temperature}"
+			if [ ! -r "${file_trip}" ]
+			then
+				continue
+			fi
+
+			read -r degrees_trip < "${file_trip}"
+			read -r type_trip < "${file_trip%${suffix_temperature}}${suffix_type}"
+
+			degrees_trip=$(( degrees_trip / divisor_degrees ))
+
+			if [ "${type_trip}" = "${type_critical}" ] && [ "${degrees_trip}" -ge "${degrees_valid_lowest}" ] && [ "${degrees_trip}" -le "${degrees_valid_highest}" ]
+			then
+				degrees_critical="${degrees_trip}"
+			fi
 		done
 
-		unset count_acpitz label_cpu degrees_cpu list_lines length_label_longest width_label
-	fi
+		# processor limits from its sensor, the package zone has none
+
+		if [ "${label}" = "${label_package}" ]
+		then
+			for directory_hwmon in "${directory_sensors}"/${pattern_hwmon}
+			do
+				read -r name_hwmon < "${directory_hwmon}/${file_name}"
+
+				if [ "${name_hwmon}" != "${name_coretemp}" ]
+				then
+					continue
+				fi
+
+				for file_trip in "${directory_hwmon}"/${file_label}
+				do
+					read -r label_sensor < "${file_trip}"
+
+					if [ "${label_sensor}" != "${label_coretemp_package}" ]
+					then
+						continue
+					fi
+
+					if [ -r "${file_trip%${suffix_label}}${suffix_maximum}" ]
+					then
+						read -r degrees_trip < "${file_trip%${suffix_label}}${suffix_maximum}"
+
+						degrees_maximum=$(( degrees_trip / divisor_degrees ))
+					fi
+
+					if [ -r "${file_trip%${suffix_label}}${suffix_critical}" ]
+					then
+						read -r degrees_trip < "${file_trip%${suffix_label}}${suffix_critical}"
+
+						degrees_critical=$(( degrees_trip / divisor_degrees ))
+					fi
+				done
+			done
+		fi
+
+		if [ "${#label}" -gt "${length_label_longest}" ]
+		then
+			length_label_longest="${#label}"
+		fi
+
+		if [ "${label}" = "${label_package}" ]
+		then
+			label_cpu="${label}"
+			line_cpu="${label}${separator_fields}${degrees}${separator_fields}${degrees_maximum}${separator_fields}${degrees_critical}"
+		else
+			list_lines+=("${label}${separator_fields}${degrees}${separator_fields}${degrees_maximum}${separator_fields}${degrees_critical}")
+		fi
+	done
+
+	width_label=$(( length_label_longest + padding_label ))
+
+	# processor first, the rest sorted
+
+	{
+		if [ -n "${label_cpu}" ]
+		then
+			printf '%s\n' "${line_cpu}"
+		fi
+
+		printf '%s\n' "${list_lines[@]}" | sort
+	} |
+	while IFS="${separator_fields}" read -r label degrees degrees_maximum degrees_critical
+	do
+		if [ -z "${label}" ]
+		then
+			continue
+		fi
+
+		# current / maximum / critical, a dash where the system gives none
+
+		printf -v text_maximum "${format_values}" "${degrees_maximum}" "${unit_temperature}"
+		printf -v text_critical "${format_values}" "${degrees_critical}" "${unit_temperature}"
+
+		if [ -z "${degrees_maximum}" ]
+		then
+			text_maximum="${text_missing}"
+		fi
+
+		if [ -z "${degrees_critical}" ]
+		then
+			text_critical="${text_missing}"
+		fi
+
+		printf -v text_values "${format_values}%s%s%s%s" "${degrees}" "${unit_temperature}" "${separator_values}" "${text_maximum}" "${separator_values}" "${text_critical}"
+
+		# blocks across the rest of the line, current against maximum, else critical
+
+		degrees_limit="${degrees_maximum:-${degrees_critical}}"
+		width_bar=$(( width_terminal - width_label - ${#text_values} - 2 ))
+		text_bar=""
+
+		if [ -n "${degrees_limit}" ] && [ "${width_bar}" -gt 0 ]
+		then
+			count_filled=$(( width_bar * degrees * factor_percent / degrees_limit / factor_percent ))
+
+			if [ "${count_filled}" -gt "${width_bar}" ]
+			then
+				count_filled="${width_bar}"
+			fi
+
+			for (( index_block = 0; index_block < count_filled; index_block ++ ))
+			do
+				text_bar+="${glyph_filled}"
+			done
+		fi
+
+		printf "${format_line}" "${width_label}" "${label}:" "${text_values}" "${text_bar}"
+	done
 
 }
