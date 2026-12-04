@@ -23,11 +23,15 @@ ssh () {
 	local name_option
 	local file_identity
 	local state_key="false"
+	local count_position="0"
+	local count_remaining="0"
 
 	# destination - first argument that is neither an option nor an option value
 
 	for argument_ssh in "${@}"
 	do
+		(( count_position ++ ))
+
 		if [[ "${argument_ssh}" != "${prefix_option}"* ]] && [[ ! "${argument_previous}" =~ ${pattern_option_value} ]]
 		then
 			host_destination="${argument_ssh}"
@@ -46,6 +50,10 @@ ssh () {
 
 		return "${?}"
 	fi
+
+	# arguments after the destination - a remote command - no interactive session
+
+	count_remaining=$(( ${#} - count_position ))
 
 	# key host - an identity file ssh would offer exists - key login - no prompt
 
@@ -67,7 +75,11 @@ ssh () {
 	then
 		command ssh -X "${@}"
 
-		return "${?}"
+		status_ssh="${?}"
+
+		ssh_hold_release "${status_ssh}" "${count_remaining}"
+
+		return "${status_ssh}"
 	fi
 
 	# password prompt colors: destination in yellow - then back to normal
@@ -87,7 +99,11 @@ ssh () {
 	then
 		command ssh -X "${@}"
 
-		return "${?}"
+		status_ssh="${?}"
+
+		ssh_hold_release "${status_ssh}" "${count_remaining}"
+
+		return "${status_ssh}"
 	fi
 
 	# password passed through the environment - not shown in the process list
@@ -118,6 +134,35 @@ ssh () {
 		frobulator.err "Connection failed" "[ ${host_destination} ]"
 	fi
 
+	ssh_hold_release "${status_ssh}" "${count_remaining}"
+
 	return "${status_ssh}"
+
+}
+
+# use to let run close its window after an interactive session
+
+ssh_hold_release () {
+
+	local status_session="${1}"
+	local count_command="${2}"
+	local status_refused="5"
+	local status_host_key="6"
+	local status_connection="255"
+	local count_none="0"
+
+	# a remote command or a failed login keeps the window for reading
+
+	if [ "${count_command}" -ne "${count_none}" ]
+	then
+		return
+	fi
+
+	if [ "${status_session}" -eq "${status_refused}" ] || [ "${status_session}" -eq "${status_host_key}" ] || [ "${status_session}" -eq "${status_connection}" ]
+	then
+		return
+	fi
+
+	state_run_hold="false"
 
 }

@@ -1125,6 +1125,10 @@ ada () {
 	if [ "${status_agent}" -ne "${code_settings_refused}" ]
 	then
 		clear
+
+		# interactive session ended - run closes its window without holding
+
+		state_run_hold="false"
 	fi
 
 }

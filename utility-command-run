@@ -362,11 +362,15 @@ fi
 
 shift
 
+# interactive functions set it to false when they end
+
+state_run_hold="true"
+
 "${name_function}" "${@}"
 
 # keep own window open
 
-if [ -n "${name_window_run}" ]
+if [ -n "${name_window_run}" ] && [ "${state_run_hold}" = "true" ]
 then
 	frobulator.separate
 
