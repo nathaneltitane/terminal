@@ -466,7 +466,7 @@ function ada () {
 				echo
 				echo -e "    --preload-seconds              Set the preload countdown in seconds, 0 turns it off."
 				echo
-				echo -e "    --host                         Set the ${name_command} server address."
+				echo -e "    --host                         Set the ${name_command} server address, with its scheme, such as http://127.0.0.1:11434."
 				echo
 				echo -e "    --color                        Set the colored output."
 				echo
