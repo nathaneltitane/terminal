@@ -1145,7 +1145,7 @@ ada_retention_describe () {
 
 	# description labels
 
-	local label_forever="kept forever"
+	local label_permanent="permanent"
 	local label_each="unloads after each answer"
 	local label_unloads="unloads"
 	local label_after="after use"
@@ -1183,7 +1183,7 @@ ada_retention_describe () {
 
 	if [[ "${value_keep_alive}" =~ ${pattern_negative} ]]
 	then
-		echo "${label_forever}"
+		echo "${label_permanent}"
 
 		return 0
 	fi
@@ -1352,7 +1352,7 @@ ada_panel_update () {
 	# retention words
 
 	local label_unloads="unloads in"
-	local label_forever="kept forever"
+	local label_permanent="permanent"
 	local label_default="unloads 5 minutes after use (default)"
 
 	# processor names
@@ -1633,7 +1633,7 @@ else:
 
 			if [ -z "${text_retention}" ] && [ "${epoch_expiry}" -eq -1 ]
 			then
-				text_until="${label_forever}"
+				text_until="${label_permanent}"
 
 			elif [ -z "${text_retention}" ] && [ "${epoch_expiry}" -gt 0 ]
 			then
