@@ -74,6 +74,10 @@ function ada () {
 	local text_prompt
 	local pattern_session
 
+	# opened by an outer run stays opened
+
+	local state_space_opened="${state_space_opened:-false}"
+
 	# usage line
 
 	local text_usage
@@ -721,6 +725,8 @@ function ada () {
 
 	if [ -z "${path_command}" ]
 	then
+		ada_space_open
+
 		frobulator.err "Command not found" "[ ${name_command} ]"
 
 		return 1
@@ -739,6 +745,8 @@ function ada () {
 
 		if [ "${#list_loaded[@]}" -eq 0 ]
 		then
+			ada_space_open
+
 			frobulator.inf "No model loaded" "[ ${name_command} ]"
 
 			return 0
@@ -750,8 +758,12 @@ function ada () {
 
 			if "${path_command}" stop "${name_loaded}" > "${sink}" 2>&1
 			then
+				ada_space_open
+
 				frobulator.scs "Model unloaded" "[ ${name_loaded} ]"
 			else
+				ada_space_open
+
 				frobulator.err "Unable to unload model" "[ ${name_loaded} ]"
 
 				return 1
@@ -766,6 +778,8 @@ function ada () {
 
 	if [ "${state_prompt}" = "true" ] && [ -z "${text_prompt}" ]
 	then
+		ada_space_open
+
 		frobulator.err "Prompt is empty" "[ ${option_prompt} <request> ]"
 
 		return 1
@@ -773,6 +787,8 @@ function ada () {
 
 	if [ "${state_json_statistics}" = "true" ] && [ "${state_prompt}" = "false" ]
 	then
+		ada_space_open
+
 		frobulator.err "Statistics need a prompt" "[ ${option_json_statistics} ${option_prompt} ]"
 
 		return 1
@@ -824,6 +840,8 @@ function ada () {
 
 		if [ "${state_valid}" = "false" ]
 		then
+			ada_space_open
+
 			frobulator.err "Wrong ${kind_setting} value" "[ ${prefix_option}${name_setting} ${text_setting} ]"
 
 			return 1
@@ -841,6 +859,8 @@ function ada () {
 		if [ "${count_threads}" -lt "${count_threads_minimum}" ] ||
 		   [ "${count_threads}" -gt "${count_threads_maximum}" ]
 		then
+			ada_space_open
+
 			frobulator.err "Thread count must be ${count_threads_minimum} to ${count_threads_maximum}" "[ ${count_threads} ]"
 
 			return 1
@@ -871,6 +891,8 @@ function ada () {
 
 		if [ -z "${directory_models}" ] || [ ! -f "${file_settings}" ]
 		then
+			ada_space_open
+
 			frobulator.err "Settings file not found" "[ ${file_settings} ]"
 
 			return 1
@@ -905,12 +927,16 @@ function ada () {
 
 		if [ "${status_create}" -ne 0 ]
 		then
+			ada_space_open
+
 			frobulator.err "Unable to update model" "[ ${name_assistant} ]"
 
 			return 1
 		fi
 
 		"${path_command}" stop "${name_assistant}" > "${sink}" 2>&1
+
+		ada_space_open
 
 		frobulator.scs "Execution threads set" "[ ${name_assistant}${separator_values}${count_threads} ]"
 	fi
@@ -945,6 +971,8 @@ function ada () {
 
 	if [ -z "${name_model}" ]
 	then
+		ada_space_open
+
 		frobulator.err "No model installed" "[ ${name_command} download <model> ]"
 
 		return 1
@@ -956,6 +984,8 @@ function ada () {
 
 	if [ -z "${path_agent}" ]
 	then
+		ada_space_open
+
 		frobulator.err "Agent not installed" "[ bash ada/install.sh ]"
 
 		return 1
@@ -1179,6 +1209,21 @@ function ada () {
 		# interactive session ended - run closes its window without holding
 
 		state_run_hold="false"
+	fi
+
+}
+
+# spacing ──────────────────────────────────────────────────────────────────────
+
+ada_space_open () {
+
+	# use to open the output with a blank line, once a run
+
+	if [ "${state_space_opened}" != "true" ]
+	then
+		echo
+
+		state_space_opened="true"
 	fi
 
 }
@@ -2916,6 +2961,23 @@ ada_optimize () {
 	local seconds_trial_estimate="105"
 	local count_rounds="2"
 	local signal_trial_stop="INT"
+	local code_trial_interrupted="130"
+	local code_trial_timeout="124"
+	local message_trial_timeout="The trial reached its time limit of"
+	local label_minutes_limit="minutes"
+
+	# progress ticker
+
+	local seconds_ticker="10"
+	local seconds_limit_warning="60"
+	local width_gauge_minimum="10"
+	local width_gauge_frame="5"
+	local width_indent="8"
+	local columns_default="80"
+	local sequence_ticker_save='\e7'
+	local sequence_ticker_open='\e8\e[2K'
+	local sequence_ticker_close=''
+	local sequence_cursor_hide='\e[?25l'
 
 	# names and services
 
@@ -3001,6 +3063,7 @@ ada_optimize () {
 	# working values
 
 	local directory_trial
+	local file_trial_errors
 	local file_trial
 	local line_process
 	local line_trial
@@ -3018,10 +3081,44 @@ ada_optimize () {
 	local count_threads_best
 	local count_context_best
 	local status_trial
+	local pid_ticker
+	local state_preload_stop="false"
+	local word_measured="model"
+	local pid_found
+	local name_found
+	local name_base
+	local index_found
+
+	# notices under the header
+
+	local notice_measured="Each trial loads the model and runs one short request, timing the model setup, reading and writing speed, and the first and whole answer."
+	local notice_progress="Progress is drawn every ${seconds_ticker} seconds, so a still line means a trial is working, not stuck."
+	local notice_close="Close memory hungry applications and activities, such as browsers, games, renders or other models, for more accurate results."
+	local notice_context="A smaller context fits more of the model on the card, but the model keeps less in mind."
+	local format_notice_stopped="No settings were changed. Run '%s -o %s' again, for complete results and a fair comparison of accuracy and performance."
+	local message_interrupted="Trials interrupted"
+
+	# found and closed messages
+
+	local message_found_instance="Instance found"
+	local message_found_download="Download found"
+	local message_found_build="Model build found"
+	local message_found_preload="Service found"
+	local message_found_model="Model loaded"
+	local message_closed_instance="Instance closed"
+	local message_closed_download="Download stopped"
+	local message_closed_build="Model build stopped"
+	local message_closed_preload="Service stopped"
+	local message_closed_model="Model unloaded"
+	local seconds_trials_done="0"
+	local count_trials_done="0"
 
 	local -a list_think_trial=("${@:5}")
 	local -a list_arguments_process=()
-	local -a list_running=()
+	local -a list_pids_close=()
+	local -a list_found_messages=()
+	local -a list_found_hints=()
+	local -a list_closed_messages=()
 	local -a list_loaded=()
 	local -a list_lscpu=()
 	local -a list_threads=()
@@ -3035,26 +3132,47 @@ ada_optimize () {
 	local -A list_first=()
 	local -A list_whole=()
 
-	# refuse while a session or a download runs
+	# terminal settings go through even after the terminal changed hands
+
+	trap '' TTOU
+
+	# output opens with a blank line
+
+	ada_space_open
+
+	# sessions, downloads and the preload share the model
 
 	for entry_process in "${directory_processes}"/[0-9]*/"${name_cmdline}"
 	do
 		mapfile -d '' -t list_arguments_process 2> "${sink}" < "${entry_process}"
 
+		pid_found="${entry_process//[!0-9]/}"
+
 		if [ "${list_arguments_process[0]}" = "${path_agent}" ] ||
 		   [ "${list_arguments_process[1]}" = "${path_agent}" ]
 		then
-			list_running+=("${name_function}${separator_values}${entry_process//[!0-9]/}")
+			ada_process_model
+
+			list_found_messages+=("${message_found_instance}")
+			list_found_hints+=("${name_found}${separator_values}${pid_found}")
+			list_closed_messages+=("${message_closed_instance}")
+			list_pids_close+=("${pid_found}")
 
 		elif [ "${list_arguments_process[0]##*/}" = "${name_process_command}" ] &&
 		     [ "${list_arguments_process[1]}" = "${name_pull}" ]
 		then
-			list_running+=("${name_process_command} ${name_pull}${separator_values}${entry_process//[!0-9]/}")
+			list_found_messages+=("${message_found_download}")
+			list_found_hints+=("${list_arguments_process[2]}${separator_values}${pid_found}")
+			list_closed_messages+=("${message_closed_download}")
+			list_pids_close+=("${pid_found}")
 
 		elif [ "${list_arguments_process[0]##*/}" = "${name_process_command}" ] &&
 		     [ "${list_arguments_process[1]}" = "${name_create}" ]
 		then
-			list_running+=("${name_process_command} ${name_create}${separator_values}${entry_process//[!0-9]/}")
+			list_found_messages+=("${message_found_build}")
+			list_found_hints+=("${list_arguments_process[2]}${separator_values}${pid_found}")
+			list_closed_messages+=("${message_closed_build}")
+			list_pids_close+=("${pid_found}")
 		fi
 	done
 
@@ -3064,19 +3182,11 @@ ada_optimize () {
 
 	if [ "${text_service}" = "${state_service_activating}" ]
 	then
-		list_running+=("${name_service_preload}")
-	fi
+		list_found_messages+=("${message_found_preload}")
+		list_found_hints+=("${name_service_preload}")
+		list_closed_messages+=("${message_closed_preload}")
 
-	if [ "${#list_running[@]}" -gt 0 ]
-	then
-		frobulator.err "Close these first, trials need the model alone"
-
-		for line_process in "${list_running[@]}"
-		do
-			frobulator.ind "[ ${line_process} ]"
-		done
-
-		return 1
+		state_preload_stop="true"
 	fi
 
 	# thread counts from the processor layout
@@ -3120,20 +3230,53 @@ ada_optimize () {
 
 	count_minutes=$(( ( count_trials * seconds_trial_estimate + 59 ) / 60 ))
 
-	frobulator.inf "Measuring ${name_model}" "[ ${count_trials} trials${separator_values}about ${count_minutes} minutes ]"
+	# named after the word given
 
 	if [ "${state_context}" = "true" ]
 	then
-		frobulator.ind "A smaller context fits more of the model on the card, but the model keeps less in mind."
+		word_measured="context"
 	fi
 
-	# ask before unloading
+	frobulator.inf "Measuring ${word_measured}" "[ ${name_model}${separator_values}${count_trials} trials${separator_values}≈ ${count_minutes} minutes ]"
+
+	# what is measured and how to help it, a blank line under the header
+
+	spaced_marker="false"
+
+	frobulator.ind "${notice_measured}"
+
+	frobulator.ind "${notice_progress}"
+
+	frobulator.ind "${notice_close}"
+
+	if [ "${state_context}" = "true" ]
+	then
+		frobulator.ind "${notice_context}"
+	fi
+
+	# models in memory are unloaded too
 
 	mapfile -t list_loaded < <("${path_command}" ps 2> "${sink}" | tail --lines="+2")
 
-	if [ "${#list_loaded[@]}" -gt 0 ]
+	for line_process in "${list_loaded[@]}"
+	do
+		ada_model_base "${path_command}" "${line_process%% *}"
+
+		list_found_messages+=("${message_found_model}")
+		list_found_hints+=("${line_process%% *}${name_base:+${separator_values}${name_base}}")
+		list_closed_messages+=("${message_closed_model}")
+	done
+
+	# one question to close and unload everything
+
+	if [ "${#list_found_messages[@]}" -gt 0 ]
 	then
-		frobulator.qst "Unload the models in memory for the trials? [ ${answer_yes} / ${answer_no} ]"
+		for index_found in "${!list_found_messages[@]}"
+		do
+			frobulator.wrn "${list_found_messages[index_found]}" "[ ${list_found_hints[index_found]} ]"
+		done
+
+		frobulator.qst "Close and unload them for the trials? [ ${answer_yes} / ${answer_no} ]"
 
 		frobulator.read -r text_answer
 
@@ -3143,18 +3286,30 @@ ada_optimize () {
 
 			return 0
 		fi
+
+		ada_processes_close
+
+		ada_models_unload "${path_command}"
 	fi
 
 	# throwaway trusted folder, put back on any stop
 
 	directory_trial="$(mktemp -d -t "${template_trial}")"
 	file_trial="${directory_trial}.json"
+	file_trial_errors="${directory_trial}.errors"
 
 	printf -v text_trap 'ada_optimize_restore %q %q %q' "${path_command}" "${directory_trial}" "${file_trial}"
 
 	trap "${text_trap}" EXIT
 
-	trap "exit 130" INT TERM
+	trap "ada_optimize_interrupted; exit 130" INT TERM
+
+	# typing stays off the screen during trials
+
+	if [ -t 0 ]
+	then
+		stty -echo 2> "${sink}"
+	fi
 
 	# thread trials, rounds alternate so heat falls on all
 
@@ -3175,7 +3330,7 @@ ada_optimize () {
 
 			frobulator.fwd "Trial ${index_trial} of ${count_trials}" "[ ${value_candidate} threads ]"
 
-			ada_optimize_trial "${value_candidate}" "" || return 1
+			ada_optimize_trial "${value_candidate}" "" || { ada_optimize_restart "${@}" ; return "${?}" ; }
 
 			ada_optimize_add "${value_candidate}"
 		done
@@ -3212,7 +3367,7 @@ ada_optimize () {
 
 				frobulator.fwd "Trial ${index_trial} of ${count_trials}" "[ ${count_threads_best} threads${separator_values}${value_candidate} context ]"
 
-				ada_optimize_trial "${count_threads_best}" "${value_candidate}" || return 1
+				ada_optimize_trial "${count_threads_best}" "${value_candidate}" || { ada_optimize_restart "${@}" ; return "${?}" ; }
 
 				ada_optimize_add "${value_candidate}"
 			done
@@ -3230,6 +3385,10 @@ ada_optimize () {
 	trap - EXIT
 
 	ada_optimize_restore "${path_command}" "${directory_trial}" "${file_trial}" "false"
+
+	# keys typed during trials never answer the prompt
+
+	ada_input_discard
 
 	# offer the best settings
 
@@ -3259,12 +3418,172 @@ ada_optimize () {
 
 }
 
+ada_model_base () {
+
+	# use to name the installed model a build is made from, by its weights file
+
+	local path_command="${1}"
+	local name_build="${2}"
+	local index_row_first="1"
+	local line_model
+	local name_other
+	local file_build
+	local file_other
+	local text_rest
+
+	local -a list_models=()
+
+	unset name_base
+
+	ada_model_weights "${path_command}" "${name_build}" file_build
+
+	if [ -z "${file_build}" ]
+	then
+		return 0
+	fi
+
+	mapfile -t list_models < <("${path_command}" list 2> "${sink}")
+
+	for line_model in "${list_models[@]:index_row_first}"
+	do
+		read -r name_other text_rest <<< "${line_model}"
+
+		if [ "${name_other}" = "${name_build}" ] || [ -n "${name_base}" ]
+		then
+			continue
+		fi
+
+		ada_model_weights "${path_command}" "${name_other}" file_other
+
+		if [ "${file_other}" = "${file_build}" ]
+		then
+			name_base="${name_other}"
+		fi
+	done
+
+}
+
+ada_model_weights () {
+
+	# use to read the weights file a model is made from
+
+	local path_command="${1}"
+	local name_weights="${2}"
+	local -n reference_weights="${3}"
+	local keyword_from="FROM "
+	local line_modelfile
+
+	local -a list_modelfile=()
+
+	unset reference_weights
+
+	mapfile -t list_modelfile < <("${path_command}" show --modelfile "${name_weights}" 2> "${sink}")
+
+	for line_modelfile in "${list_modelfile[@]}"
+	do
+		if [ -z "${reference_weights}" ] && [[ "${line_modelfile}" == "${keyword_from}"* ]]
+		then
+			reference_weights="${line_modelfile#"${keyword_from}"}"
+		fi
+	done
+
+}
+
+ada_process_model () {
+
+	# use to name the model an agent process runs, else the agent
+
+	local option_model_process="--model"
+	local index_argument
+
+	name_found="${name_function}"
+
+	for index_argument in "${!list_arguments_process[@]}"
+	do
+		if [ "${list_arguments_process[index_argument]}" = "${option_model_process}" ]
+		then
+			name_found="${list_arguments_process[index_argument + 1]}"
+
+		elif [[ "${list_arguments_process[index_argument]}" == "${option_model_process}="* ]]
+		then
+			name_found="${list_arguments_process[index_argument]#*=}"
+		fi
+	done
+
+}
+
+ada_processes_close () {
+
+	# use to stop the preload and end the processes found, forced when they hang
+
+	local seconds_close_wait="10"
+	local pid_close
+	local index_wait
+	local descriptor_idle
+	local state_alive
+
+	if [ "${state_preload_stop}" = "true" ]
+	then
+		systemctl --user stop "${name_service_preload}" > "${sink}" 2>&1
+	fi
+
+	for pid_close in "${list_pids_close[@]}"
+	do
+		kill "${pid_close}" 2> "${sink}"
+	done
+
+	# a few seconds to close, then forced
+
+	exec {descriptor_idle}<> <(:)
+
+	for (( index_wait = 0 ; index_wait < seconds_close_wait ; index_wait ++ ))
+	do
+		state_alive="false"
+
+		for pid_close in "${list_pids_close[@]}"
+		do
+			if [ -d "/proc/${pid_close}" ]
+			then
+				state_alive="true"
+			fi
+		done
+
+		if [ "${state_alive}" = "false" ]
+		then
+			break
+		fi
+
+		read -r -t 1 -u "${descriptor_idle}"
+	done
+
+	exec {descriptor_idle}<&-
+
+	for pid_close in "${list_pids_close[@]}"
+	do
+		if [ -d "/proc/${pid_close}" ]
+		then
+			kill -s KILL "${pid_close}" 2> "${sink}"
+		fi
+	done
+
+	# each one reported as the unload option does
+
+	for index_found in "${!list_closed_messages[@]}"
+	do
+		frobulator.scs "${list_closed_messages[index_found]}" "[ ${list_found_hints[index_found]} ]"
+	done
+
+}
+
 ada_optimize_trial () {
 
 	# use to run one trial and read its statistics
 
 	local count_threads_trial="${1}"
 	local count_context_trial="${2}"
+
+	local seconds_trial_start
+	local text_reason
 
 	local -a list_context_trial=()
 
@@ -3275,6 +3594,25 @@ ada_optimize_trial () {
 	if [ -n "${count_context_trial}" ]
 	then
 		list_context_trial=("${option_context}=${count_context_trial}")
+	fi
+
+	# start time before the ticker copies it
+
+	seconds_trial_start="${SECONDS}"
+
+	# ticker on the line the results take, terminals only
+
+	unset pid_ticker
+
+	if [ -t 1 ]
+	then
+		printf "${sequence_cursor_hide}${sequence_ticker_save}"
+
+		ada_optimize_ticker &
+
+		pid_ticker="${!}"
+
+		trap "kill ${pid_ticker} 2> ${sink}; ${text_trap}" EXIT
 	fi
 
 	# one request, time limited
@@ -3290,9 +3628,36 @@ ada_optimize_trial () {
 		"${option_prompt}=${text_trial_prompt}"										\
 		"${option_no_session}"														\
 		"${option_json_statistics}"													\
-																					> "${file_trial}" 2> "${sink}"
+																					< "${sink}" > "${file_trial}" 2> "${file_trial_errors}"
 
 	status_trial="${?}"
+
+	# ticker ended and its line cleared
+
+	if [ -n "${pid_ticker}" ]
+	then
+		kill "${pid_ticker}" 2> "${sink}"
+
+		wait "${pid_ticker}" 2> "${sink}"
+
+		trap "${text_trap}" EXIT
+
+		printf "${sequence_ticker_open}${sequence_ticker_close}"
+
+		unset pid_ticker
+	fi
+
+	# Ctrl+C in the agent is a stop, not a failure
+
+	if [ "${status_trial}" -eq "${code_trial_interrupted}" ]
+	then
+		ada_optimize_interrupted
+
+		exit "${code_trial_interrupted}"
+	fi
+
+	seconds_trials_done=$(( seconds_trials_done + SECONDS - seconds_trial_start ))
+	count_trials_done=$(( count_trials_done + 1 ))
 
 	# last json line holds the statistics
 
@@ -3310,10 +3675,274 @@ ada_optimize_trial () {
 
 	if [ "${status_trial}" -ne 0 ] || [ -z "${line_json}" ]
 	then
-		frobulator.err "Trial failed, settings put back" "[ ${count_threads_trial} threads${count_context_trial:+${separator_values}${count_context_trial} context}${separator_values}status ${status_trial} ]"
+		frobulator.err "Trial failed" "[ ${count_threads_trial} threads${count_context_trial:+${separator_values}${count_context_trial} context}${separator_values}status ${status_trial} ]"
+
+		# agent's own last message, or the time limit reached
+
+		ada_trial_reason
+
+		if [ "${status_trial}" -eq "${code_trial_timeout}" ]
+		then
+			ada_time_format "${seconds_trial_limit}" text_reason
+
+			text_reason="${message_trial_timeout} ${text_reason} ${label_minutes_limit}."
+		fi
+
+		if [ -n "${text_reason}" ]
+		then
+			spaced_marker="false"
+
+			frobulator.ind "${text_reason}"
+		fi
+
+		ada_optimize_stopped
 
 		return 1
 	fi
+
+}
+
+ada_optimize_ticker () {
+
+	# use to show trial progress every few seconds, gauge on the right
+
+	local pid_parent="${BASHPID}"
+	local label_minutes="minutes"
+	local label_seconds="seconds"
+	local label_about=" / ≈ "
+	local label_run="run"
+	local label_stops="stops at"
+	local seconds_elapsed
+	local seconds_estimate
+	local seconds_run
+	local seconds_run_estimate
+	local text_elapsed
+	local text_estimate
+	local text_run
+	local text_run_estimate
+	local text_limit
+	local text_line
+	local text_color
+	local count_columns
+	local width_gauge
+	local descriptor_idle
+
+	# waits without a process per tick
+
+	exec {descriptor_idle}<> <(:)
+
+	# estimate from finished trials, else the default
+
+	seconds_estimate="${seconds_trial_estimate}"
+
+	if [ "${count_trials_done}" -gt 0 ]
+	then
+		seconds_estimate=$(( seconds_trials_done / count_trials_done ))
+	fi
+
+	seconds_run_estimate=$(( seconds_trials_done + seconds_estimate * ( count_trials - count_trials_done ) ))
+
+	ada_time_format "${seconds_estimate}" text_estimate
+
+	ada_time_format "${seconds_run_estimate}" text_run_estimate
+
+	ada_time_format "${seconds_trial_limit}" text_limit
+
+	count_columns="${columns_terminal:-${columns_default}}"
+
+	while [ -d "/proc/${pid_parent}" ]
+	do
+		seconds_elapsed=$(( SECONDS - seconds_trial_start ))
+		seconds_run=$(( seconds_trials_done + seconds_elapsed ))
+
+		ada_time_format "${seconds_elapsed}" text_elapsed
+
+		ada_time_format "${seconds_run}" text_run
+
+		# first tick in seconds, then minutes
+
+		if [ "${seconds_elapsed}" -eq 0 ]
+		then
+			text_elapsed="0 ${label_seconds}"
+		fi
+
+		# last minute before the limit in orange
+
+		unset text_color
+
+		text_line="${text_elapsed}${label_about}${text_estimate} ${label_minutes}${separator_values}${label_run} ${text_run}${label_about}${text_run_estimate} ${label_minutes}"
+
+		if [ "${seconds_elapsed}" -ge $(( seconds_trial_limit - seconds_limit_warning )) ]
+		then
+			text_color="${orange}"
+			text_line="${text_elapsed}${label_about}${text_estimate} ${label_minutes}${separator_values}${label_stops} ${text_limit} ${label_minutes}"
+		fi
+
+		# gauge spans what the text leaves, up to the right edge
+
+		width_gauge=$(( count_columns - width_indent - ${#text_line} - width_gauge_frame ))
+
+		if [ "${width_gauge}" -lt "${width_gauge_minimum}" ]
+		then
+			width_gauge="${width_gauge_minimum}"
+		fi
+
+		frobulator.gauge "${seconds_elapsed}" "${seconds_estimate}" "${width_gauge}" > "${sink}"
+
+		printf "${sequence_ticker_open}%*s%s%s [ %s%s ]%s${sequence_ticker_close}"	\
+			"${width_indent}" ""												\
+			"${text_color}"														\
+			"${text_line}"														\
+			"${frobulator_return[0]}"											\
+			"${text_color}"														\
+																				"${reset}"
+
+		read -r -t "${seconds_ticker}" -u "${descriptor_idle}"
+	done
+
+}
+
+ada_time_format () {
+
+	# use to print seconds as minutes and seconds
+
+	local seconds_total="${1}"
+	local -n reference_time="${2}"
+
+	printf -v reference_time '%d:%02d' "$(( seconds_total / 60 ))" "$(( seconds_total % 60 ))"
+
+}
+
+ada_optimize_restart () {
+
+	# use to offer the trials again after a failure, from a clean start
+
+	local text_restart
+
+	ada_input_discard
+
+	frobulator.qst "Restart the trials? [ ${answer_yes} / ${answer_no} ]"
+
+	frobulator.read -r text_restart
+
+	if [ "${text_restart}" != "${answer_yes}" ] && [ "${text_restart}" != "${answer_short_yes}" ]
+	then
+		return 1
+	fi
+
+	# folder and models cleared, no preload in between
+
+	trap - INT TERM
+
+	trap - EXIT
+
+	ada_optimize_restore "${path_command}" "${directory_trial}" "${file_trial}" "false"
+
+	ada_optimize "${@}"
+
+}
+
+ada_input_discard () {
+
+	# use to drop keys typed meanwhile, with typing shown again
+
+	local seconds_input_discard="0.1"
+	local count_input_discard="100000"
+	local text_discarded
+
+	if [ -t 0 ]
+	then
+		stty echo 2> "${sink}"
+
+		read -r -s -t "${seconds_input_discard}" -n "${count_input_discard}" text_discarded
+	fi
+
+}
+
+ada_optimize_stopped () {
+
+	# use to tell that nothing changed and how to start again
+
+	local notice_stopped
+
+	printf -v notice_stopped "${format_notice_stopped}" "${name_function}" "${word_measured}"
+
+	frobulator.wrn "Optimization stopped" "[ ${name_model} ]"
+
+	spaced_marker="false"
+
+	frobulator.ind "${notice_stopped}"
+
+}
+
+ada_optimize_interrupted () {
+
+	# use to report a stop by the user, then the same notice
+
+	if [ -n "${pid_ticker}" ]
+	then
+		kill "${pid_ticker}" 2> "${sink}"
+
+		wait "${pid_ticker}" 2> "${sink}"
+
+		printf "${sequence_ticker_open}"
+	fi
+
+	frobulator.wrn "${message_interrupted}" "[ ${name_model} ]"
+
+	ada_optimize_stopped
+
+}
+
+ada_trial_reason () {
+
+	# use to read the last agent message from the error output
+
+	local pattern_marker='^\[[^]]*\][[:space:]]*(.*)$'
+	local pattern_spaces='^[[:space:]]*(.*)$'
+	local line_error
+	local index_message="-1"
+	local index_line
+
+	local -a list_errors=()
+
+	unset text_reason
+
+	mapfile -t list_errors < "${file_trial_errors}" 2> "${sink}"
+
+	# last line opened by a message marker
+
+	for index_line in "${!list_errors[@]}"
+	do
+		if [[ "${list_errors[index_line]}" =~ ${pattern_marker} ]]
+		then
+			index_message="${index_line}"
+		fi
+	done
+
+	if [ "${index_message}" -lt 0 ]
+	then
+		return 0
+	fi
+
+	# message and its wrapped lines joined
+
+	for line_error in "${list_errors[@]:index_message}"
+	do
+		if [[ "${line_error}" =~ ${pattern_marker} ]]
+		then
+			line_error="${BASH_REMATCH[1]}"
+
+		elif [[ "${line_error}" =~ ${pattern_spaces} ]]
+		then
+			line_error="${BASH_REMATCH[1]}"
+		fi
+
+		if [ -n "${line_error}" ]
+		then
+			text_reason+="${text_reason:+ }${line_error}"
+		fi
+	done
 
 }
 
@@ -3362,7 +3991,13 @@ ada_optimize_add () {
 	list_first[${value_key}]=$(( ${list_first[${value_key}]:-0} + milliseconds_load + milliseconds_prompt ))
 	list_whole[${value_key}]=$(( ${list_whole[${value_key}]:-0} + milliseconds_load + milliseconds_prompt + milliseconds_generation ))
 
-	frobulator.ind "[ setup $(ada_tenths_format $(( milliseconds_load / 100 ))) seconds${separator_values}reading $(ada_tenths_format "${rate_reading}")${separator_values}writing $(ada_tenths_format "${rate_writing}") tokens per second ]"
+	# blank line kept under the trial header
+
+	spaced_marker="false"
+
+	frobulator.ind "[ setup $(ada_tenths_format $(( milliseconds_load / 100 ))) seconds${separator_values}reading $(ada_tenths_format "${rate_reading}") tokens per second ]"
+
+	frobulator.ind "[ writing $(ada_tenths_format "${rate_writing}") tokens per second ]"
 
 }
 
@@ -3402,8 +4037,6 @@ ada_optimize_table () {
 	local value_candidate
 	local text_mark
 
-	echo
-
 	printf "${format_row}"				\
 		"${label_column_first_cell}"	\
 		"${label_column_setup}"			\
@@ -3434,6 +4067,8 @@ ada_optimize_table () {
 
 	echo
 
+	spaced_marker="false"
+
 	frobulator.ind "Times in seconds, speeds in tokens per second, averages of ${count_rounds} rounds."
 
 }
@@ -3446,12 +4081,25 @@ ada_optimize_restore () {
 	local directory_trial="${2}"
 	local file_trial="${3}"
 	local state_preload="${4:-true}"
+	local sequence_cursor_show='\e[?25h'
+
+	# cursor and typing back after the ticker
+
+	if [ -t 1 ]
+	then
+		printf "${sequence_cursor_show}"
+	fi
+
+	if [ -t 0 ]
+	then
+		stty echo 2> "${sink}"
+	fi
 
 	ada_models_unload "${path_command}"
 
 	# trial files go to the trash
 
-	gio trash "${directory_trial}" "${file_trial}" > "${sink}" 2>&1
+	gio trash "${directory_trial}" "${file_trial}" "${directory_trial}.errors" > "${sink}" 2>&1
 
 	# stopped early, the usual model comes back
 
