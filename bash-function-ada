@@ -68,6 +68,7 @@ function ada () {
 	local state_unload
 	local state_optimize
 	local state_optimize_context
+	local word_optimize_model
 	local word_optimize_context
 	local id_resume
 	local text_prompt
@@ -203,8 +204,9 @@ function ada () {
 	prefix_option="--"
 	mode_chat="chat"
 	mode_code="code"
+	word_optimize_model="model"
 	word_optimize_context="context"
-	text_usage="ada [-c] [-t] [-s] [-p prompt] [-n] [-j] [-l] [-u] [-o [context]] [-r [id]] [-e threads] [--setting value] [model]"
+	text_usage="ada [-c] [-t] [-s] [-p prompt] [-n] [-j] [-l] [-u] [-o [model|context]] [-r [id]] [-e threads] [--setting value] [model]"
 	pattern_session='^[0-9]{8}-[0-9]{6}-'
 
 	# general options
@@ -312,9 +314,13 @@ function ada () {
 			-o|--optimize)
 				state_optimize="true"
 
-				# context trials when named
+				# model by default, context when named
 
-				if [ "${2}" = "${word_optimize_context}" ]
+				if [ "${2}" = "${word_optimize_model}" ]
+				then
+					shift
+
+				elif [ "${2}" = "${word_optimize_context}" ]
 				then
 					state_optimize_context="true"
 
@@ -418,7 +424,10 @@ function ada () {
 				echo
 				echo -e "-u, --unload                       [U]nload every model from memory, processor and card, and exit."
 				echo
-				echo -e "-o, --optimize                     Measure the thread counts, and the context windows with '${word_optimize_context}', then [o]ffer the fastest."
+				echo -e "-o, --optimize                     Measure and [o]ffer the fastest settings: thread counts, or thread counts then context windows."
+				echo
+				echo -e "                                   [ ${word_optimize_model} ]     [ Default ]"
+				echo -e "                                   [ ${word_optimize_context} ]"
 				echo
 				echo -e "-r, --resume                       Load and [r]esume the latest session here, or the session id given."
 				echo
@@ -3592,6 +3601,7 @@ ada_complete () {
 
 	local option_optimize="--optimize"
 	local option_optimize_short="-o"
+	local word_optimize_model="model"
 	local word_optimize_context="context"
 
 	# options from the help
@@ -3639,7 +3649,7 @@ ada_complete () {
 	elif [ "${word_previous}" = "${option_optimize}" ] ||
 	     [ "${word_previous}" = "${option_optimize_short}" ]
 	then
-		mapfile -t COMPREPLY < <(compgen -W "${word_optimize_context}" -- "${word_current}")
+		mapfile -t COMPREPLY < <(compgen -W "${word_optimize_model} ${word_optimize_context}" -- "${word_current}")
 
 	elif [ "${word_current:0:${#prefix_option}}" = "${prefix_option}" ]
 	then
