@@ -40,6 +40,7 @@ name_file_run="utility-command-run"
 file_functions="${HOME}/.local/bin/bash-functions"
 separator_dash="-"
 separator_underscore="_"
+status_closed="0"
 
 # functions ────────────────────────────────────────────────────────────────────
 
@@ -384,7 +385,13 @@ then
 
 	printf "${sequence_cursor_hide}"
 
+	# Ctrl+C closes like a key press, not as a crash
+
+	trap 'printf "${sequence_cursor_show}"; exit "${status_closed}"' INT
+
 	frobulator.read -r -s _
+
+	trap - INT
 
 	printf "${sequence_cursor_show}"
 fi
