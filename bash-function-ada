@@ -1237,6 +1237,7 @@ ada_status_draw () {
 	# status labels
 
 	local label_loading="Loading model"
+	local label_chatting="Chatting with model"
 	local label_coding="Coding with model"
 	local label_status="${label_loading}"
 
@@ -1265,12 +1266,7 @@ ada_status_draw () {
 
 	elif [ "${state_loaded}" = "true" ]
 	then
-
-		# chat only needs the version, the header row names the action
-
-		local text_agent text_version
-		read -r text_agent text_version <<< "$(command "${name_agent}" --version 2> "${sink}")"
-		label_status="${text_agent^^} ${text_version}"
+		label_status="${label_chatting}"
 	fi
 
 	frobulator.columns
