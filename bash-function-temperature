@@ -65,6 +65,9 @@ temperature () {
 	local unit_temperature
 	local text_missing
 	local glyph_filled
+	local color_rest
+	local color_reset
+	local text_rest
 	local divisor_degrees
 	local degrees_valid_lowest
 	local degrees_valid_highest
@@ -104,6 +107,8 @@ temperature () {
 	unit_temperature="°C"
 	text_missing="    –"
 	glyph_filled="█"
+	color_rest=$'\e[38;5;237m'
+	color_reset=$'\e[0m'
 	divisor_degrees="1000"
 	degrees_valid_lowest="1"
 	degrees_valid_highest="200"
@@ -293,10 +298,21 @@ temperature () {
 				count_filled="${width_bar}"
 			fi
 
-			for (( index_block = 0; index_block < count_filled; index_block ++ ))
+			text_rest=""
+
+			for (( index_block = 0; index_block < width_bar; index_block ++ ))
 			do
-				text_bar+="${glyph_filled}"
+				if [ "${index_block}" -lt "${count_filled}" ]
+				then
+					text_bar+="${glyph_filled}"
+				else
+					text_rest+="${glyph_filled}"
+				fi
 			done
+
+			# the rest of the bar in the panel's dark shade
+
+			text_bar+="${color_rest}${text_rest}${color_reset}"
 		fi
 
 		printf "${format_line}" "${width_label}" "${label}:" "${text_values}" "${text_bar}"
