@@ -14,125 +14,93 @@ Useful? Star the repository - it helps others find it.
 
 ### Welcome to [Terminal](https://terminal.me)
 
-The Terminal repository is a collection of shell scripts, templates, dotfiles and utilities to make your Linux based system experience a breeze!
+Shell scripts, templates, dotfiles and utilities that set up a Linux based system and keep it a breeze to use.
+Every script and function is listed on [terminal.me](https://terminal.me).
 
 ---
 
-### Note:
+### TL:DR
 
-All packages available in this repository for Termux are directly sourced and uploaded from the official Termux GitHub repository.
+**Install ↴**
 
-Regular updates are applied, and their names are modified exclusively for ease of reference in the scripts and projects that utilize them.
-
----
-
-### Uses:
-
-The following projects incorporate Terminal files in their usage:
-
-[[ Dextop // Project Page ]](https://github.com/nathaneltitane/dextop)
-
----
-
-### Superuser:
-
-The shell setup links the superuser's dotfiles (`.bashrc`, `.bash_aliases`, `.bash_functions` ...) to the user's files in `~/.local/bin`. Each file loads frobulator and the function files from the folder behind its link, so a root shell gets every function, alias and script of the user:
+Download the setup script and run it:
 
 ```
-sudo -i
+curl -s -L get.trmnl.me/terminal > terminal && bash terminal
 ```
 
-Aliases also work after `sudo` (`sudo <alias>`). Functions need a root shell - `sudo` only runs programs.
+**Choose ↴**
 
-Passwordless sudo is set in its own file, `/etc/sudoers.d/<user>`, rewritten on each run so it never repeats. Lines appended to `/etc/sudoers` by earlier versions are removed once the result passes the sudoers check.
+List the setup modules, such as shell, themes, applications or drive mounts:
 
----
+```
+bash terminal -h
+```
 
-### KRunner:
+**Use ↴**
 
-KRunner only runs executables on the `PATH`. The shell setup links every function name in `~/.local/bin` to `run`, so a function is typed in KRunner like any command:
+Open a new terminal: every function and alias is ready, in user and root shells.
 
 ```
 weather
 ```
 
-`run` takes the function from the name it was called by, or from its first argument (`run weather`). Launched without a terminal, it reopens itself in Konsole (or the default terminal), loads the user's functions, runs the function and waits for enter before closing. In a terminal it runs in place. Names that are already real commands (`ssh`, `who` ...) get no link. Uninstall removes every link to `run`.
+**Uninstall ↴**
 
----
-
-### Typos:
-
-Alt enter checks the line before it runs. A misspelled command, option or name is fixed on the line - swapped letters, a missing or extra letter, or caps lock left on:
-
-```
-gti stauts | gerp main
-```
-
-becomes `git status | grep main`, with the fixed words in yellow. Press enter to run it. To run what was typed instead, undo the fix with ctrl _ and press enter. A line with nothing to fix runs right away. Enter alone runs the line as typed. Folder names in `cd` and tab completion also ignore small typos and upper or lower case. Works in user and root shells.
-
----
-
-### Mounts:
-
-Drives labelled `internal` and `external` are mounted at boot through `/etc/fstab`, by UUID:
-
-```
-bash terminal -m
-```
-
-`internal` mounts at `/media/internal`, `external` at `/media/<user>/external`. Missing mount points are created and the previous entry for each drive is replaced. Every entry is `users` and `nofail`, so drives stay user unmountable and a missing drive never blocks the boot. Windows filesystems (exFAT, FAT, NTFS) are owned by the user. The new file must pass `findmnt --verify` first, columns are aligned to the longest entry and the old file is kept as `/etc/fstab.backup`.
-
----
-
-### Images:
-
-Dextop container images are built with `utility-filesystem-build` - Debian (10 to 13), Ubuntu (18.04 to 24.04) and Fedora (41 to 44). Debian 13 is the default:
-
-```
-./utility-filesystem-build -s
-./utility-filesystem-build -i fedora 44
-```
-
-Debian and Ubuntu are bootstrapped with `debootstrap`, both stages, so every package is installed and configured - images of another architecture (the default is arm64) need `qemu-user-static` for the second stage. Archived Debian releases come from `archive.debian.org` with their retired release keys, and Ubuntu is verified against the official Ubuntu keyring, fetched over https. Fedora is taken from the official Base-Generic container image, checked against its published checksum. Fedora needs no codename. The finished `archive-<name>-<version>.tar.xz` is copied next to the script, so a build run from the repository lands in the repository, where Dextop downloads it.
-
----
-
-### Gutenberg:
-
-`utility-gutenberg -r` runs the download as a resume service: it continues after a reboot and removes itself once done. Nothing carries over to later runs. Add `-d` and a directory to use another books directory:
-
-```
-./utility-gutenberg -m -p -r
-```
-
----
-
-### ADA:
-
-`ada` opens [ADA](https://github.com/nathaneltitane/ada), the local coding agent, for chatting, and `ada -c` for coding in the current folder:
-
-```
-ada
-ada -c
-```
-
-Panels above the conversation show the model, its context, how its memory splits between processor and graphics card, the processor's load and temperature, system memory, the server and the session. The session line shows what ADA is doing right now, with a running time, and the panels are drawn again when the window is resized. Tab completes the options, installed models and folders. `-e` sets the model's processor threads, `-u` unloads every model and `ada -h` lists the rest.
-
-`ada -o`, the same as `ada -o model`, measures your machine and offers the fastest thread count. It tries the physical cores, all logical threads and half the cores, two rounds in alternating order so heat falls on each, and shows the model setup, reading and writing speed, and the time to the first and the whole answer, best marked. `ada -o context` also tries context windows of 32768, 16384 and 8192 tokens at the best thread count: a smaller one fits more of the model on the graphics card, but the model keeps less in mind. Then yes opens a chat with the best settings, always saves them, and no keeps yours and loads your model again. When an ADA session, a model download, the login preload or a loaded model is in the way, it lists them and asks once to close and unload them all, forcing any that hang. A progress line under each trial shows its time and the whole run's against their estimates, with a gauge on the right, drawn every 10 seconds so it takes nothing measurable from the trials. A setting too slow to finish a trial within 10 minutes is marked over the limit in the table and left out of later rounds. A real error shows ADA's own message and offers to restart; Ctrl+C stops the trials. Either way no setting changes, and the trial folder, kept under the cache folder, goes to the Trash. Each trial runs one short request in a throwaway folder, about 10 minutes for the thread trials. On the 4-core test computer, 4 threads gave the whole answer in 88 seconds, 2 threads in 92 and 8 threads in 537: the processor also feeds the graphics card, so threads beyond the core count wait on each other, and too few leave cores idle. [ADA's README](https://github.com/nathaneltitane/ada#tested-hardware) explains that computer's settings in full.
-
----
-
-### Uninstall:
-
-To remove what the terminal setup installed, run:
+Remove the shell files, links and passwordless sudo, keeping your files and packages:
 
 ```
 bash terminal -n
 ```
 
-After a confirmation, it removes the shell files and functions in `~/.local/bin`, the dotfile links it made (`.bashrc`, `.bash_aliases`, `.gitconfig` ...), the storage links in `/media` and passwordless sudo - its `/etc/sudoers.d` file and any lines earlier versions added to `/etc/sudoers`. A default `.bashrc` is put back in place of the removed link.
+---
 
-Kept: home directories, themes, the boot theme, drive mounts and every package.
+### What It Does:
+
+**Root shells, fully equipped ↴**
+
+`sudo -i` gets every function, alias and script of the user.
+Aliases also work after `sudo`.
+
+**Functions from KRunner ↴**
+
+Type any function in KRunner like a command.
+It opens in a terminal when needed and waits before closing.
+
+**Typos fixed on the line ↴**
+
+Alt enter fixes swapped, missing or extra letters and caps lock before the line runs.
+Enter alone runs the line as typed; ctrl _ undoes the fix.
+
+**Drives mounted at boot ↴**
+
+Drives labelled `internal` and `external` mount at boot, and a missing drive never blocks it.
+The old mount file is kept as a backup.
+
+**Container images for Dextop ↴**
+
+`utility-filesystem-build` builds Debian, Ubuntu and Fedora images, checked against their official keys.
+Dextop downloads them from this repository.
+
+**Books, offline ↴**
+
+`utility-gutenberg` mirrors Project Gutenberg and picks up again after a reboot.
+
+**A local coding agent ↴**
+
+`ada` opens [ADA](https://github.com/nathaneltitane/ada) for chatting, `ada -c` for coding in the current folder.
+Panels show the model, its memory split, the processor and the session.
+
+**The fastest settings for your machine ↴**
+
+`ada -o` measures thread counts on your own computer and offers the fastest; `ada -o context` adds context windows.
+It closes what is in the way first and changes nothing unless you say yes.
+
+---
+
+### Note:
+
+The Termux packages in this repository come straight from the official Termux GitHub repository, renamed only for the scripts that use them.
 
 ---
 

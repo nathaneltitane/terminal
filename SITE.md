@@ -93,9 +93,9 @@ Drives labelled `internal` and `external` are mounted at boot through `/etc/fsta
 bash terminal -m
 ```
 
-| Label | Mount point |
-| --- | --- |
-| `internal` | `/media/internal` |
+| Label      | Mount point                    |
+| ---------- | ------------------------------ |
+| `internal` | `/media/internal`              |
 | `external` | `/media/&lt;user&gt;/external` |
 
 - **By UUID.** Entries name each drive by UUID, and the previous entry for each drive is replaced.
@@ -141,13 +141,13 @@ After a confirmation, `bash terminal -n` removes what the terminal setup install
 bash terminal -n
 ```
 
-| Removed | Kept |
-| --- | --- |
-| The shell files and functions in `~/.local/bin` | Home directories |
-| The dotfile links it made (`.bashrc`, `.bash_aliases`, `.gitconfig` ...) | Themes and the boot theme |
-| The storage links in `/media` | Drive mounts |
-| Passwordless sudo: its `/etc/sudoers.d` file and any lines earlier versions added to `/etc/sudoers` | Every package |
-| Every link to `run` |  |
+| Removed                                                                                             | Kept                      |
+| --------------------------------------------------------------------------------------------------- | ------------------------- |
+| The shell files and functions in `~/.local/bin`                                                     | Home directories          |
+| The dotfile links it made (`.bashrc`, `.bash_aliases`, `.gitconfig` ...)                            | Themes and the boot theme |
+| The storage links in `/media`                                                                       | Drive mounts              |
+| Passwordless sudo: its `/etc/sudoers.d` file and any lines earlier versions added to `/etc/sudoers` | Every package             |
+| Every link to `run`                                                                                 |                           |
 
 A default `.bashrc` is put back in place of the removed link.
 
