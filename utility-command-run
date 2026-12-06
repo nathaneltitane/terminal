@@ -42,6 +42,8 @@ separator_dash="-"
 separator_underscore="_"
 status_closed="0"
 status_interrupted="130"
+status_missing="127"
+state_function_found="true"
 
 # functions ────────────────────────────────────────────────────────────────────
 
@@ -373,15 +375,27 @@ state_run_interrupted="false"
 
 trap ':' INT
 
-# function in a subshell so Ctrl+C ends all of it - output to the terminal, its hold flag back through a spare descriptor
+# unknown names report instead of a shell error
 
-exec 4>&1
+type_function="$(type -t "${name_function}")"
 
-state_run_hold="$( ( "${name_function}" "${@}"; printf '%s' "${state_run_hold}" >&3 ) 3>&1 1>&4 )"
+if [ -z "${type_function}" ]
+then
+	frobulator.err "Command not found" "[ '${name_function}' ]"
 
-status_function="${?}"
+	status_function="${status_missing}"
+	state_function_found="false"
+else
+	# function in a subshell so Ctrl+C ends all of it - output to the terminal, its hold flag back through a spare descriptor
 
-exec 4>&-
+	exec 4>&1
+
+	state_run_hold="$( ( "${name_function}" "${@}"; printf '%s' "${state_run_hold}" >&3 ) 3>&1 1>&4 )"
+
+	status_function="${?}"
+
+	exec 4>&-
+fi
 
 if [ "${status_function}" -eq "${status_interrupted}" ]
 then
@@ -406,7 +420,12 @@ then
 		echo
 	fi
 
-	echo
+	# frobulator.err ends with its own blank line
+
+	if [ "${state_function_found}" = "true" ]
+	then
+		echo
+	fi
 
 	frobulator.separate
 
