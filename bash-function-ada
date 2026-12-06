@@ -1439,6 +1439,8 @@ ada_panel_update () {
 	local label_threads="threads"
 	local label_load="load"
 	local label_memory_used="memory"
+	local label_card_used="card"
+	local label_layers="GPU layers"
 	local label_loaded="loaded"
 	local label_preloading="preloading"
 	local label_unloaded="not loaded"
@@ -1461,6 +1463,7 @@ ada_panel_update () {
 	local unit_temperature="°C"
 	local unit_memory="GB"
 	local separator_memory=" / "
+	local separator_layers="/"
 
 	# value formats
 
@@ -1472,6 +1475,7 @@ ada_panel_update () {
 
 	local divisor_degrees="1000"
 	local divisor_memory="1048576"
+	local divisor_card="1073741824"
 	local factor_tenths="10"
 	local factor_percent="100"
 	local factor_kibibyte="1024"
@@ -1576,6 +1580,16 @@ ada_panel_update () {
 	local time_until
 	local key_load
 
+	# placement from the server log: layers on the card, card memory free before the load
+
+	local pattern_layers_line='offloaded [0-9]+/[0-9]+ layers'
+	local pattern_layers='offloaded ([0-9]+)/([0-9]+) layers'
+	local pattern_card_free_line='\([0-9]+ MiB, [0-9]+ MiB free\)'
+	local pattern_card_free='\(([0-9]+) MiB, ([0-9]+) MiB free\)'
+	local limit_card_other="1250"
+	local line_layers
+	local line_card_free
+
 	# tokens in the cache
 
 	local pattern_tokens='llama_kv_cache: size =|task\.n_tokens = |stop processing: n_tokens = '
@@ -1586,6 +1600,12 @@ ada_panel_update () {
 	# memory bar sizes
 
 	local count_card_total="0"
+	local count_card_used="0"
+	local count_card_other="0"
+	local tenths_card_used
+	local tenths_card_total
+	local text_card=""
+	local text_layers=""
 	local count_bytes_total
 	local count_weights_card
 	local count_weights_memory
@@ -1601,6 +1621,7 @@ ada_panel_update () {
 	local glyph_card="▓"
 	local glyph_cache_filled="▒"
 	local glyph_cache_reserved="▒"
+	local glyph_card_other="▓"
 	local glyph_rest="░"
 
 	# memory bar colors
@@ -1609,6 +1630,7 @@ ada_panel_update () {
 	local color_card=$'\e[38;5;80m'
 	local color_cache_filled=$'\e[38;5;183m'
 	local color_cache_reserved=$'\e[38;5;60m'
+	local color_card_other=$'\e[38;5;138m'
 	local color_rest=$'\e[38;5;237m'
 
 	# memory bar drawing
@@ -1650,6 +1672,7 @@ ada_panel_update () {
 		"${glyph_card}"
 		"${glyph_cache_filled}"
 		"${glyph_cache_reserved}"
+		"${glyph_card_other}"
 		"${glyph_rest}"
 	)
 
@@ -1658,6 +1681,7 @@ ada_panel_update () {
 		"${color_card}"
 		"${color_cache_filled}"
 		"${color_cache_reserved}"
+		"${color_card_other}"
 		"${color_rest}"
 	)
 
@@ -1806,6 +1830,21 @@ else:
 		read -r count_card_total < "${file_card_total}"
 	fi
 
+	if [ -n "${file_card_used}" ] && [ -r "${file_card_used}" ]
+	then
+		read -r count_card_used < "${file_card_used}"
+	fi
+
+	if [ "${count_card_total}" -gt 0 ]
+	then
+		tenths_card_used=$(( count_card_used * factor_tenths / divisor_card ))
+		tenths_card_total=$(( count_card_total * factor_tenths / divisor_card ))
+
+		printf -v text_card "${separator_values}${format_tenths}${separator_memory}${format_tenths} ${unit_memory} ${label_card_used}"	\
+			"$(( tenths_card_used / factor_tenths ))" "$(( tenths_card_used % factor_tenths ))"							\
+			"$(( tenths_card_total / factor_tenths ))" "$(( tenths_card_total % factor_tenths ))"
+	fi
+
 	count_bytes_total=$(( count_memory_total * factor_kibibyte + count_card_total ))
 
 
@@ -1919,6 +1958,47 @@ else:
 			count_cache_bytes="0"
 			count_cache_card="0"
 		fi
+
+		# layers on the card and what other programs held on it at load time
+
+		count_layers_card=""
+		count_layers_total=""
+		state_card_busy="false"
+
+		line_layers="$(journalctl --quiet --unit "${name_unit}" --output cat --no-pager --reverse --lines 1 --grep "${pattern_layers_line}" 2> "${sink}")"
+
+		if [[ "${line_layers}" =~ ${pattern_layers} ]]
+		then
+			count_layers_card="${BASH_REMATCH[1]}"
+			count_layers_total="${BASH_REMATCH[2]}"
+		fi
+
+		line_card_free="$(journalctl --quiet --unit "${name_unit}" --output cat --no-pager --reverse --lines 1 --grep "${pattern_card_free_line}" 2> "${sink}")"
+
+		if [[ "${line_card_free}" =~ ${pattern_card_free} ]] && [ $(( BASH_REMATCH[1] - BASH_REMATCH[2] )) -gt "${limit_card_other}" ]
+		then
+			state_card_busy="true"
+		fi
+	fi
+
+	if [ "${count_model_size}" -eq 0 ]
+	then
+		key_load_last=""
+		count_layers_card=""
+		count_layers_total=""
+		state_card_busy="false"
+	fi
+
+	if [ -n "${count_layers_card}" ]
+	then
+		text_layers="${separator_values}${count_layers_card}${separator_layers}${count_layers_total} ${label_layers}"
+	fi
+
+	list_warnings=()
+
+	if [ "${state_card_busy}" = "true" ]
+	then
+		list_warnings=("${text_layers#"${separator_values}"}")
 	fi
 
 	# tokens in the cache
@@ -1967,7 +2047,14 @@ else:
 
 	count_cache_reserved=$(( count_cache_bytes - count_cache_filled ))
 
-	list_segment_sizes=("${count_weights_memory}" "${count_weights_card}" "${count_cache_filled}" "${count_cache_reserved}")
+	count_card_other=$(( count_card_used - count_model_vram ))
+
+	if [ "${count_card_other}" -lt 0 ]
+	then
+		count_card_other="0"
+	fi
+
+	list_segment_sizes=("${count_weights_memory}" "${count_weights_card}" "${count_cache_filled}" "${count_cache_reserved}" "${count_card_other}")
 
 	# segment end cells
 
@@ -2033,10 +2120,10 @@ else:
 
 	list_values=(
 		"${text_architecture}${separator_values}${text_parameters}${separator_values}${text_quantization}"
-		"${text_context}${count_threads_model} ${label_threads}"
+		"${text_context}${count_threads_model} ${label_threads}${text_layers}"
 		"${text_memory}"
 		"${text_processor}"
-		"${text_used}${separator_memory}${text_total} ${unit_memory} ${label_memory_used}"
+		"${text_used}${separator_memory}${text_total} ${unit_memory} ${label_memory_used}${text_card}"
 		"${name_command} ${text_version}${separator_values}${address_server}"
 		"${text_until}${separator_values}${time_start}${separator_values}${text_elapsed}"
 	)
@@ -2137,6 +2224,14 @@ ada_panel_draw () {
 	local text_command
 	local text_description
 	local line_sheet
+
+	# hint when other programs held the card at load time
+
+	local command_hint="/unload"
+	local description_hint="more GPU layers"
+	local text_warning
+	local text_shown
+	local text_sheet
 
 	# memory bar placement
 
@@ -2247,6 +2342,11 @@ ada_panel_draw () {
 
 		list_sheet+=("${line_sheet}")
 	done
+
+	if [ "${#list_warnings[@]}" -gt 0 ]
+	then
+		printf -v list_sheet[0] "%-*s%*s" "${width_command}" "${command_hint}" "${width_description}" "${description_hint}"
+	fi
 
 	local list_mouth=(
 		' ██████████████'
@@ -2381,6 +2481,22 @@ ada_panel_draw () {
 			line_panel="${line_panel% }${marker_cut}"
 		fi
 
+		# warnings in orange, after the cut so widths stay true
+
+		text_shown="${line_panel:0:width_text}"
+
+		for text_warning in "${list_warnings[@]}"
+		do
+			text_shown="${text_shown/"${text_warning}"/${orange}${text_warning}${reset}}"
+		done
+
+		text_sheet="${list_sheet[index_line]}"
+
+		if [ "${index_line}" -eq 0 ] && [ "${#list_warnings[@]}" -gt 0 ]
+		then
+			text_sheet="${orange}${text_sheet}${reset}"
+		fi
+
 		if [ "${column_sheet}" -ge "${column_frame_minimum}" ]
 		then
 			printf -v text_part "${format_frame}"	\
@@ -2391,7 +2507,7 @@ ada_panel_draw () {
 				"${reset}"							\
 				"${row_current}"					\
 				"${column_sheet_text}"				\
-				"${list_sheet[index_line]}"			\
+				"${text_sheet}"						\
 				"${row_current}"					\
 				"${column_sheet_right}"				\
 				"${lavender}"						\
@@ -2409,7 +2525,7 @@ ada_panel_draw () {
 			"${reset}"							\
 			"${row_current}"					\
 			"${column_text}"					\
-			"${line_panel:0:width_text}"		\
+			"${text_shown}"						\
 			"${row_current}"					\
 			"${column_right}"					\
 			"${lavender}"						\
@@ -2596,8 +2712,16 @@ ada_status_follow () {
 	local directory_cards="/sys/class/drm"
 	local pattern_card="card*"
 	local name_file_card_total="device/mem_info_vram_total"
+	local name_file_card_used="device/mem_info_vram_used"
 	local directory_card
 	local file_card_total
+	local file_card_used
+
+	# placement of the loaded model, read once per load
+
+	local count_layers_card=""
+	local count_layers_total=""
+	local state_card_busy="false"
 
 	# panel state
 
@@ -2640,6 +2764,7 @@ ada_status_follow () {
 
 	local list_panel=()
 	local list_bar=()
+	local list_warnings=()
 
 	# ready signal to the caller
 
@@ -2737,6 +2862,7 @@ ada_status_follow () {
 		if [ -z "${file_card_total}" ] && [ -r "${directory_card}/${name_file_card_total}" ]
 		then
 			file_card_total="${directory_card}/${name_file_card_total}"
+			file_card_used="${directory_card}/${name_file_card_used}"
 		fi
 	done
 
