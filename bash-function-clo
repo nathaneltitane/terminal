@@ -30,6 +30,7 @@ clo () {
 	local prefix_value
 	local kind_interactive
 	local length_session_short
+	local option_remote_control
 	local state_found
 	local state_background_default
 
@@ -49,6 +50,7 @@ clo () {
 	state_found="true"
 	state_background_default="false"
 	length_session_short="8"
+	option_remote_control="--remote-control"
 
 	directory_config_default="${HOME}/${name_config}/${name_command}"
 	directory_config="${CLAUDE_CONFIG_DIR:-${directory_config_default}}"
@@ -76,7 +78,7 @@ clo () {
 			Usage: clo [option]
 
 			Attach to the most recent ${name_command} session when it runs in the background
-			or resume it in this terminal when it is not running.
+			or resume it in this terminal with Remote Control on when it is not running.
 
 			Options:
 
@@ -162,7 +164,7 @@ clo () {
 	else
 		frobulator.inf "Resuming session" "[ ${id_session} ]"
 
-		"${path_command}" --dangerously-skip-permissions --resume "${id_session}"
+		"${path_command}" --dangerously-skip-permissions "${option_remote_control}" --resume "${id_session}"
 	fi
 
 }
