@@ -241,7 +241,7 @@ function ada () {
 		[verbosity]=""
 		[step-limit]=""
 		[tool-characters]=""
-		[preview-characters]=""
+		[preview-lines]=""
 		[preload-seconds]=""
 		[host]=""
 		[color]=""
@@ -358,7 +358,7 @@ function ada () {
 			--verbosity|					\
 			--step-limit|					\
 			--tool-characters|				\
-			--preview-characters|			\
+			--preview-lines|				\
 			--preload-seconds|				\
 			--host|							\
 			--color|						\
@@ -454,15 +454,15 @@ function ada () {
 				echo -e "    --verbosity                    Set the tool output level."
 				echo
 				echo -e "                                   [ 0 ] [ Quiet        ]"
-				echo -e "                                   [ 1 ] [ Default      ]"
-				echo -e "                                   [ 2 ] [ Previews     ]"
+				echo -e "                                   [ 1 ] [ Actions      ]"
+				echo -e "                                   [ 2 ] [ Default      ]"
 				echo -e "                                   [ 3 ] [ Full results ]"
 				echo
 				echo -e "    --step-limit                   Set the most tool steps for one request."
 				echo
 				echo -e "    --tool-characters              Set the characters of each tool result the model reads."
 				echo
-				echo -e "    --preview-characters           Set the characters of each tool result shown at verbosity 2."
+				echo -e "    --preview-lines                Set the lines of each tool result shown at verbosity 2."
 				echo
 				echo -e "    --preload-seconds              Set the preload countdown in seconds, 0 turns it off."
 				echo
@@ -656,7 +656,7 @@ function ada () {
 		[verbosity]="number"
 		[step-limit]="number"
 		[tool-characters]="number"
-		[preview-characters]="number"
+		[preview-lines]="number"
 		[preload-seconds]="number"
 		[host]="text"
 		[color]="color"
