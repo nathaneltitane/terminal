@@ -24,6 +24,14 @@ clo () {
 	local option_remote_control
 	local option_resume
 
+	# remote control name - terminal type on this host
+
+	local name_host
+	local type_ssh
+	local type_local
+	local type_terminal
+	local name_remote
+
 	# session files
 
 	local pattern_session
@@ -63,6 +71,11 @@ clo () {
 	option_remote_control="--remote-control"
 	option_resume="--resume"
 
+	name_host="${HOSTNAME}"
+	type_ssh="ssh"
+	type_local="local"
+	type_terminal="${type_local}"
+
 	pattern_session="*.jsonl"
 	extension_session=".jsonl"
 	format_search='%T@ %p\n'
@@ -98,7 +111,8 @@ clo () {
 			Usage: clo [option]
 
 			Attach to the most recent ${name_command} session when it runs in the background
-			or resume it in this terminal with Remote Control on when it is not running.
+			or resume it in this terminal with Remote Control on when it is not running,
+			named after the host and terminal type (ssh or local).
 
 			Options:
 
@@ -147,6 +161,15 @@ clo () {
 
 	frobulator.scs "Session found."
 
+	# remote control name - ssh when reached over ssh, local otherwise
+
+	if [ -n "${SSH_CONNECTION}" ]
+	then
+		type_terminal="${type_ssh}"
+	fi
+
+	name_remote="${name_host} ${type_terminal}"
+
 	# running agents - interactive ones live in another terminal and only resume
 
 	unset kind_agent
@@ -188,7 +211,7 @@ clo () {
 	else
 		frobulator.inf "Resuming session" "[ ${id_session} ]"
 
-		"${path_command}" "${option_permissions}" "${option_remote_control}" "${option_resume}" "${id_session}"
+		"${path_command}" "${option_permissions}" "${option_remote_control}=${name_remote}" "${option_resume}" "${id_session}"
 	fi
 
 }
