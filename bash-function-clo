@@ -23,6 +23,7 @@ clo () {
 	local option_permissions
 	local option_remote_control
 	local option_resume
+	local option_name
 
 	# remote control name - terminal type on this host
 
@@ -70,6 +71,7 @@ clo () {
 	option_permissions="--dangerously-skip-permissions"
 	option_remote_control="--remote-control"
 	option_resume="--resume"
+	option_name="--name"
 
 	name_host="${HOSTNAME}"
 	type_ssh="ssh"
@@ -211,7 +213,7 @@ clo () {
 	else
 		frobulator.inf "Resuming session" "[ ${id_session} ]"
 
-		"${path_command}" "${option_permissions}" "${option_remote_control}=${name_remote}" "${option_resume}" "${id_session}"
+		"${path_command}" "${option_permissions}" "${option_name}" "${name_remote}" "${option_remote_control}=${name_remote}" "${option_resume}" "${id_session}"
 	fi
 
 }
