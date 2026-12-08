@@ -6,58 +6,78 @@
 
 clo () {
 
+	# use to reopen the most recent claude session
+
+	# command names and paths
+
 	local path_command
 	local name_command
+	local name_config
+	local name_projects
 	local directory_config_default
 	local directory_config
 	local directory_projects
-	local command_search_list
+
+	# command options
+
+	local option_permissions
+	local option_remote_control
+	local option_resume
+
+	# session files
+
+	local pattern_session
+	local extension_session
+	local format_search
 	local file_session
 	local id_session
 	local id_session_short
-	local line_agent
-	local kind_agent
-	local id_agent
-	local status_background
-	local name_projects
-	local name_config
-	local pattern_session
-	local format_search
-	local extension_session
+	local length_session_short
+
+	# agent list parsing
+
 	local pattern_kind
 	local pattern_session_id
 	local pattern_close
 	local prefix_value
 	local kind_interactive
-	local length_session_short
-	local option_remote_control
-	local state_found
-	local state_background_default
+	local line_agent
+	local kind_agent
+	local id_agent
 
-	# set before the help text
+	# states
+
+	local state_found
+	local status_background
+
+	# values
 
 	name_command="claude"
-	name_projects="projects"
 	name_config=".config"
+	name_projects="projects"
+	directory_config_default="${HOME}/${name_config}/${name_command}"
+	directory_config="${CLAUDE_CONFIG_DIR:-${directory_config_default}}"
+	directory_projects="${directory_config}/${name_projects}"
+
+	option_permissions="--dangerously-skip-permissions"
+	option_remote_control="--remote-control"
+	option_resume="--resume"
+
 	pattern_session="*.jsonl"
-	format_search='%T@ %p\n'
 	extension_session=".jsonl"
+	format_search='%T@ %p\n'
+	length_session_short="8"
+
 	pattern_kind='*'"\"kind\":"'*'
 	pattern_session_id='*'"\"sessionId\":"'*'
 	pattern_close='*}*'
 	prefix_value=': "'
 	kind_interactive="interactive"
+
 	state_found="true"
-	state_background_default="false"
-	length_session_short="8"
-	option_remote_control="--remote-control"
+	status_background="false"
 
-	directory_config_default="${HOME}/${name_config}/${name_command}"
-	directory_config="${CLAUDE_CONFIG_DIR:-${directory_config_default}}"
-	directory_projects="${directory_config}/${name_projects}"
-	status_background="${state_background_default}"
-
-	command_search_list=(
+	local command_search_list=(
 		find
 		"${directory_projects}"
 		-name
@@ -66,9 +86,9 @@ clo () {
 		"${format_search}"
 	)
 
-	# claude configuration directory
-
 	export CLAUDE_CONFIG_DIR="${directory_config}"
+
+	# usage
 
 	case "${1}" in
 
@@ -91,7 +111,7 @@ clo () {
 
 	esac
 
-	# ${name_command} command path - empty if not installed
+	# requirements - command installed and session history present
 
 	path_command="$(command -v "${name_command}")"
 
@@ -109,6 +129,8 @@ clo () {
 		return 1
 	fi
 
+	# most recent session file
+
 	file_session=$("${command_search_list[@]}" 2>"${sink}" | sort --reverse --numeric-sort | head --lines=1 | cut --delimiter=' ' --fields=2-)
 
 	if [ -z "${file_session}" ]
@@ -125,7 +147,7 @@ clo () {
 
 	frobulator.scs "Session found."
 
-	# active sessions - interactive ones live in another terminal and only resume
+	# running agents - interactive ones live in another terminal and only resume
 
 	unset kind_agent
 	unset id_agent
@@ -156,6 +178,8 @@ clo () {
 		fi
 	done < <("${path_command}" agents --json 2>"${sink}")
 
+	# attach to the background session, or resume with remote control
+
 	if [ "${status_background}" = "${state_found}" ]
 	then
 		frobulator.inf "Attaching to background session" "[ ${id_session} ]"
@@ -164,7 +188,7 @@ clo () {
 	else
 		frobulator.inf "Resuming session" "[ ${id_session} ]"
 
-		"${path_command}" --dangerously-skip-permissions "${option_remote_control}" --resume "${id_session}"
+		"${path_command}" "${option_permissions}" "${option_remote_control}" "${option_resume}" "${id_session}"
 	fi
 
 }
