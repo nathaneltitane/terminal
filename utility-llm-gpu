@@ -111,7 +111,7 @@ do
 			echo
 			echo -e "-m, --model            Specify [m]odel name."
 			echo
-			echo -e "                       [ qwen3-coder ] [ Default ]"
+			echo -e "                       [ qwen3.6 ] [ Default ]"
 			echo
 			echo -e "-e, --model-version    Specify mod[e]l version."
 			echo
@@ -119,7 +119,7 @@ do
 			echo
 			echo -e "-s, --size             Specify model [s]ize."
 			echo
-			echo -e "                       [ 30b ] [ Default ]"
+			echo -e "                       [ 35b-a3b-coding ] [ Default ]"
 			echo
 			echo -e "-v, --vulkan-device    Specify [v]ulkan GPU device index."
 			echo
@@ -169,8 +169,8 @@ label="LLM"
 process="ollama"
 service="${process}.service"
 
-name_model_default="qwen3-coder"
-size_model_default="30b"
+name_model_default="qwen3.6"
+size_model_default="35b-a3b-coding"
 directory_default="/media/internal"
 index_default_vulkan="0"
 separator_size=":"
@@ -203,6 +203,7 @@ model="${name_model}${version_model}${separator_size}${size_model}"
 name_assistant="ada"
 count_threads="8"
 size_context="16384"
+size_batch="1024"
 url_model="https://ollama.com/install.sh"
 
 # path to a separate mount so models survive a system reinstall/format
@@ -517,6 +518,7 @@ cat <<- FILE > "${file_model}"
 FROM ${model}
 PARAMETER num_thread ${count_threads}
 PARAMETER num_ctx ${size_context}
+PARAMETER num_batch ${size_batch}
 FILE
 
 frobulator.silence "ollama create ${name_assistant} -f ${file_model}"
@@ -530,7 +532,7 @@ curl --silent "${url_generate}" --data "${payload_load}" > "${sink}"
 frobulator.ntf inf "Offline local ${label} [ '${model}' ]" inf "Model name:            ${name_model}
 Model version:         ${version_model}
 Model size:            ${size_model}
-Assistant model:       ${name_assistant} [ ${count_threads} threads // ${size_context} context ]
+Assistant model:       ${name_assistant} [ ${count_threads} threads // ${size_context} context // ${size_batch} batch ]
 Model directory:       ${directory_models}
 Settings directory:    ${directory_settings}
 
