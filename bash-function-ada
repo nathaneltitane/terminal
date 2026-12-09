@@ -2119,7 +2119,7 @@ else:
 		"$(( seconds_elapsed % seconds_minute ))"
 
 	list_values=(
-		"${text_architecture}${separator_values}${text_parameters}${separator_values}${text_quantization}"
+		"${text_model}"
 		"${text_context}${count_threads_model} ${label_threads}${text_layers}"
 		"${text_memory}"
 		"${text_processor}"
@@ -2681,6 +2681,8 @@ ada_status_follow () {
 	local text_architecture
 	local text_parameters
 	local text_quantization
+	local text_model
+	local suffix_model_latest=":latest"
 
 	# model name from the server
 
@@ -2836,6 +2838,22 @@ ada_status_follow () {
 			text_parameters="${BASH_REMATCH[1]}"
 		fi
 	fi
+
+	# model name: the downloaded model behind a build, else the model itself
+
+	if ada_model_base "${path_command}" "${name_model}"
+	then
+		if [ -n "${name_base}" ]
+		then
+			text_architecture="${name_base}"
+			text_parameters=""
+		fi
+	else
+		text_architecture="${name_model%"${suffix_model_latest}"}"
+		text_parameters=""
+	fi
+
+	text_model="${text_architecture}${text_parameters:+${separator_values}${text_parameters}}${text_quantization:+${separator_values}${text_quantization}}"
 
 	# server version
 
@@ -3621,18 +3639,22 @@ ada_optimize () {
 
 ada_model_base () {
 
-	# use to name the installed model a build is made from, by its weights file
+	# use to name the downloaded model a build is made from, by its weights file; 1 when the model is downloaded itself
 
 	local path_command="${1}"
 	local name_build="${2}"
-	local index_row_first="1"
-	local line_model
+	local path_tags="/api/tags"
+	local url_tags="${protocol_server}://${address_server}${path_tags}"
+	local pattern_entry='"name":"([^"]+)"[^{]*"details":\{"parent_model":"([^"]*)"'
+	local prefix_blob="sha256-"
+	local suffix_latest=":latest"
 	local name_other
+	local name_parent
 	local file_build
 	local file_other
-	local text_rest
+	local text_tags
 
-	local -a list_models=()
+	local -A map_parents=()
 
 	unset name_base
 
@@ -3643,24 +3665,69 @@ ada_model_base () {
 		return 0
 	fi
 
-	mapfile -t list_models < <("${path_command}" list 2> "${sink}")
+	# each model with the model it was built from
 
-	for line_model in "${list_models[@]:index_row_first}"
+	text_tags="$(curl --silent --max-time 2 "${url_tags}" 2> "${sink}")"
+
+	while [[ "${text_tags}" =~ ${pattern_entry} ]]
 	do
-		read -r name_other text_rest <<< "${line_model}"
+		map_parents["${BASH_REMATCH[1]}"]="${BASH_REMATCH[2]}"
 
-		if [ "${name_other}" = "${name_build}" ] || [ -n "${name_base}" ]
+		text_tags="${text_tags#*"${BASH_REMATCH[0]}"}"
+	done
+
+	# a downloaded model is its own base
+
+	name_parent="${map_parents[${name_build}]-${map_parents[${name_build}${suffix_latest}]}}"
+
+	if [ -z "${name_parent}" ] ||
+	   { [[ "${name_parent}" != "${prefix_blob}"* ]] &&
+	     [ -z "${map_parents[${name_parent}]+set}" ] &&
+	     [ -z "${map_parents[${name_parent}${suffix_latest}]+set}" ]; }
+	then
+		return 1
+	fi
+
+	for name_other in "${!map_parents[@]}"
+	do
+		name_parent="${map_parents[${name_other}]}"
+
+		if [ "${name_other}" = "${name_build}" ] || [ "${name_other}" = "${name_build}${suffix_latest}" ]
+		then
+			continue
+		fi
+
+		# builds name a weights file or another installed model
+
+		if [ -n "${name_parent}" ] &&
+		   { [[ "${name_parent}" == "${prefix_blob}"* ]] ||
+		     [ -n "${map_parents[${name_parent}]+set}" ] ||
+		     [ -n "${map_parents[${name_parent}${suffix_latest}]+set}" ]; }
 		then
 			continue
 		fi
 
 		ada_model_weights "${path_command}" "${name_other}" file_other
 
-		if [ "${file_other}" = "${file_build}" ]
+		if [ "${file_other}" != "${file_build}" ]
+		then
+			continue
+		fi
+
+		# shortest name wins, then the first in order
+
+		if [ -z "${name_base}" ] ||
+		   [ "${#name_other}" -lt "${#name_base}" ] ||
+		   { [ "${#name_other}" -eq "${#name_base}" ] && [[ "${name_other}" < "${name_base}" ]]; }
 		then
 			name_base="${name_other}"
 		fi
 	done
+
+	if [ -n "${name_base}" ]
+	then
+		name_base="${name_base%"${suffix_latest}"}"
+	fi
 
 }
 
@@ -3676,7 +3743,7 @@ ada_model_weights () {
 
 	local -a list_modelfile=()
 
-	unset reference_weights
+	reference_weights=""
 
 	mapfile -t list_modelfile < <("${path_command}" show --modelfile "${name_weights}" 2> "${sink}")
 
