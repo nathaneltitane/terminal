@@ -481,6 +481,8 @@ Environment="OLLAMA_MODELS=${directory_models}"
 Environment="OLLAMA_HOST=${address_server}"
 Environment="OLLAMA_NO_CLOUD=true"
 Environment="OLLAMA_KEEP_ALIVE=-1"
+Environment="OLLAMA_KV_CACHE_TYPE=q8_0"
+Environment="LLAMA_ARG_FIT_TARGET=512"
 FILE
 
 # settings storage as home
