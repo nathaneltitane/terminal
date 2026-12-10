@@ -69,19 +69,58 @@ version="2026-12-10"
 
 # usage ────────────────────────────────────────────────────────────────────────
 
+# set before the help text
+
+mode_all="all"
+mode_uninstall="uninstall"
+
+list_arguments=()
+
 while (( $# ))
 do
 	case "${1}"
 	in
+		-s|--shell)
+			name_utility="utility-shell"
+		;;
+
+		-g|--git)
+			name_utility="utility-git"
+		;;
+
+		-u|--superuser)
+			name_utility="utility-superuser"
+		;;
+
+		-a|--all)
+			option="${mode_all}"
+		;;
+
+		-n|--uninstall)
+			option="${mode_uninstall}"
+		;;
+
 		-h|--help)
 			echo
-			echo -e "Usage: ./${script} -h"
+			echo -e "Usage: ./${script} -s | -g | -u | -a | -n | -h"
 			echo
 			echo -e "Options:"
 			echo
-			echo -e "-h, --help    Show [h]elp and usage information."
+			echo -e "Note:              The command-line packages are installed on every run - each option runs its own utility."
 			echo
-			echo -e "'${script}'   [ Version // ${version} ]"
+			echo -e "-s, --shell        Set up [s]hell dotfiles - [ alt + ↵ ] fixes typos on the line."
+			echo
+			echo -e "-g, --git          Set up [g]it configuration and credentials."
+			echo
+			echo -e "-u, --superuser    Set up passwordless s[u]do."
+			echo
+			echo -e "-a, --all          Run [a]ll modules explicitly."
+			echo
+			echo -e "-n, --uninstall    Run u[n]installation of the terminal setup - shell files, links and passwordless sudo."
+			echo
+			echo -e "-h, --help         Show [h]elp and usage information."
+			echo
+			echo -e "'${script}'        [ Version // ${version} ]"
 			echo
 
 			exit
@@ -96,7 +135,7 @@ do
 
 		*)
 			echo
-			echo -e "Usage: ./${script} -h"
+			echo -e "Usage: ./${script} -s | -g | -u | -a | -n | -h"
 			echo
 			echo -e "Unknown option: '${script} ${1}':"
 			echo -e "Type './${script} -h' for help and usage information."
@@ -114,24 +153,101 @@ done
 
 # variables ────────────────────────────────────────────────────────────────────
 
-directory_applications="/media/internal/Linux/applications"
-pattern_package="*.deb"
-name_session_kde="plasma"
+url_terminal="get.trmnl.me"
+pattern_reply_yes="^[yY]"
+directory_applications="/usr/share/applications"
+
+# every module in setup order
+
+list_utilities_all=(
+	utility-shell
+	utility-git
+	utility-superuser
+)
+
+# modules that undo their own setup
+
+list_utilities_uninstall=(
+	utility-shell
+	utility-git
+	utility-superuser
+)
 
 # defaults ─────────────────────────────────────────────────────────────────────
 
+if [ -z "${option}" ] &&
+   [ -z "${name_utility}" ]
+then
+	option="${mode_all}"
+fi
+
 # functions ────────────────────────────────────────────────────────────────────
+
+# use to fetch a utility and run it with its arguments
+
+intent_utility_run () {
+
+	local name_utility="${1}"
+
+	frobulator.download "${url_terminal}" "${directory_utilities}" "${name_utility}"
+
+	if [ ! -f "${directory_utilities}/${name_utility}" ]
+	then
+		frobulator.err "Utility not found" "[ ${name_utility} ]"
+
+		return 1
+	fi
+
+	bash "${directory_utilities}/${name_utility}" "${@:2}"
+
+}
+
+# use to remove the fetched utilities
+
+intent_utilities_remove () {
+
+	frobulator.delete "${directory_utilities%/*}" "${directory_utilities##*/}"
+
+}
+
+# uninstall ────────────────────────────────────────────────────────────────────
+
+# remove setup files and links
+
+if [ "${option}" = "${mode_uninstall}" ]
+then
+	directory_utilities="$(mktemp --directory)"
+
+	for name_utility in "${list_utilities_uninstall[@]}"
+	do
+		intent_utility_run "${name_utility}" -n
+	done
+
+	intent_utilities_remove
+
+	frobulator.scs "Uninstalled" "[ ${script} ]"
+
+	exit
+fi
 
 # update ───────────────────────────────────────────────────────────────────────
 
-# frobulator.update
+frobulator.update
 
-# frobulator.upgrade
+frobulator.upgrade
 
 # requirements ─────────────────────────────────────────────────────────────────
 
 list=(
-
+	gh
+	git
+	htop
+	hub
+	nano
+	openssh*
+	ssh*
+	shellcheck
+	tree
 )
 
 frobulator.require ${list[@]}
@@ -140,57 +256,28 @@ list=()
 
 # configuration ────────────────────────────────────────────────────────────────
 
-list_install+=(
-	apache2
-	cura
-	ffmpeg
-	samba
+# no htop launcher in the menu
+
+list=(
+	htop.desktop
 )
 
-list_purge+=(
-	apport*
-	firefox
-	info
-	kerneloops
-	memtest86+
-	snapd
-	vlc
-	xterm
-)
+frobulator.delete "${directory_applications}" ${list[@]}
 
-list_kde+=(
-	kaffeine
-	kfind
-	krename
-	ktorrent
-)
+list=()
 
-list_pip=(
-	trimesh
-	puddletag
-	scdl
-)
+directory_utilities="$(mktemp --directory)"
 
-frobulator.purge ${list_purge[@]}
-
-frobulator.install ${list_install[@]}
-
-if [ -d "${directory_applications}" ]
+if [ "${option}" = "${mode_all}" ]
 then
-	cd "${directory_applications}"
-
-	for package in ${pattern_package}
+	for name_utility in "${list_utilities_all[@]}"
 	do
-		frobulator.install "${package}"
+		intent_utility_run "${name_utility}"
 	done
+else
+	intent_utility_run "${name_utility}" "${list_arguments[@]}"
 fi
 
-for package in ${list_pip[@]}
-do
-	pip install "${package}"
-done
+intent_utilities_remove
 
-if [ "${DESKTOP_SESSION}" = "${name_session_kde}" ]
-then
-	frobulator.install ${list_kde[@]}
-fi
+frobulator.scs 'Done'

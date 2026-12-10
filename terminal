@@ -80,82 +80,12 @@ while (( $# ))
 do
 	case "${1}"
 	in
-		-p|--python)
-			name_utility="utility-python"
+		-t|--terminal)
+			name_utility="utility-terminal"
 		;;
 
-		-x|--pipx)
-			name_utility="utility-pipx"
-		;;
-
-		-r|--storage)
-			name_utility="utility-storage"
-
-			list_arguments=(-t "${2}")
-
-			shift
-		;;
-
-		-m|--mounts)
-			name_utility="utility-mounts"
-		;;
-
-		-f|--files)
-			name_utility="utility-files"
-		;;
-
-		-o|--home)
-			name_utility="utility-home"
-		;;
-
-		-g|--git)
-			name_utility="utility-git"
-		;;
-
-		-s|--shell)
-			name_utility="utility-shell"
-		;;
-
-		-u|--superuser)
-			name_utility="utility-superuser"
-		;;
-
-		-t|--themes)
-			name_utility="utility-themes"
-		;;
-
-		-l|--applications)
-			name_utility="utility-applications"
-		;;
-
-		-v|--media)
-			name_utility="utility-media"
-		;;
-
-		-k|--kde-runner)
-			name_utility="utility-kde-runner"
-		;;
-
-		-i|--kde-indexer)
-			name_utility="utility-kde-indexer"
-		;;
-
-		-d|--desktop-manager)
-			name_utility="utility-desktop-manager"
-
-			# a state is optional: without one the default applies
-
-			if [ -n "${2}" ] &&
-			   [[ "${2}" != -* ]]
-			then
-				list_arguments=(-s "${2}")
-
-				shift
-			fi
-		;;
-
-		-e|--efi)
-			name_utility="utility-refind"
+		-s|--session)
+			name_utility="utility-session"
 		;;
 
 		-a|--all)
@@ -168,59 +98,23 @@ do
 
 		-h|--help)
 			echo
-			echo -e "Usage: ./${script} -p | -x | -r [Type] | -m | -f | -o | -g | -s | -u | -t | -l | -v | -k | -i | -d [State] | -e | -a | -n | -h"
+			echo -e "Usage: ./${script} -t | -s | -a | -n | -h"
 			echo
 			echo -e "Options:"
 			echo
-			echo -e "Note:                 Each option runs its own utility - utility-python, utility-shell, utility-refind..."
+			echo -e "Note:              Each part runs its own utility, with its own options - 'utility-terminal -h', 'utility-session -h'."
 			echo
-			echo -e "-p, --python          Set up [p]ython."
+			echo -e "-t, --terminal     Set up the [t]erminal - shell dotfiles, functions, command-line packages, git and passwordless sudo."
 			echo
-			echo -e "-x, --pipx            Set up pi[x] packages."
+			echo -e "-s, --session      Set up the [s]ession - applications, python, storage, mounts, themes, media, kde and the boot theme."
 			echo
-			echo -e "-r, --storage         Set up sto[r]age under windows subsystem for linux, chromeos, chromeos android, or removable media."
+			echo -e "-a, --all          Run [a]ll parts explicitly - the terminal, then the session."
 			echo
-			echo -e "                      [ wsl ]"
-			echo -e "                      [ chromeos ]"
-			echo -e "                      [ android ]"
-			echo -e "                      [ removable ]"
+			echo -e "-n, --uninstall    Run u[n]installation of the ${script} setup - shell files, links and passwordless sudo."
 			echo
-			echo -e "-m, --mounts          Set up drive [m]ounts at boot."
+			echo -e "-h, --help         Show [h]elp and usage information."
 			echo
-			echo -e "-f, --files           Link known [f]iles from storage."
-			echo
-			echo -e "-o, --home            Set up h[o]me directory structure."
-			echo
-			echo -e "-g, --git             Set up [g]it configuration and credentials."
-			echo
-			echo -e "-s, --shell           Set up [s]hell dotfiles - [ alt + ↵ ] fixes typos on the line."
-			echo
-			echo -e "-u, --superuser       Set up passwordless s[u]do."
-			echo
-			echo -e "-t, --themes          Set up [t]hemes."
-			echo
-			echo -e "-l, --applications    Set up app[l]ications."
-			echo
-			echo -e "-v, --media           Set up media packages - audio and [v]ideo."
-			echo
-			echo -e "-k, --kde-runner      Set up [k]de runner shortcut."
-			echo
-			echo -e "-i, --kde-indexer     Set up the kde file [i]ndexer to run only when the system is idle."
-			echo
-			echo -e "-d, --desktop-manager Turn the plasma [d]esktop on or off from the next login - off keeps kwin and its windows only."
-			echo
-			echo -e "                      [ on ]"
-			echo -e "                      [ off ] [ Default ]"
-			echo
-			echo -e "-e, --efi             Set up r[e]find and efi boot theme."
-			echo
-			echo -e "-a, --all             Run [a]ll modules explicitly."
-			echo
-			echo -e "-n, --uninstall       Run u[n]installation of the ${script} setup - shell files, links and passwordless sudo."
-			echo
-			echo -e "-h, --help            Show [h]elp and usage information."
-			echo
-			echo -e "'${script}'           [ Version // ${version} ]"
+			echo -e "'${script}'        [ Version // ${version} ]"
 			echo
 
 			exit
@@ -235,7 +129,7 @@ do
 
 		*)
 			echo
-			echo -e "Usage: ./${script} -p | -x | -r [Type] | -m | -f | -o | -g | -s | -u | -t | -l | -v | -k | -i | -d [State] | -e | -a | -n | -h"
+			echo -e "Usage: ./${script} -t | -s | -a | -n | -h"
 			echo
 			echo -e "Unknown option: '${script} ${1}':"
 			echo -e "Type './${script} -h' for help and usage information."
@@ -256,35 +150,18 @@ done
 url_terminal="get.trmnl.me"
 pattern_reply_yes="^[yY]"
 
-# every module in setup order - packages first, the desktop manager only on request
+# every module in setup order
 
 list_utilities_all=(
-	utility-applications
-	utility-python
-	utility-pipx
-	utility-storage
-	utility-mounts
-	utility-files
-	utility-home
-	utility-git
-	utility-shell
-	utility-superuser
-	utility-themes
-	utility-media
-	utility-kde-runner
-	utility-kde-indexer
-	utility-refind
+	utility-terminal
+	utility-session
 )
 
 # modules that undo their own setup
 
 list_utilities_uninstall=(
-	utility-shell
-	utility-files
-	utility-git
-	utility-home
-	utility-storage
-	utility-superuser
+	utility-session
+	utility-terminal
 )
 
 # defaults ─────────────────────────────────────────────────────────────────────
@@ -359,9 +236,9 @@ fi
 
 # update ───────────────────────────────────────────────────────────────────────
 
-frobulator.update
+# frobulator.update
 
-frobulator.upgrade
+# frobulator.upgrade
 
 # requirements ─────────────────────────────────────────────────────────────────
 

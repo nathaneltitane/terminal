@@ -69,29 +69,19 @@ version="2026-12-10"
 
 # usage ────────────────────────────────────────────────────────────────────────
 
-# set before the help text
-
-mode_uninstall="uninstall"
-
 while (( $# ))
 do
 	case "${1}"
 	in
-		-n|--uninstall)
-			option="${mode_uninstall}"
-		;;
-
 		-h|--help)
 			echo
-			echo -e "Usage: ./${script} -n | -h"
+			echo -e "Usage: ./${script} -h"
 			echo
 			echo -e "Options:"
 			echo
-			echo -e "-n, --uninstall    Remove the empty login notice file - u[n]install."
+			echo -e "-h, --help    Show [h]elp and usage information."
 			echo
-			echo -e "-h, --help         Show [h]elp and usage information."
-			echo
-			echo -e "'${script}'        [ Version // ${version} ]"
+			echo -e "'${script}'   [ Version // ${version} ]"
 			echo
 
 			exit
@@ -106,7 +96,7 @@ do
 
 		*)
 			echo
-			echo -e "Usage: ./${script} -n | -h"
+			echo -e "Usage: ./${script} -h"
 			echo
 			echo -e "Unknown option: '${script} ${1}':"
 			echo -e "Type './${script} -h' for help and usage information."
@@ -125,30 +115,10 @@ done
 # variables ────────────────────────────────────────────────────────────────────
 
 pattern_hostname="[pP][eE][nN][gG][uU][iI][nN]"
-name_hushlogin=".hushlogin"
 
 # defaults ─────────────────────────────────────────────────────────────────────
 
 # functions ────────────────────────────────────────────────────────────────────
-
-# uninstall ────────────────────────────────────────────────────────────────────
-
-# remove the login notice file
-
-if [ "${option}" = "${mode_uninstall}" ]
-then
-	# empty login notice file
-
-	if [ -f "${HOME}/${name_hushlogin}" ] &&
-	   [ ! -s "${HOME}/${name_hushlogin}" ]
-	then
-		frobulator.delete "${HOME}" "${name_hushlogin}"
-	fi
-
-	frobulator.scs "Uninstalled" "[ ${script} ]"
-
-	exit
-fi
 
 # update ───────────────────────────────────────────────────────────────────────
 
@@ -167,8 +137,6 @@ frobulator.require ${list[@]}
 list=()
 
 # configuration ────────────────────────────────────────────────────────────────
-
-frobulator.file "${HOME}" "${name_hushlogin}"
 
 if [[ "${HOSTNAME}" = ${pattern_hostname} ]]
 then

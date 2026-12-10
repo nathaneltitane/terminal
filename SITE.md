@@ -8,7 +8,7 @@ Every section of [terminal.me](https://terminal.me). `tools/terminal-site` build
 
 Terminal is a collection of shell scripts, templates, dotfiles and utilities to make your Linux based system experience a breeze.
 
-- **One setup.** `bash terminal` runs every module in order: python, pipx, storage, mounts, files, home, git, shell, superuser, themes, applications, media, KRunner and the boot theme. Each module also runs alone with its own option.
+- **One setup, two parts.** `bash terminal` runs the terminal setup, then the session setup. `utility-terminal` sets up the shell, the command-line packages, git and passwordless sudo; `utility-session` sets up applications, python, pipx, storage, mounts, files, home, themes, media, KRunner, the file indexer and the boot theme. Each part, and each of its modules, also runs alone.
 - **Shell everywhere.** Dotfiles, aliases and functions are linked into `~/.local/bin`, for the user and for a root shell alike.
 - **Functions as commands.** Every shell function is linked to `run`, so it starts from KRunner or any launcher like a real command.
 - **Utilities.** Scripts for Android devices, backups, ssh, drives, desktops, rendering and more, each answering `-h` with its usage and options.
@@ -20,7 +20,7 @@ The Termux packages are uploaded unchanged from the official Termux GitHub repos
 
 ## Install
 
-[//]: # (install | amber | INSTALL // ONE COMMAND, EVERY MODULE)
+[//]: # (install | amber | INSTALL // ONE COMMAND, TWO PARTS)
 
 `terminal` sets up a Debian, Ubuntu or Fedora based system: Linux based systems, Windows Subsystem for Linux, Chrome OS and Android storage alike.
 
@@ -30,7 +30,7 @@ Fetch the setup script and run it. It escalates through sudo on its own and fetc
 curl -s -L get.trmnl.me/terminal > terminal && bash terminal
 ```
 
-Without an option every module runs. Pick one module with its option instead, for example `bash terminal -m` for the drive mounts or `bash terminal -s` for the shell files.
+Without an option both parts run. Pick one with `bash terminal -t` for the terminal or `bash terminal -s` for the session. Each part runs a single module with its own option, for example `bash utility-session -m` for the drive mounts or `bash utility-terminal -s` for the shell files, fetched the same way from `get.trmnl.me`.
 
 [//]: # (include modules)
 
@@ -38,7 +38,7 @@ Without an option every module runs. Pick one module with its option instead, fo
 
 [//]: # (shell | yellow | SHELL // DOTFILES, SUPERUSER, KRUNNER AND TYPOS)
 
-`bash terminal -s` links the dotfiles, aliases and functions into `~/.local/bin` and the home directory, for the user and the superuser.
+`bash utility-terminal -s` links the dotfiles, aliases and functions into `~/.local/bin` and the home directory, for the user and the superuser.
 
 ### Superuser
 
@@ -90,7 +90,7 @@ gti stauts | gerp main
 Drives labelled `internal` and `external` are mounted at boot through `/etc/fstab`.
 
 ```
-bash terminal -m
+bash utility-session -m
 ```
 
 | Label      | Mount point                    |

@@ -205,7 +205,7 @@
 			<p class="lead">Terminal is a collection of shell scripts, templates, dotfiles and utilities to make your Linux based system experience a breeze.</p>
 
 			<ul class="points">
-				<li class="point"><b class="point-strong">One setup.</b> <code class="point-code">bash terminal</code> runs every module in order: python, pipx, storage, mounts, files, home, git, shell, superuser, themes, applications, media, KRunner and the boot theme. Each module also runs alone with its own option.</li>
+				<li class="point"><b class="point-strong">One setup, two parts.</b> <code class="point-code">bash terminal</code> runs the terminal setup, then the session setup. <code class="point-code">utility-terminal</code> sets up the shell, the command-line packages, git and passwordless sudo; <code class="point-code">utility-session</code> sets up applications, python, pipx, storage, mounts, files, home, themes, media, KRunner, the file indexer and the boot theme. Each part, and each of its modules, also runs alone.</li>
 				<li class="point"><b class="point-strong">Service repository.</b> Other projects download their files from Terminal: Dextop takes its container images, Termux packages, shell and interface files from here.</li>
 				<li class="point"><b class="point-strong">Utilities.</b> Scripts for Android devices, backups, ssh, drives, desktops, rendering and more, each answering <code class="point-code">-h</code> with its usage and options.</li>
 				<li class="point"><b class="point-strong"><a class="section-link" href="#shell">Shell</a> everywhere.</b> Dotfiles, aliases and functions are linked into <code class="point-code">~/.local/bin</code>, for the user and for a root shell alike.</li>
@@ -220,13 +220,13 @@
 		<section id="install" class="section reveal">
 			<header class="section-head">
 				<span class="icon big logo-button-amber" aria-hidden="true"></span>
-				<h2 class="section-title">INSTALL // ONE COMMAND, EVERY MODULE</h2>
+				<h2 class="section-title">INSTALL // ONE COMMAND, TWO PARTS</h2>
 			</header>
 
 			<p class="lead"><code class="section-code">terminal</code> sets up a Debian, Ubuntu or Fedora based system: Linux based systems, Windows Subsystem for Linux, Chrome OS and Android storage alike.</p>
 			<p class="section-paragraph">Fetch the setup script and run it. It escalates through sudo on its own and fetches the latest Frobulator first.</p>
 			<pre class="code-block"><code class="code-block-code">curl -s -L get.trmnl.me/terminal &gt; terminal &amp;&amp; bash terminal</code></pre>
-			<p class="section-paragraph">Without an option every module runs. Pick one module with its option instead, for example <code class="section-code">bash terminal -m</code> for the drive mounts or <code class="section-code">bash terminal -s</code> for the shell files.</p>
+			<p class="section-paragraph">Without an option both parts run. Pick one with <code class="section-code">bash terminal -t</code> for the terminal or <code class="section-code">bash terminal -s</code> for the session. Each part runs a single module with its own option, for example <code class="section-code">bash utility-session -m</code> for the drive mounts or <code class="section-code">bash utility-terminal -s</code> for the shell files, fetched the same way from <code class="section-code">get.trmnl.me</code>.</p>
 
 			<div class="table wrap">
 				<table class="table-grid">
@@ -235,24 +235,30 @@
 					</thead>
 
 					<tbody class="table-body">
-						<tr class="table-row"><td class="table-cell"><code class="table-code">bash terminal -p</code></td><td class="table-cell">Set up <span class="marker">p</span>ython.</td></tr>
-						<tr class="table-row"><td class="table-cell"><code class="table-code">bash terminal -x</code></td><td class="table-cell">Set up pi<span class="marker">x</span> packages.</td></tr>
-						<tr class="table-row"><td class="table-cell"><code class="table-code">bash terminal -r [Type]</code></td><td class="table-cell">Set up sto<span class="marker">r</span>age under windows subsystem for linux, chromeos, chromeos android, or removable media.<div class="values"><span class="value">wsl</span><span class="value">chromeos</span><span class="value">android</span><span class="value">removable</span></div></td></tr>
-						<tr class="table-row"><td class="table-cell"><code class="table-code">bash terminal -m</code></td><td class="table-cell">Set up drive <span class="marker">m</span>ounts at boot.</td></tr>
-						<tr class="table-row"><td class="table-cell"><code class="table-code">bash terminal -f</code></td><td class="table-cell">Link known <span class="marker">f</span>iles from storage.</td></tr>
-						<tr class="table-row"><td class="table-cell"><code class="table-code">bash terminal -o</code></td><td class="table-cell">Set up h<span class="marker">o</span>me directory structure.</td></tr>
-						<tr class="table-row"><td class="table-cell"><code class="table-code">bash terminal -g</code></td><td class="table-cell">Set up <span class="marker">g</span>it configuration and credentials.</td></tr>
-						<tr class="table-row"><td class="table-cell"><code class="table-code">bash terminal -s</code></td><td class="table-cell">Set up <span class="marker">s</span>hell dotfiles - [ alt + ↵ ] fixes typos on the line.</td></tr>
-						<tr class="table-row"><td class="table-cell"><code class="table-code">bash terminal -u</code></td><td class="table-cell">Set up passwordless s<span class="marker">u</span>do.</td></tr>
-						<tr class="table-row"><td class="table-cell"><code class="table-code">bash terminal -t</code></td><td class="table-cell">Set up <span class="marker">t</span>hemes.</td></tr>
-						<tr class="table-row"><td class="table-cell"><code class="table-code">bash terminal -l</code></td><td class="table-cell">Set up app<span class="marker">l</span>ications.</td></tr>
-						<tr class="table-row"><td class="table-cell"><code class="table-code">bash terminal -v</code></td><td class="table-cell">Set up media packages - audio and <span class="marker">v</span>ideo.</td></tr>
-						<tr class="table-row"><td class="table-cell"><code class="table-code">bash terminal -k</code></td><td class="table-cell">Set up <span class="marker">k</span>de runner shortcut.</td></tr>
-						<tr class="table-row"><td class="table-cell"><code class="table-code">bash terminal -i</code></td><td class="table-cell">Set up the kde file <span class="marker">i</span>ndexer to run only when the system is idle.</td></tr>
-						<tr class="table-row"><td class="table-cell"><code class="table-code">bash terminal -d [State]</code></td><td class="table-cell">Turn the plasma <span class="marker">d</span>esktop on or off from the next login - off keeps kwin and its windows only.<div class="values"><span class="value">on</span><span class="value">off <i class="value-note">// Default</i></span></div></td></tr>
-						<tr class="table-row"><td class="table-cell"><code class="table-code">bash terminal -e</code></td><td class="table-cell">Set up r<span class="marker">e</span>find and efi boot theme.</td></tr>
-						<tr class="table-row"><td class="table-cell"><code class="table-code">bash terminal -a</code></td><td class="table-cell">Run <span class="marker">a</span>ll modules explicitly.</td></tr>
+						<tr class="table-row"><td class="table-cell"><code class="table-code">bash terminal -t</code></td><td class="table-cell">Set up the <span class="marker">t</span>erminal - shell dotfiles, functions, command-line packages, git and passwordless sudo.</td></tr>
+						<tr class="table-row"><td class="table-cell"><code class="table-code">bash terminal -s</code></td><td class="table-cell">Set up the <span class="marker">s</span>ession - applications, python, storage, mounts, themes, media, kde and the boot theme.</td></tr>
+						<tr class="table-row"><td class="table-cell"><code class="table-code">bash terminal -a</code></td><td class="table-cell">Run <span class="marker">a</span>ll parts explicitly - the terminal, then the session.</td></tr>
 						<tr class="table-row"><td class="table-cell"><code class="table-code">bash terminal -n</code></td><td class="table-cell">Run u<span class="marker">n</span>installation of the terminal setup - shell files, links and passwordless sudo.</td></tr>
+						<tr class="table-row"><td class="table-cell"><code class="table-code">bash utility-terminal -s</code></td><td class="table-cell">Set up <span class="marker">s</span>hell dotfiles - [ alt + ↵ ] fixes typos on the line.</td></tr>
+						<tr class="table-row"><td class="table-cell"><code class="table-code">bash utility-terminal -g</code></td><td class="table-cell">Set up <span class="marker">g</span>it configuration and credentials.</td></tr>
+						<tr class="table-row"><td class="table-cell"><code class="table-code">bash utility-terminal -u</code></td><td class="table-cell">Set up passwordless s<span class="marker">u</span>do.</td></tr>
+						<tr class="table-row"><td class="table-cell"><code class="table-code">bash utility-terminal -a</code></td><td class="table-cell">Run <span class="marker">a</span>ll modules explicitly.</td></tr>
+						<tr class="table-row"><td class="table-cell"><code class="table-code">bash utility-terminal -n</code></td><td class="table-cell">Run u<span class="marker">n</span>installation of the terminal setup - shell files, links and passwordless sudo.</td></tr>
+						<tr class="table-row"><td class="table-cell"><code class="table-code">bash utility-session -l</code></td><td class="table-cell">Set up app<span class="marker">l</span>ications.</td></tr>
+						<tr class="table-row"><td class="table-cell"><code class="table-code">bash utility-session -p</code></td><td class="table-cell">Set up <span class="marker">p</span>ython.</td></tr>
+						<tr class="table-row"><td class="table-cell"><code class="table-code">bash utility-session -x</code></td><td class="table-cell">Set up pi<span class="marker">x</span> packages.</td></tr>
+						<tr class="table-row"><td class="table-cell"><code class="table-code">bash utility-session -r [Type]</code></td><td class="table-cell">Set up sto<span class="marker">r</span>age under windows subsystem for linux, chromeos, chromeos android, or removable media.<div class="values"><span class="value">wsl</span><span class="value">chromeos</span><span class="value">android</span><span class="value">removable</span></div></td></tr>
+						<tr class="table-row"><td class="table-cell"><code class="table-code">bash utility-session -m</code></td><td class="table-cell">Set up drive <span class="marker">m</span>ounts at boot.</td></tr>
+						<tr class="table-row"><td class="table-cell"><code class="table-code">bash utility-session -f</code></td><td class="table-cell">Link known <span class="marker">f</span>iles from storage.</td></tr>
+						<tr class="table-row"><td class="table-cell"><code class="table-code">bash utility-session -o</code></td><td class="table-cell">Set up h<span class="marker">o</span>me directory structure.</td></tr>
+						<tr class="table-row"><td class="table-cell"><code class="table-code">bash utility-session -t</code></td><td class="table-cell">Set up <span class="marker">t</span>hemes.</td></tr>
+						<tr class="table-row"><td class="table-cell"><code class="table-code">bash utility-session -v</code></td><td class="table-cell">Set up media packages - audio and <span class="marker">v</span>ideo.</td></tr>
+						<tr class="table-row"><td class="table-cell"><code class="table-code">bash utility-session -k</code></td><td class="table-cell">Set up <span class="marker">k</span>de runner shortcut.</td></tr>
+						<tr class="table-row"><td class="table-cell"><code class="table-code">bash utility-session -i</code></td><td class="table-cell">Set up the kde file <span class="marker">i</span>ndexer to run only when the system is idle.</td></tr>
+						<tr class="table-row"><td class="table-cell"><code class="table-code">bash utility-session -d [State]</code></td><td class="table-cell">Turn the plasma <span class="marker">d</span>esktop on or off from the next login - off keeps kwin and its windows only.<div class="values"><span class="value">on</span><span class="value">off <i class="value-note">// Default</i></span></div></td></tr>
+						<tr class="table-row"><td class="table-cell"><code class="table-code">bash utility-session -e</code></td><td class="table-cell">Set up r<span class="marker">e</span>find and efi boot theme.</td></tr>
+						<tr class="table-row"><td class="table-cell"><code class="table-code">bash utility-session -a</code></td><td class="table-cell">Run <span class="marker">a</span>ll modules explicitly.</td></tr>
+						<tr class="table-row"><td class="table-cell"><code class="table-code">bash utility-session -n</code></td><td class="table-cell">Run u<span class="marker">n</span>installation of the session links - files and storage.</td></tr>
 					</tbody>
 				</table>
 			</div>
@@ -264,7 +270,7 @@
 				<h2 class="section-title">SHELL // DOTFILES, SUPERUSER, KRUNNER AND TYPOS</h2>
 			</header>
 
-			<p class="lead"><code class="section-code">bash terminal -s</code> links the dotfiles, aliases and functions into <code class="section-code">~/.local/bin</code> and the home directory, for the user and the superuser.</p>
+			<p class="lead"><code class="section-code">bash utility-terminal -s</code> links the dotfiles, aliases and functions into <code class="section-code">~/.local/bin</code> and the home directory, for the user and the superuser.</p>
 			<h3 class="section-subtitle">Superuser</h3>
 			<p class="section-paragraph">The shell setup links the dotfiles of the superuser (<code class="section-code">.bashrc</code>, <code class="section-code">.bash_aliases</code>, <code class="section-code">.bash_functions</code> ...) to the files of the user in <code class="section-code">~/.local/bin</code>. Each file loads Frobulator and the function files from the folder behind its link, so a root shell gets every function, alias and script of the user:</p>
 			<pre class="code-block"><code class="code-block-code">sudo -i</code></pre>
@@ -308,7 +314,7 @@
 			</header>
 
 			<p class="lead">Drives labelled <code class="section-code">internal</code> and <code class="section-code">external</code> are mounted at boot through <code class="section-code">/etc/fstab</code>.</p>
-			<pre class="code-block"><code class="code-block-code">bash terminal -m</code></pre>
+			<pre class="code-block"><code class="code-block-code">bash utility-session -m</code></pre>
 
 			<div class="table">
 				<table class="table-grid">
@@ -433,7 +439,7 @@
 				<h2 class="section-title">COMMANDS // EVERY UTILITY AND OPTION</h2>
 			</header>
 
-			<p class="lead">The help of all 76 Terminal scripts, read from the scripts themselves: 256 options with their values. The marked letter is the short option. Search them, or pick a group.</p>
+			<p class="lead">The help of all 77 Terminal scripts, read from the scripts themselves: 262 options with their values. The marked letter is the short option. Search them, or pick a group.</p>
 
 			<div class="search-tools">
 				<input id="search" class="search-input" type="search" placeholder="Search commands and options" aria-label="Search commands and options">
@@ -444,8 +450,138 @@
 				<article class="command" id="command-terminal" data-group="Setup">
 					<div class="command-body">
 						<div class="command-head"><h3 class="command-title">terminal</h3><span class="command-meta">Setup // 2026-12-10</span></div>
-						<p class="command-paragraph">The setup script: runs the setup utilities - python, pipx, storage, mounts, files, home, git, shell, superuser, themes, applications, media, KRunner, the file indexer, the desktop manager and the boot theme - one or all of them, and the <a class="section-link" href="#uninstall">uninstall</a>.</p>
-						<pre class="command-example"><code class="command-example-code">terminal -p | -x | -r [Type] | -m | -f | -o | -g | -s | -u | -t | -l | -v | -k | -i | -d [State] | -e | -a | -n | -h</code></pre>
+						<p class="command-paragraph">The setup script: runs the terminal setup and the session setup, one or both, and the <a class="section-link" href="#uninstall">uninstall</a>.</p>
+						<pre class="command-example"><code class="command-example-code">terminal -t | -s | -a | -n | -h</code></pre>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-t, --terminal</code>
+						<p class="option-paragraph">Set up the <span class="marker">t</span>erminal - shell dotfiles, functions, command-line packages, git and passwordless sudo.</p>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-s, --session</code>
+						<p class="option-paragraph">Set up the <span class="marker">s</span>ession - applications, python, storage, mounts, themes, media, kde and the boot theme.</p>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-a, --all</code>
+						<p class="option-paragraph">Run <span class="marker">a</span>ll parts explicitly - the terminal, then the session.</p>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-n, --uninstall</code>
+						<p class="option-paragraph">Run u<span class="marker">n</span>installation of the terminal setup - shell files, links and passwordless sudo.</p>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-h, --help</code>
+						<p class="option-paragraph">Show <span class="marker">h</span>elp and usage information.</p>
+					</div>
+				</article>
+
+				<article class="command" id="command-utility-terminal" data-group="Setup">
+					<div class="command-body">
+						<div class="command-head"><h3 class="command-title">utility-terminal</h3><span class="command-meta">Setup // 2026-12-10</span></div>
+						<p class="command-paragraph">The terminal setup: shell dotfiles, functions and run command, the command-line packages, git and passwordless sudo, one or all of them, and the uninstall.</p>
+						<pre class="command-example"><code class="command-example-code">utility-terminal -s | -g | -u | -a | -n | -h</code></pre>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-s, --shell</code>
+						<p class="option-paragraph">Set up <span class="marker">s</span>hell dotfiles - [ alt + ↵ ] fixes typos on the line.</p>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-g, --git</code>
+						<p class="option-paragraph">Set up <span class="marker">g</span>it configuration and credentials.</p>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-u, --superuser</code>
+						<p class="option-paragraph">Set up passwordless s<span class="marker">u</span>do.</p>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-a, --all</code>
+						<p class="option-paragraph">Run <span class="marker">a</span>ll modules explicitly.</p>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-n, --uninstall</code>
+						<p class="option-paragraph">Run u<span class="marker">n</span>installation of the terminal setup - shell files, links and passwordless sudo.</p>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-h, --help</code>
+						<p class="option-paragraph">Show <span class="marker">h</span>elp and usage information.</p>
+					</div>
+				</article>
+
+				<article class="command" id="command-utility-shell" data-group="Setup">
+					<div class="command-body">
+						<div class="command-head"><h3 class="command-title">utility-shell</h3><span class="command-meta">Setup // 2026-12-10</span></div>
+						<p class="command-paragraph">Installs the shell dotfiles, functions and run command for the user and the superuser, and hides the login notice.</p>
+						<pre class="command-example"><code class="command-example-code">utility-shell -n | -h</code></pre>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-n, --uninstall</code>
+						<p class="option-paragraph">Remove the shell files, functions, links and login notice file - u<span class="marker">n</span>install.</p>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-h, --help</code>
+						<p class="option-paragraph">Show <span class="marker">h</span>elp and usage information.</p>
+					</div>
+				</article>
+
+				<article class="command" id="command-utility-git" data-group="Setup">
+					<div class="command-body">
+						<div class="command-head"><h3 class="command-title">utility-git</h3><span class="command-meta">Setup // 2026-12-10</span></div>
+						<p class="command-paragraph">Links the git configuration and credentials from the storage.</p>
+						<pre class="command-example"><code class="command-example-code">utility-git -n | -h</code></pre>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-n, --uninstall</code>
+						<p class="option-paragraph">Remove the git configuration and credential links - u<span class="marker">n</span>install.</p>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-h, --help</code>
+						<p class="option-paragraph">Show <span class="marker">h</span>elp and usage information.</p>
+					</div>
+				</article>
+
+				<article class="command" id="command-utility-superuser" data-group="Setup">
+					<div class="command-body">
+						<div class="command-head"><h3 class="command-title">utility-superuser</h3><span class="command-meta">Setup // 2026-12-10</span></div>
+						<p class="command-paragraph">Sets up passwordless sudo, checked before it is written.</p>
+						<pre class="command-example"><code class="command-example-code">utility-superuser -n | -h</code></pre>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-n, --uninstall</code>
+						<p class="option-paragraph">Remove passwordless sudo - u<span class="marker">n</span>install.</p>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-h, --help</code>
+						<p class="option-paragraph">Show <span class="marker">h</span>elp and usage information.</p>
+					</div>
+				</article>
+
+				<article class="command" id="command-utility-session" data-group="Setup">
+					<div class="command-body">
+						<div class="command-head"><h3 class="command-title">utility-session</h3><span class="command-meta">Setup // 2026-12-10</span></div>
+						<p class="command-paragraph">The session setup: applications, python, pipx, storage, mounts, files, home directories, themes, media, KRunner, the file indexer, the desktop manager and the boot theme, one or all of them, and the uninstall of its links.</p>
+						<pre class="command-example"><code class="command-example-code">utility-session -l | -p | -x | -r [Type] | -m | -f | -o | -t | -v | -k | -i | -d [State] | -e | -a | -n | -h</code></pre>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-l, --applications</code>
+						<p class="option-paragraph">Set up app<span class="marker">l</span>ications.</p>
 					</div>
 
 					<div class="option">
@@ -480,28 +616,8 @@
 					</div>
 
 					<div class="option">
-						<code class="option-code">-g, --git</code>
-						<p class="option-paragraph">Set up <span class="marker">g</span>it configuration and credentials.</p>
-					</div>
-
-					<div class="option">
-						<code class="option-code">-s, --shell</code>
-						<p class="option-paragraph">Set up <span class="marker">s</span>hell dotfiles - [ alt + ↵ ] fixes typos on the line.</p>
-					</div>
-
-					<div class="option">
-						<code class="option-code">-u, --superuser</code>
-						<p class="option-paragraph">Set up passwordless s<span class="marker">u</span>do.</p>
-					</div>
-
-					<div class="option">
 						<code class="option-code">-t, --themes</code>
 						<p class="option-paragraph">Set up <span class="marker">t</span>hemes.</p>
-					</div>
-
-					<div class="option">
-						<code class="option-code">-l, --applications</code>
-						<p class="option-paragraph">Set up app<span class="marker">l</span>ications.</p>
 					</div>
 
 					<div class="option">
@@ -537,7 +653,7 @@
 
 					<div class="option">
 						<code class="option-code">-n, --uninstall</code>
-						<p class="option-paragraph">Run u<span class="marker">n</span>installation of the terminal setup - shell files, links and passwordless sudo.</p>
+						<p class="option-paragraph">Run u<span class="marker">n</span>installation of the session links - files and storage.</p>
 					</div>
 
 					<div class="option">
@@ -549,7 +665,7 @@
 				<article class="command" id="command-utility-applications" data-group="Setup">
 					<div class="command-body">
 						<div class="command-head"><h3 class="command-title">utility-applications</h3><span class="command-meta">Setup // 2026-12-10</span></div>
-						<p class="command-paragraph">Installs the base, display and KDE packages and, on ChromeOS Linux, the KDE applications without XTerm and Vim.</p>
+						<p class="command-paragraph">Installs the display, KDE and session packages, local .deb packages and pip packages, removes unwanted ones such as Firefox and Snap, and on ChromeOS Linux adds the KDE applications without XTerm and Vim.</p>
 						<pre class="command-example"><code class="command-example-code">utility-applications -h</code></pre>
 					</div>
 
@@ -643,67 +759,8 @@
 				<article class="command" id="command-utility-home" data-group="Setup">
 					<div class="command-body">
 						<div class="command-head"><h3 class="command-title">utility-home</h3><span class="command-meta">Setup // 2026-12-10</span></div>
-						<p class="command-paragraph">Hides the login notice and, on ChromeOS Linux, creates the home directories.</p>
-						<pre class="command-example"><code class="command-example-code">utility-home -n | -h</code></pre>
-					</div>
-
-					<div class="option">
-						<code class="option-code">-n, --uninstall</code>
-						<p class="option-paragraph">Remove the empty login notice file - u<span class="marker">n</span>install.</p>
-					</div>
-
-					<div class="option">
-						<code class="option-code">-h, --help</code>
-						<p class="option-paragraph">Show <span class="marker">h</span>elp and usage information.</p>
-					</div>
-				</article>
-
-				<article class="command" id="command-utility-git" data-group="Setup">
-					<div class="command-body">
-						<div class="command-head"><h3 class="command-title">utility-git</h3><span class="command-meta">Setup // 2026-12-10</span></div>
-						<p class="command-paragraph">Links the git configuration and credentials from the storage.</p>
-						<pre class="command-example"><code class="command-example-code">utility-git -n | -h</code></pre>
-					</div>
-
-					<div class="option">
-						<code class="option-code">-n, --uninstall</code>
-						<p class="option-paragraph">Remove the git configuration and credential links - u<span class="marker">n</span>install.</p>
-					</div>
-
-					<div class="option">
-						<code class="option-code">-h, --help</code>
-						<p class="option-paragraph">Show <span class="marker">h</span>elp and usage information.</p>
-					</div>
-				</article>
-
-				<article class="command" id="command-utility-shell" data-group="Setup">
-					<div class="command-body">
-						<div class="command-head"><h3 class="command-title">utility-shell</h3><span class="command-meta">Setup // 2026-12-10</span></div>
-						<p class="command-paragraph">Installs the shell dotfiles, functions and run command for the user and the superuser.</p>
-						<pre class="command-example"><code class="command-example-code">utility-shell -n | -h</code></pre>
-					</div>
-
-					<div class="option">
-						<code class="option-code">-n, --uninstall</code>
-						<p class="option-paragraph">Remove the shell files, functions and links - u<span class="marker">n</span>install.</p>
-					</div>
-
-					<div class="option">
-						<code class="option-code">-h, --help</code>
-						<p class="option-paragraph">Show <span class="marker">h</span>elp and usage information.</p>
-					</div>
-				</article>
-
-				<article class="command" id="command-utility-superuser" data-group="Setup">
-					<div class="command-body">
-						<div class="command-head"><h3 class="command-title">utility-superuser</h3><span class="command-meta">Setup // 2026-12-10</span></div>
-						<p class="command-paragraph">Sets up passwordless sudo, checked before it is written.</p>
-						<pre class="command-example"><code class="command-example-code">utility-superuser -n | -h</code></pre>
-					</div>
-
-					<div class="option">
-						<code class="option-code">-n, --uninstall</code>
-						<p class="option-paragraph">Remove passwordless sudo - u<span class="marker">n</span>install.</p>
+						<p class="command-paragraph">Creates the home directories on ChromeOS Linux.</p>
+						<pre class="command-example"><code class="command-example-code">utility-home -h</code></pre>
 					</div>
 
 					<div class="option">
@@ -886,19 +943,6 @@
 						<div class="command-head"><h3 class="command-title">i3-session-configuration</h3><span class="command-meta">Desktop // 2026-10-04</span></div>
 						<p class="command-paragraph">Installs i3, i3status and their add-ons and links the i3 interface files and configuration.</p>
 						<pre class="command-example"><code class="command-example-code">i3-session-configuration -h</code></pre>
-					</div>
-
-					<div class="option">
-						<code class="option-code">-h, --help</code>
-						<p class="option-paragraph">Show <span class="marker">h</span>elp and usage information.</p>
-					</div>
-				</article>
-
-				<article class="command" id="command-utility-session-setup" data-group="Desktop">
-					<div class="command-body">
-						<div class="command-head"><h3 class="command-title">utility-session-setup</h3><span class="command-meta">Desktop // 2026-12-10</span></div>
-						<p class="command-paragraph">Installs and removes the packages of a fresh desktop session, with the KDE and Python additions.</p>
-						<pre class="command-example"><code class="command-example-code">utility-session-setup -h</code></pre>
 					</div>
 
 					<div class="option">

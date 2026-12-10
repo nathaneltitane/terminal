@@ -119,6 +119,8 @@ pattern_hostname="[pP][eE][nN][gG][uU][iI][nN]"
 pattern_desktop_kde="[kK][dD][eE]"
 name_environment="${XDG_CURRENT_DESKTOP}"
 directory_applications="/usr/share/applications"
+directory_packages="/media/internal/Linux/applications"
+pattern_package="*.deb"
 
 # defaults ─────────────────────────────────────────────────────────────────────
 
@@ -146,16 +148,6 @@ list=()
 
 list=(
 	docker.io
-	gh
-	git
-	htop
-	hub
-	nano
-	openssh*
-	pipx
-	ssh*
-	shellcheck
-	tree
 )
 
 list_display=(
@@ -178,11 +170,13 @@ list_kde=(
 	dolphin
 	flatpak
 	gwenview
+	kaffeine
 	karbon
 	kate
 	kcalc
 	kcharselect
 	kcolorchooser
+	kfind
 	kde-config-cron
 	kde-config-flatpak
 	kde-spectacle
@@ -193,6 +187,7 @@ list_kde=(
 	kontrast
 	krename
 	krita
+	ktorrent
 	kup-backup
 	mpd
 	plasma-discover
@@ -221,15 +216,56 @@ frobulator.assess ${list[@]}
 
 list=()
 
-# remove
+# session additions and removals
 
-list=(
-	htop.desktop
+list_install=(
+	apache2
+	cura
+	ffmpeg
+	samba
 )
 
-frobulator.delete "${directory_applications}" ${list[@]}
+list_purge=(
+	apport*
+	firefox
+	info
+	kerneloops
+	memtest86+
+	snapd
+	vlc
+	xterm
+)
 
-list=()
+list_pip=(
+	trimesh
+	puddletag
+	scdl
+)
+
+frobulator.purge ${list_purge[@]}
+
+frobulator.install ${list_install[@]}
+
+# local packages
+
+if [ -d "${directory_packages}" ]
+then
+	cd "${directory_packages}"
+
+	for package in ${pattern_package}
+	do
+		frobulator.install "${package}"
+	done
+fi
+
+for package in ${list_pip[@]}
+do
+	pip install "${package}"
+done
+
+list_install=()
+list_purge=()
+list_pip=()
 
 # chromeos linux
 

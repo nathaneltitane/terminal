@@ -31,7 +31,7 @@ curl -s -L get.trmnl.me/terminal > terminal && bash terminal
 
 **Choose ↴**
 
-List the setup modules, such as shell, themes, applications or drive mounts:
+List the two setup parts, the terminal and the session:
 
 ```
 bash terminal -h

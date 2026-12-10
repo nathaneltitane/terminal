@@ -1,0 +1,354 @@
+#!/bin/bash
+
+# dependencies ─────────────────────────────────────────────────────────────────
+
+script="$(basename -- "${BASH_SOURCE[0]}")"
+
+# script arguments for escalation
+
+self_arguments=("${@}")
+
+if [ "${frobulator_loaded}" != "true" ]
+then
+	echo
+	echo "[  >  ] Checking..."
+	echo
+
+	# root through sudo keeps using the user's frobulator
+
+	if [ -n "${SUDO_USER}" ]
+	then
+		USER="${SUDO_USER}"
+		HOME="$(getent passwd "${SUDO_USER}" | cut -d ':' -f 6)"
+	fi
+
+	frobulator="${HOME}/.local/bin/frobulator"
+	frobulator_download="$(mktemp)"
+
+	mkdir -p "${HOME}/.local/bin"
+
+	# latest release - curl or wget - local copy replaced only by a newer one
+
+	curl -s -L -o "${frobulator_download}" get.frbltr.app 2> /dev/null ||
+	wget -q -O "${frobulator_download}" get.frbltr.app 2> /dev/null
+
+	version_online="$(grep -m 1 '^update=' "${frobulator_download}")"
+	version_local="$(grep -m 1 '^update=' "${frobulator}" 2> /dev/null)"
+
+	if [[ "${version_online}" > "${version_local}" ]]
+	then
+		mv -f "${frobulator_download}" "${frobulator}"
+
+		chmod +x "${frobulator}"
+	fi
+
+	rm -f "${frobulator_download}"
+
+	if [ ! -f "${frobulator}" ]
+	then
+		echo "[  !  ] Unable to fetch frobulator ── [ get.frbltr.app ]"
+		echo
+
+		exit 1
+	fi
+
+	source "${frobulator}"
+fi
+
+# superuser ────────────────────────────────────────────────────────────────────
+
+frobulator.escalate
+
+# script ───────────────────────────────────────────────────────────────────────
+
+frobulator.script
+
+# version ──────────────────────────────────────────────────────────────────────
+
+version="2026-12-10"
+
+# usage ────────────────────────────────────────────────────────────────────────
+
+# set before the help text
+
+mode_all="all"
+mode_uninstall="uninstall"
+
+list_arguments=()
+
+while (( $# ))
+do
+	case "${1}"
+	in
+		-l|--applications)
+			name_utility="utility-applications"
+		;;
+
+		-p|--python)
+			name_utility="utility-python"
+		;;
+
+		-x|--pipx)
+			name_utility="utility-pipx"
+		;;
+
+		-r|--storage)
+			name_utility="utility-storage"
+
+			list_arguments=(-t "${2}")
+
+			shift
+		;;
+
+		-m|--mounts)
+			name_utility="utility-mounts"
+		;;
+
+		-f|--files)
+			name_utility="utility-files"
+		;;
+
+		-o|--home)
+			name_utility="utility-home"
+		;;
+
+		-t|--themes)
+			name_utility="utility-themes"
+		;;
+
+		-v|--media)
+			name_utility="utility-media"
+		;;
+
+		-k|--kde-runner)
+			name_utility="utility-kde-runner"
+		;;
+
+		-i|--kde-indexer)
+			name_utility="utility-kde-indexer"
+		;;
+
+		-d|--desktop-manager)
+			name_utility="utility-desktop-manager"
+
+			# a value is optional: without one the default applies
+
+			if [ -n "${2}" ] &&
+			   [[ "${2}" != -* ]]
+			then
+				list_arguments=(-s "${2}")
+
+				shift
+			fi
+		;;
+
+		-e|--efi)
+			name_utility="utility-refind"
+		;;
+
+		-a|--all)
+			option="${mode_all}"
+		;;
+
+		-n|--uninstall)
+			option="${mode_uninstall}"
+		;;
+
+		-h|--help)
+			echo
+			echo -e "Usage: ./${script} -l | -p | -x | -r [Type] | -m | -f | -o | -t | -v | -k | -i | -d [State] | -e | -a | -n | -h"
+			echo
+			echo -e "Options:"
+			echo
+			echo -e "Note:                    Each option runs its own utility - the desktop manager only on request."
+			echo
+			echo -e "-l, --applications       Set up app[l]ications."
+			echo
+			echo -e "-p, --python             Set up [p]ython."
+			echo
+			echo -e "-x, --pipx               Set up pi[x] packages."
+			echo
+			echo -e "-r, --storage            Set up sto[r]age under windows subsystem for linux, chromeos, chromeos android, or removable media."
+			echo
+			echo -e "                         [ wsl ]"
+			echo -e "                         [ chromeos ]"
+			echo -e "                         [ android ]"
+			echo -e "                         [ removable ]"
+			echo
+			echo -e "-m, --mounts             Set up drive [m]ounts at boot."
+			echo
+			echo -e "-f, --files              Link known [f]iles from storage."
+			echo
+			echo -e "-o, --home               Set up h[o]me directory structure."
+			echo
+			echo -e "-t, --themes             Set up [t]hemes."
+			echo
+			echo -e "-v, --media              Set up media packages - audio and [v]ideo."
+			echo
+			echo -e "-k, --kde-runner         Set up [k]de runner shortcut."
+			echo
+			echo -e "-i, --kde-indexer        Set up the kde file [i]ndexer to run only when the system is idle."
+			echo
+			echo -e "-d, --desktop-manager    Turn the plasma [d]esktop on or off from the next login - off keeps kwin and its windows only."
+			echo
+			echo -e "                         [ on ]"
+			echo -e "                         [ off ] [ Default ]"
+			echo
+			echo -e "-e, --efi                Set up r[e]find and efi boot theme."
+			echo
+			echo -e "-a, --all                Run [a]ll modules explicitly."
+			echo
+			echo -e "-n, --uninstall          Run u[n]installation of the session links - files and storage."
+			echo
+			echo -e "-h, --help               Show [h]elp and usage information."
+			echo
+			echo -e "'${script}'              [ Version // ${version} ]"
+			echo
+
+			exit
+		;;
+
+		"")
+			# handle empty argument:
+			# use default values specified in script
+
+			:
+		;;
+
+		*)
+			echo
+			echo -e "Usage: ./${script} -l | -p | -x | -r [Type] | -m | -f | -o | -t | -v | -k | -i | -d [State] | -e | -a | -n | -h"
+			echo
+			echo -e "Unknown option: '${script} ${1}':"
+			echo -e "Type './${script} -h' for help and usage information."
+			echo
+
+			exit 1
+
+		;;
+
+		esac
+
+	shift
+
+done
+
+# variables ────────────────────────────────────────────────────────────────────
+
+url_terminal="get.trmnl.me"
+pattern_reply_yes="^[yY]"
+
+# every module in setup order - packages first, the desktop manager only on request
+
+list_utilities_all=(
+	utility-applications
+	utility-python
+	utility-pipx
+	utility-storage
+	utility-mounts
+	utility-files
+	utility-home
+	utility-themes
+	utility-media
+	utility-kde-runner
+	utility-kde-indexer
+	utility-refind
+)
+
+# modules that undo their own setup
+
+list_utilities_uninstall=(
+	utility-files
+	utility-storage
+)
+
+# defaults ─────────────────────────────────────────────────────────────────────
+
+if [ -z "${option}" ] &&
+   [ -z "${name_utility}" ]
+then
+	option="${mode_all}"
+fi
+
+# functions ────────────────────────────────────────────────────────────────────
+
+# use to fetch a utility and run it with its arguments
+
+intent_utility_run () {
+
+	local name_utility="${1}"
+
+	frobulator.download "${url_terminal}" "${directory_utilities}" "${name_utility}"
+
+	if [ ! -f "${directory_utilities}/${name_utility}" ]
+	then
+		frobulator.err "Utility not found" "[ ${name_utility} ]"
+
+		return 1
+	fi
+
+	bash "${directory_utilities}/${name_utility}" "${@:2}"
+
+}
+
+# use to remove the fetched utilities
+
+intent_utilities_remove () {
+
+	frobulator.delete "${directory_utilities%/*}" "${directory_utilities##*/}"
+
+}
+
+# uninstall ────────────────────────────────────────────────────────────────────
+
+# remove setup files and links
+
+if [ "${option}" = "${mode_uninstall}" ]
+then
+	directory_utilities="$(mktemp --directory)"
+
+	for name_utility in "${list_utilities_uninstall[@]}"
+	do
+		intent_utility_run "${name_utility}" -n
+	done
+
+	intent_utilities_remove
+
+	frobulator.scs "Uninstalled" "[ ${script} ]"
+
+	exit
+fi
+
+# update ───────────────────────────────────────────────────────────────────────
+
+frobulator.update
+
+frobulator.upgrade
+
+# requirements ─────────────────────────────────────────────────────────────────
+
+list=(
+
+)
+
+frobulator.require ${list[@]}
+
+list=()
+
+# configuration ────────────────────────────────────────────────────────────────
+
+directory_utilities="$(mktemp --directory)"
+
+if [ "${option}" = "${mode_all}" ]
+then
+	for name_utility in "${list_utilities_all[@]}"
+	do
+		intent_utility_run "${name_utility}"
+	done
+else
+	intent_utility_run "${name_utility}" "${list_arguments[@]}"
+fi
+
+intent_utilities_remove
+
+frobulator.scs 'Done'

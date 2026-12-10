@@ -87,7 +87,7 @@ do
 			echo
 			echo -e "Options:"
 			echo
-			echo -e "-n, --uninstall    Remove the shell files, functions and links - u[n]install."
+			echo -e "-n, --uninstall    Remove the shell files, functions, links and login notice file - u[n]install."
 			echo
 			echo -e "-h, --help         Show [h]elp and usage information."
 			echo
@@ -130,6 +130,7 @@ field_passwd_home="6"
 label_setting_up="Setting up"
 name_run="run"
 name_bashrc=".bashrc"
+name_hushlogin=".hushlogin"
 prefix_function_file="bash-function-"
 repository_terminal="nathaneltitane/terminal"
 mode_shell_files="777"
@@ -245,6 +246,14 @@ then
 		fi
 	done
 
+	# empty login notice file
+
+	if [ -f "${HOME}/${name_hushlogin}" ] &&
+	   [ ! -s "${HOME}/${name_hushlogin}" ]
+	then
+		frobulator.delete "${HOME}" "${name_hushlogin}"
+	fi
+
 	frobulator.scs "Uninstalled" "[ ${script} ]"
 
 	exit
@@ -271,6 +280,10 @@ list=()
 frobulator.inf "${label_setting_up}" "[ ${script} ]"
 
 frobulator.directory "${HOME}" "${name_bin_relative}"
+
+# no login notice at the prompt
+
+frobulator.file "${HOME}" "${name_hushlogin}"
 
 list+=(
 	bash-aliases
