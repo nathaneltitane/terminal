@@ -483,6 +483,7 @@ Environment="OLLAMA_NO_CLOUD=true"
 Environment="OLLAMA_KEEP_ALIVE=-1"
 Environment="OLLAMA_KV_CACHE_TYPE=q8_0"
 Environment="LLAMA_ARG_FIT_TARGET=512"
+Environment="GGML_OP_OFFLOAD_MIN_BATCH=500"
 FILE
 
 # settings storage as home
