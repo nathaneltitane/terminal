@@ -212,7 +212,7 @@ version_model="${version_model-}"
 size_model="${size_model:-${size_model_default}}"
 model="${name_model}${version_model}${separator_size}${size_model}"
 
-# assistant model - built by ada's installer (install --model), loaded here to check the memory lock
+# assistant model - built by ada's installer (install --model) and loaded here to check the memory lock
 
 name_assistant="ada"
 url_model="https://ollama.com/install.sh"
@@ -227,7 +227,7 @@ key_memory_total="MemTotal:"
 key_memory_locked="VmLck:"
 name_runner="llama-server"
 
-# this runner reads the loading mode, not the older mlock switch
+# this runner reads the loading mode instead of the older mlock switch
 
 mode_load_lock="mmap+mlock"
 text_lock_pending="applies when a model loads"

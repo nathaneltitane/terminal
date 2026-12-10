@@ -194,7 +194,7 @@ if [[ "${name_environment}" = ${pattern_desktop_kde} ]]
 then
 	frobulator.inf "${label_setting_up}" "[ ${script}${marker_spc}${marker_hnt}${marker_spc}${option_state} ]"
 
-	# for every user, from the next login: kwin keeps running either way
+	# for every user from the next login: kwin keeps running either way
 
 	if [ "${option_state}" = "${state_desktop_off}" ]
 	then
@@ -203,7 +203,7 @@ then
 		systemctl --global unmask "${name_service_desktop}"
 	fi
 
-	# for every user, from the next login: the lock marker [$i] keeps each user's look and feel defaults from turning it back on
+	# for every user from the next login: the lock marker [$i] keeps each user's look and feel defaults from turning it back on
 
 	frobulator.inf "${label_setting_up}" "[ ${file_splash}${marker_spc}${marker_hnt}${marker_spc}${option_splash} ]"
 
