@@ -123,6 +123,7 @@ suffix_dropin=".d"
 name_dropin_idle="idle.conf"
 directory_dropin_indexer="${directory_systemd_user}/${name_service_indexer}${suffix_dropin}"
 file_dropin_indexer="${directory_dropin_indexer}/${name_dropin_idle}"
+memory_indexer="1000M"
 
 # defaults ─────────────────────────────────────────────────────────────────────
 
@@ -200,7 +201,7 @@ if [ "${DESKTOP_SESSION}" = "${name_session_kde}" ]
 then
 	frobulator.install ${list_kde[@]}
 
-	# file indexer only when nothing else wants the processor or the disk
+	# file indexer only when nothing else wants the processor or the disk, its memory reclaimed first so it never pushes a loaded model out
 
 	frobulator.inf "Setting file indexer to idle scheduling" "[ ${name_service_indexer} ]"
 
@@ -211,5 +212,6 @@ then
 	CPUSchedulingPolicy=idle
 	IOSchedulingClass=idle
 	Nice=19
+	MemoryHigh=${memory_indexer}
 	FILE
 fi
