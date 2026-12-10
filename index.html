@@ -31,7 +31,7 @@
 					"description": "Terminal is a collection of shell scripts, templates, dotfiles and utilities for Linux based systems: one setup command for your shell, mounts, themes and applications, plus 58 scripts, 47 shell functions and the images and packages other projects download.",
 					"applicationCategory": "UtilitiesApplication",
 					"operatingSystem": "Linux",
-					"softwareVersion": "2026-11-19",
+					"softwareVersion": "2026-12-10",
 					"license": "https://www.gnu.org/licenses/gpl-3.0.html",
 					"downloadUrl": "https://github.com/nathaneltitane/terminal",
 					"image": "https://terminal.me/resources/social/social.png",
@@ -248,6 +248,7 @@
 						<tr class="table-row"><td class="table-cell"><code class="table-code">bash terminal -l</code></td><td class="table-cell">Set up app<span class="marker">l</span>ications.</td></tr>
 						<tr class="table-row"><td class="table-cell"><code class="table-code">bash terminal -d</code></td><td class="table-cell">Set up me<span class="marker">d</span>ia packages.</td></tr>
 						<tr class="table-row"><td class="table-cell"><code class="table-code">bash terminal -k</code></td><td class="table-cell">Set up <span class="marker">k</span>de runner shortcut.</td></tr>
+						<tr class="table-row"><td class="table-cell"><code class="table-code">bash terminal -i</code></td><td class="table-cell">Set up the kde file <span class="marker">i</span>ndexer to run only when the system is idle.</td></tr>
 						<tr class="table-row"><td class="table-cell"><code class="table-code">bash terminal -e</code></td><td class="table-cell">Set up r<span class="marker">e</span>find and efi boot theme.</td></tr>
 						<tr class="table-row"><td class="table-cell"><code class="table-code">bash terminal -a</code></td><td class="table-cell">Run <span class="marker">a</span>ll modules explicitly.</td></tr>
 						<tr class="table-row"><td class="table-cell"><code class="table-code">bash terminal -n</code></td><td class="table-cell">Run u<span class="marker">n</span>installation of the terminal setup - shell files, links and passwordless sudo.</td></tr>
@@ -431,7 +432,7 @@
 				<h2 class="section-title">COMMANDS // EVERY UTILITY AND OPTION</h2>
 			</header>
 
-			<p class="lead">The help of all 61 Terminal scripts, read from the scripts themselves: 231 options with their values. The marked letter is the short option. Search them, or pick a group.</p>
+			<p class="lead">The help of all 61 Terminal scripts, read from the scripts themselves: 232 options with their values. The marked letter is the short option. Search them, or pick a group.</p>
 
 			<div class="search-tools">
 				<input id="search" class="search-input" type="search" placeholder="Search commands and options" aria-label="Search commands and options">
@@ -441,9 +442,9 @@
 			<div id="command-list" class="command-list">
 				<article class="command" id="command-terminal" data-group="Setup">
 					<div class="command-body">
-						<div class="command-head"><h3 class="command-title">terminal</h3><span class="command-meta">Setup // 2026-11-19</span></div>
+						<div class="command-head"><h3 class="command-title">terminal</h3><span class="command-meta">Setup // 2026-12-10</span></div>
 						<p class="command-paragraph">The setup script: python, pipx, storage, mounts, files, home, git, shell, superuser, themes, applications, media, KRunner and the boot theme, one module or all of them, and the <a class="section-link" href="#uninstall">uninstall</a>.</p>
-						<pre class="command-example"><code class="command-example-code">terminal -p | -x | -r [Type] | -m | -f | -o | -g | -s | -u | -t | -l | -d | -k | -e | -a | -n | -h</code></pre>
+						<pre class="command-example"><code class="command-example-code">terminal -p | -x | -r [Type] | -m | -f | -o | -g | -s | -u | -t | -l | -d | -k | -i | -e | -a | -n | -h</code></pre>
 					</div>
 
 					<div class="option">
@@ -510,6 +511,11 @@
 					<div class="option">
 						<code class="option-code">-k, --kde-runner</code>
 						<p class="option-paragraph">Set up <span class="marker">k</span>de runner shortcut.</p>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-i, --indexer</code>
+						<p class="option-paragraph">Set up the kde file <span class="marker">i</span>ndexer to run only when the system is idle.</p>
 					</div>
 
 					<div class="option">
@@ -646,7 +652,7 @@
 
 				<article class="command" id="command-utility-session-setup" data-group="Desktop">
 					<div class="command-body">
-						<div class="command-head"><h3 class="command-title">utility-session-setup</h3><span class="command-meta">Desktop // 2026-10-04</span></div>
+						<div class="command-head"><h3 class="command-title">utility-session-setup</h3><span class="command-meta">Desktop // 2026-12-10</span></div>
 						<p class="command-paragraph">Installs and removes the packages of a fresh desktop session, with the KDE and Python additions.</p>
 						<pre class="command-example"><code class="command-example-code">utility-session-setup -h</code></pre>
 					</div>
@@ -2143,7 +2149,7 @@
 		<section id="functions" class="section reveal">
 			<header class="section-head">
 				<span class="icon big logo-button-blue" aria-hidden="true"></span>
-				<h2 class="section-title">FUNCTIONS // 49 SHELL FUNCTIONS</h2>
+				<h2 class="section-title">FUNCTIONS // 50 SHELL FUNCTIONS</h2>
 			</header>
 
 			<p class="lead">The shell setup installs every function of the repository, read from its files.</p>
@@ -2200,7 +2206,7 @@
 			<p class="copyright-paragraph">Linux is a registered trademark of Linus Torvalds. Android is a trademark of Google LLC. Neither sponsors, authorizes or endorses this project.</p>
 			<div class="authorship">
 				<a class="avatar" href="https://nathaneltitane.com" aria-label="N Λ T H Λ N E L"><img class="avatar-image" src="resources/avatar/avatar-bird.png" alt="" width="64" height="64"></a>
-				<p class="authorship-paragraph">Version // 2026-11-19<br class="authorship-break">2026 - <a class="authorship-link" href="https://github.com/nathaneltitane">N Λ T H Λ N E L</a> - <a class="authorship-link" href="https://www.linkedin.com/in/nathaneltitane">LinkedIn</a> - <a class="authorship-link" href="https://github.com/nathaneltitane/terminal/issues">Submit bug reports or feature requests</a></p>
+				<p class="authorship-paragraph">Version // 2026-12-10<br class="authorship-break">2026 - <a class="authorship-link" href="https://github.com/nathaneltitane">N Λ T H Λ N E L</a> - <a class="authorship-link" href="https://www.linkedin.com/in/nathaneltitane">LinkedIn</a> - <a class="authorship-link" href="https://github.com/nathaneltitane/terminal/issues">Submit bug reports or feature requests</a></p>
 			</div>
 		</div>
 

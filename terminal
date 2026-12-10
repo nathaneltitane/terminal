@@ -65,7 +65,7 @@ frobulator.script
 
 # version ──────────────────────────────────────────────────────────────────────
 
-version="2026-11-19"
+version="2026-12-10"
 
 # usage ────────────────────────────────────────────────────────────────────────
 
@@ -83,6 +83,7 @@ mode_themes="themes"
 mode_applications="applications"
 mode_media="media"
 mode_kde_runner="kde-runner"
+mode_indexer="indexer"
 mode_efi="efi"
 mode_all="all"
 mode_uninstall="uninstall"
@@ -148,6 +149,10 @@ do
 			option="${mode_kde_runner}"
 		;;
 
+		-i|--indexer)
+			option="${mode_indexer}"
+		;;
+
 		-e|--efi)
 			option="${mode_efi}"
 		;;
@@ -162,7 +167,7 @@ do
 
 		-h|--help)
 			echo
-			echo -e "Usage: ./${script} -p | -x | -r [Type] | -m | -f | -o | -g | -s | -u | -t | -l | -d | -k | -e | -a | -n | -h"
+			echo -e "Usage: ./${script} -p | -x | -r [Type] | -m | -f | -o | -g | -s | -u | -t | -l | -d | -k | -i | -e | -a | -n | -h"
 			echo
 			echo -e "Options:"
 			echo
@@ -197,6 +202,8 @@ do
 			echo
 			echo -e "-k, --kde-runner      Set up [k]de runner shortcut."
 			echo
+			echo -e "-i, --indexer         Set up the kde file [i]ndexer to run only when the system is idle."
+			echo
 			echo -e "-e, --efi             Set up r[e]find and efi boot theme."
 			echo
 			echo -e "-a, --all             Run [a]ll modules explicitly."
@@ -220,7 +227,7 @@ do
 
 		*)
 			echo
-			echo -e "Usage: ./${script} -p | -x | -r [Type] | -m | -f | -o | -g | -s | -u | -t | -l | -d | -k | -e | -a | -n | -h"
+			echo -e "Usage: ./${script} -p | -x | -r [Type] | -m | -f | -o | -g | -s | -u | -t | -l | -d | -k | -i | -e | -a | -n | -h"
 			echo
 			echo -e "Unknown option: '${script} ${1}':"
 			echo -e "Type './${script} -h' for help and usage information."
@@ -308,6 +315,13 @@ file_kwin_configuration="kwinrc"
 group_kwin_shortcuts="ModifierOnlyShortcuts"
 key_kwin_meta="Meta"
 value_kwin_runner="org.kde.krunner,/App,,toggleDisplay"
+
+directory_systemd_user="/etc/systemd/user"
+name_service_indexer="kde-baloo.service"
+suffix_dropin=".d"
+name_dropin_indexer="idle.conf"
+directory_dropin_indexer="${directory_systemd_user}/${name_service_indexer}${suffix_dropin}"
+memory_indexer="1000M"
 
 path_efi_firmware="/sys/firmware/efi"
 directory_boot="/boot"
@@ -1511,6 +1525,34 @@ then
 													"${value_kwin_runner}"
 
 		qdbus org.kde.KWin /KWin reconfigure
+	fi
+fi
+
+# kde - indexer
+
+if [ "${option}" = "${mode_indexer}" ] ||
+   [ "${option}" = "${mode_all}" ]
+then
+	if [ "${name_environment}" = ${pattern_desktop_kde} ]
+	then
+		frobulator.inf "${label_setting_up}" "[ ${mode_indexer} ]"
+
+		# processor and disk only when nothing else wants them, memory reclaimed first so it never pushes a loaded model out
+
+		content_indexer=$(cat <<- FILE
+		[Service]
+		CPUSchedulingPolicy=idle
+		IOSchedulingClass=idle
+		Nice=19
+		MemoryHigh=${memory_indexer}
+		FILE
+		)
+
+		frobulator.directory "${directory_systemd_user}" "${name_service_indexer}${suffix_dropin}"
+
+		frobulator.write write "${content_indexer}" "${directory_dropin_indexer}" "${name_dropin_indexer}"
+
+		frobulator.scs 'Done'
 	fi
 fi
 
