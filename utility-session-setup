@@ -65,7 +65,7 @@ frobulator.script
 
 # version ──────────────────────────────────────────────────────────────────────
 
-version="2026-10-04"
+version="2026-12-10"
 
 # usage ────────────────────────────────────────────────────────────────────────
 
@@ -117,6 +117,12 @@ done
 directory_applications="/media/internal/Linux/applications"
 pattern_package="*.deb"
 name_session_kde="plasma"
+directory_systemd_user="/etc/systemd/user"
+name_service_indexer="kde-baloo.service"
+suffix_dropin=".d"
+name_dropin_idle="idle.conf"
+directory_dropin_indexer="${directory_systemd_user}/${name_service_indexer}${suffix_dropin}"
+file_dropin_indexer="${directory_dropin_indexer}/${name_dropin_idle}"
 
 # defaults ─────────────────────────────────────────────────────────────────────
 
@@ -193,4 +199,17 @@ done
 if [ "${DESKTOP_SESSION}" = "${name_session_kde}" ]
 then
 	frobulator.install ${list_kde[@]}
+
+	# file indexer only when nothing else wants the processor or the disk
+
+	frobulator.inf "Setting file indexer to idle scheduling" "[ ${name_service_indexer} ]"
+
+	frobulator.directory "${directory_systemd_user}" "${name_service_indexer}${suffix_dropin}"
+
+	cat <<- FILE > "${file_dropin_indexer}"
+	[Service]
+	CPUSchedulingPolicy=idle
+	IOSchedulingClass=idle
+	Nice=19
+	FILE
 fi
