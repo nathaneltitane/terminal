@@ -1,0 +1,395 @@
+#!/bin/bash
+
+# loaded by "${HOME}"/.local/bin/bash-functions
+
+# orphans ──────────────────────────────────────────────────────────────────────
+
+orphans () {
+
+	local directory_processes
+	local directory_cgroups
+	local directory_sessions
+	local name_stat
+	local name_comm
+	local name_task
+	local name_children
+	local name_status
+	local name_cgroup
+	local name_command_line
+	local name_descriptors
+	local name_processes
+	local name_uptime
+	local name_manager
+	local name_konsole
+	local key_user
+	local key_state
+	local state_closing
+	local suffix_scope
+	local suffix_deleted
+	local prefix_cgroup
+	local prefix_session
+	local prefix_konsole
+	local prefix_pseudo_terminal
+	local prefix_terminal
+	local pattern_session
+	local reason_terminal
+	local reason_session
+	local reason_window
+	local ticks_second
+	local factor_percent
+	local seconds_day
+	local seconds_hour
+	local seconds_minute
+	local signal_end
+	local signal_kill
+	local format_header
+	local format_line
+	local format_age
+	local label_pid
+	local label_age
+	local label_load
+	local label_reason
+	local label_command
+	local unit_share
+	local state_kill
+	local id_user
+	local id_manager
+	local seconds_uptime
+	local line_uptime
+	local path_process
+	local id_process
+	local line_stat
+	local name_process
+	local list_stat
+	local list_command
+	local id_parent
+	local ticks_used
+	local ticks_started
+	local line_status
+	local id_owner
+	local line_cgroup
+	local path_cgroup
+	local name_scope
+	local reason
+	local path_descriptor
+	local target_descriptor
+	local id_session
+	local file_session
+	local line_session
+	local id_member
+	local name_member
+	local state_window
+	local seconds_age
+	local share_load
+	local text_age
+	local text_command
+	local list_children
+	local id_child
+	local count_found
+	local count_ended
+
+	directory_processes="/proc"
+	directory_cgroups="/sys/fs/cgroup"
+	directory_sessions="/run/systemd/sessions"
+	name_stat="stat"
+	name_comm="comm"
+	name_task="task"
+	name_children="children"
+	name_status="status"
+	name_cgroup="cgroup"
+	name_command_line="cmdline"
+	name_descriptors="fd"
+	name_processes="cgroup.procs"
+	name_uptime="uptime"
+	name_manager="systemd"
+	name_konsole="konsole"
+	key_user="Uid:"
+	key_state="STATE="
+	state_closing="closing"
+	suffix_scope=".scope"
+	suffix_deleted=" (deleted)"
+	prefix_cgroup="0::"
+	prefix_session="session-"
+	prefix_konsole="app-org.kde.konsole-"
+	prefix_pseudo_terminal="/dev/pts/"
+	prefix_terminal="/dev/tty"
+	pattern_session="^${prefix_session}([0-9]+)${suffix_scope}$"
+	reason_terminal="terminal gone"
+	reason_session="session closing"
+	reason_window="window closed"
+	ticks_second="100"
+	factor_percent="100"
+	seconds_day="86400"
+	seconds_hour="3600"
+	seconds_minute="60"
+	signal_end="TERM"
+	signal_kill="KILL"
+	format_header='%-9s%-12s%-7s%-17s%s\n'
+	format_line='%-9s%-12s%-7s%-17s%s\n'
+	format_age='%d-%02d:%02d'
+	label_pid="PID"
+	label_age="AGE"
+	label_load="CPU"
+	label_reason="REASON"
+	label_command="COMMAND"
+	unit_share="%"
+	state_kill="0"
+	count_found="0"
+	count_ended="0"
+
+	# usage
+
+	case "${1}" in
+
+		-k|--kill)
+			state_kill="1"
+		;;
+
+		-h|--help)
+			cat <<- EOF
+
+			Usage: orphans [option]
+
+			List processes left behind by something that died: adopted by systemd inside
+			a session or window scope, with their terminal gone, their login session
+			closing or their Konsole window closed. Managed services are never listed.
+
+			Options:
+
+			-k, --kill          [k]ill the orphans and their children by process number.
+
+			-h, --help          Show this [h]elp message.
+
+			EOF
+
+			return 0
+		;;
+
+	esac
+
+	# current user and its user manager - orphans are adopted by one of them or by init
+
+	id_user="${UID}"
+
+	for path_process in "${directory_processes}"/[0-9]*
+	do
+		id_process="${path_process##*/}"
+
+		read -r name_process 2> "${sink}" < "${path_process}/${name_comm}"
+
+		if [ "${name_process}" = "${name_manager}" ] &&
+		   [ -O "${path_process}" ] &&
+		   [ "${id_process}" != "1" ]
+		then
+			id_manager="${id_process}"
+
+			break
+		fi
+
+	done
+
+	# seconds since boot for process ages
+
+	read -r line_uptime < "${directory_processes}/${name_uptime}"
+
+	seconds_uptime="${line_uptime%%.*}"
+
+	echo
+
+	printf "${format_header}" "${label_pid}" "${label_age}" "${label_load}" "${label_reason}" "${label_command}"
+
+	for path_process in "${directory_processes}"/[0-9]*
+	do
+		id_process="${path_process##*/}"
+
+		# owner - only this user's processes
+
+		unset -v id_owner
+
+		while read -r line_status
+		do
+			if [[ "${line_status}" == "${key_user}"* ]]
+			then
+				read -r _ id_owner _ <<< "${line_status}"
+
+				break
+			fi
+
+		done 2> "${sink}" < "${path_process}/${name_status}"
+
+		if [ "${id_owner}" != "${id_user}" ]
+		then
+			continue
+		fi
+
+		# parent and times - fields after the command name in brackets
+
+		read -r line_stat 2> "${sink}" < "${path_process}/${name_stat}"
+
+		read -r -a list_stat <<< "${line_stat##*) }"
+
+		id_parent="${list_stat[1]}"
+		ticks_used=$(( list_stat[11] + list_stat[12] ))
+		ticks_started="${list_stat[19]}"
+
+		if [ "${id_parent}" != "1" ] &&
+		   [ "${id_parent}" != "${id_manager}" ]
+		then
+			continue
+		fi
+
+		# scope - services are managed and never orphans
+
+		read -r line_cgroup 2> "${sink}" < "${path_process}/${name_cgroup}"
+
+		path_cgroup="${line_cgroup#"${prefix_cgroup}"}"
+		name_scope="${path_cgroup##*/}"
+
+		if [[ "${name_scope}" != *"${suffix_scope}" ]]
+		then
+			continue
+		fi
+
+		unset -v reason
+
+		# terminal gone - descriptors left on a deleted terminal
+
+		for path_descriptor in "${path_process}/${name_descriptors}"/*
+		do
+			target_descriptor="$(readlink "${path_descriptor}" 2> "${sink}")"
+
+			if [[ "${target_descriptor}" == "${prefix_pseudo_terminal}"*"${suffix_deleted}" ]] ||
+			   [[ "${target_descriptor}" == "${prefix_terminal}"*"${suffix_deleted}" ]]
+			then
+				reason="${reason_terminal}"
+
+				break
+			fi
+
+		done
+
+		# session closing - its login ended and only this process holds it
+
+		if [ -z "${reason}" ] &&
+		   [[ "${name_scope}" =~ ${pattern_session} ]]
+		then
+			id_session="${BASH_REMATCH[1]}"
+			file_session="${directory_sessions}/${id_session}"
+
+			while read -r line_session
+			do
+				if [ "${line_session}" = "${key_state}${state_closing}" ]
+				then
+					reason="${reason_session}"
+
+					break
+				fi
+
+			done 2> "${sink}" < "${file_session}"
+
+		fi
+
+		# window closed - no konsole left in its konsole scope
+
+		if [ -z "${reason}" ] &&
+		   [[ "${name_scope}" == "${prefix_konsole}"* ]]
+		then
+			state_window="0"
+
+			while read -r id_member
+			do
+				read -r name_member 2> "${sink}" < "${directory_processes}/${id_member}/${name_comm}"
+
+				if [ "${name_member}" = "${name_konsole}" ]
+				then
+					state_window="1"
+
+					break
+				fi
+
+			done 2> "${sink}" < "${directory_cgroups}${path_cgroup}/${name_processes}"
+
+			if [ "${state_window}" = "0" ]
+			then
+				reason="${reason_window}"
+			fi
+
+		fi
+
+		if [ -z "${reason}" ]
+		then
+			continue
+		fi
+
+		# age and average load since start
+
+		seconds_age=$(( seconds_uptime - ticks_started / ticks_second ))
+
+		if [ "${seconds_age}" -lt 1 ]
+		then
+			seconds_age="1"
+		fi
+
+		share_load=$(( ticks_used * factor_percent / ticks_second / seconds_age ))
+
+		printf -v text_age "${format_age}" $(( seconds_age / seconds_day )) $(( seconds_age % seconds_day / seconds_hour )) $(( seconds_age % seconds_hour / seconds_minute ))
+
+		# command line with its separators as spaces
+
+		mapfile -d '' -t list_command 2> "${sink}" < "${path_process}/${name_command_line}"
+
+		text_command="${list_command[*]}"
+
+		printf "${format_line}" "${id_process}" "${text_age}" "${share_load}${unit_share}" "${reason}" "${text_command}"
+
+		(( count_found ++ ))
+
+		if [ "${state_kill}" = "1" ]
+		then
+			# children first, then the orphan - by process number
+
+			mapfile -t list_children 2> "${sink}" < "${path_process}/${name_task}/${id_process}/${name_children}"
+
+			read -r -a list_children <<< "${list_children[*]}"
+
+			for id_child in "${list_children[@]}"
+			do
+				kill -s "${signal_end}" "${id_child}" 2> "${sink}"
+			done
+
+			kill -s "${signal_end}" "${id_process}" 2> "${sink}"
+
+			sleep 1
+
+			if [ -d "${path_process}" ]
+			then
+				kill -s "${signal_kill}" "${id_process}" 2> "${sink}"
+
+				sleep 1
+			fi
+
+			if [ ! -d "${path_process}" ]
+			then
+				(( count_ended ++ ))
+			fi
+
+		fi
+
+	done
+
+	if [ "${count_found}" -eq 0 ]
+	then
+		frobulator.scs "No orphaned processes."
+
+		return 0
+	fi
+
+	if [ "${state_kill}" = "1" ]
+	then
+		frobulator.scs "Orphaned processes ended" "[ ${count_ended} of ${count_found} ]"
+
+		return 0
+	fi
+
+	frobulator.inf "Orphaned processes found" "[ ${count_found} // orphans -k ends them ]"
+}
