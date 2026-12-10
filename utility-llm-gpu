@@ -202,10 +202,10 @@ version_model="${version_model-}"
 size_model="${size_model:-${size_model_default}}"
 model="${name_model}${version_model}${separator_size}${size_model}"
 
-# assistant model built on the pulled one - benchmarked fastest on 8 threads with the graphics chip on auto
+# assistant model built on the pulled one - one thread per core: 8 threads share cores and wrote at 0.5 tokens per second against 9.5 on 4 (2026-12-09)
 
 name_assistant="ada"
-count_threads="8"
+count_threads="4"
 size_context="16384"
 size_batch="1024"
 url_model="https://ollama.com/install.sh"
