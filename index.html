@@ -439,7 +439,7 @@
 				<h2 class="section-title">COMMANDS // EVERY UTILITY AND OPTION</h2>
 			</header>
 
-			<p class="lead">The help of all 76 Terminal scripts, read from the scripts themselves: 261 options with their values. The marked letter is the short option. Search them, or pick a group.</p>
+			<p class="lead">The help of all 76 Terminal scripts, read from the scripts themselves: 262 options with their values. The marked letter is the short option. Search them, or pick a group.</p>
 
 			<div class="search-tools">
 				<input id="search" class="search-input" type="search" placeholder="Search commands and options" aria-label="Search commands and options">
@@ -1273,11 +1273,11 @@
 					<div class="command-body">
 						<div class="command-head"><h3 class="command-title">utility-llm-gpu</h3><span class="command-meta">System // 2026-11-28</span></div>
 						<p class="command-paragraph">Installs Ollama with a model on a separate models directory, running on a Vulkan GPU.</p>
-						<pre class="command-example"><code class="command-example-code">utility-llm-gpu -m [Model] -e [Version] -s [Size] -v [Vulkan device] -d [Directory] | -h</code></pre>
+						<pre class="command-example"><code class="command-example-code">utility-llm-gpu -m [Model] -e [Version] -s [Size] -l [State] -v [Vulkan device] -d [Directory] | -h</code></pre>
 					</div>
 
 					<div class="option">
-						<code class="option-code">-m, --model <span class="argument">[Model] -e [Version] -s [Size] -v [Vulkan device] -d [Directory]</span></code>
+						<code class="option-code">-m, --model <span class="argument">[Model] -e [Version] -s [Size] -l [State] -v [Vulkan device] -d [Directory]</span></code>
 						<p class="option-paragraph">Specify <span class="marker">m</span>odel name.</p>
 						<div class="values"><span class="value">qwen3.6 <i class="value-note">// Default</i></span></div>
 					</div>
@@ -1292,6 +1292,12 @@
 						<code class="option-code">-s, --size</code>
 						<p class="option-paragraph">Specify model <span class="marker">s</span>ize.</p>
 						<div class="values"><span class="value">35b-a3b-coding <i class="value-note">// Default</i></span></div>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-l, --memory-lock</code>
+						<p class="option-paragraph">Keep the model <span class="marker">l</span>ocked in system memory - other programs' file reads cannot push it out; needs 32 GB.</p>
+						<div class="values"><span class="value">on <i class="value-note">// Default</i></span><span class="value">off</span></div>
 					</div>
 
 					<div class="option">

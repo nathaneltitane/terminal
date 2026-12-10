@@ -91,6 +91,12 @@ do
 			shift
 		;;
 
+		-l|--memory-lock)
+			state_memory_lock="${2}"
+
+			shift
+		;;
+
 		-v|--vulkan-device)
 			index_device_vulkan="${2}"
 
@@ -105,7 +111,7 @@ do
 
 		-h|--help)
 			echo
-			echo -e "Usage: ./${script} -m [Model] -e [Version] -s [Size] -v [Vulkan device] -d [Directory] | -h"
+			echo -e "Usage: ./${script} -m [Model] -e [Version] -s [Size] -l [State] -v [Vulkan device] -d [Directory] | -h"
 			echo
 			echo -e "Options:"
 			echo
@@ -121,6 +127,11 @@ do
 			echo
 			echo -e "                       [ 35b-a3b-coding ] [ Default ]"
 			echo
+			echo -e "-l, --memory-lock      Keep the model [l]ocked in system memory - other programs' file reads cannot push it out; needs 32 GB."
+			echo
+			echo -e "                       [ on ]  [ Default ]"
+			echo -e "                       [ off ]"
+			echo
 			echo -e "-v, --vulkan-device    Specify [v]ulkan GPU device index."
 			echo
 			echo -e "                       [ 0 ] [ Default ]"
@@ -131,7 +142,7 @@ do
 			echo
 			echo -e "-h, --help             Show [h]elp and usage information."
 			echo
-			echo -e "'${script}'            [ Version // ${version} ]"
+			echo -e "'${script}'            [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
 			echo
 
 			exit
@@ -146,7 +157,7 @@ do
 
 		*)
 			echo
-			echo -e "Usage: ./${script} -m [Model] -e [Version] -s [Size] -v [Vulkan device] -d [Directory] | -h"
+			echo -e "Usage: ./${script} -m [Model] -e [Version] -s [Size] -l [State] -v [Vulkan device] -d [Directory] | -h"
 			echo
 			echo -e "Unknown option: '${script} ${1}':"
 			echo -e "Type './${script} -h' for help and usage information."
@@ -182,7 +193,6 @@ prefix_hidden="."
 suffix_dropin=".d"
 suffix_override="-override.conf"
 suffix_backup=".backup-"
-prefix_modelfile="modelfile-"
 format_stamp="+%Y%m%d-%H%M%S"
 format_payload='{"model":"%s"}'
 directory_systemd="/etc/systemd/system"
@@ -202,13 +212,41 @@ version_model="${version_model-}"
 size_model="${size_model:-${size_model_default}}"
 model="${name_model}${version_model}${separator_size}${size_model}"
 
-# assistant model built on the pulled one - one thread per core: 8 threads share cores and wrote at 0.5 tokens per second against 9.5 on 4 (2026-12-09)
+# assistant model - built by ada's installer (install --model), loaded here to check the memory lock
 
 name_assistant="ada"
-count_threads="4"
-size_context="16384"
-size_batch="1024"
 url_model="https://ollama.com/install.sh"
+
+# memory lock - model weights stay in system memory while loaded: file reads by other programs (sync, indexing) pushed them out and writing fell from 16.7 to 5 tokens per second (2026-12-10)
+
+state_lock_on="on"
+state_lock_off="off"
+state_memory_lock="${state_memory_lock:-${state_lock_on}}"
+file_memory="/proc/meminfo"
+key_memory_total="MemTotal:"
+key_memory_locked="VmLck:"
+name_runner="llama-server"
+
+# this runner reads the loading mode, not the older mlock switch
+
+mode_load_lock="mmap+mlock"
+text_lock_pending="applies when a model loads"
+name_status="status"
+directory_processes="/proc"
+
+# 32 GB installed reports about 31 GiB once firmware and graphics take their share - kibibytes
+
+size_memory_minimum="31457280"
+factor_kibibytes_mebibyte="1024"
+factor_kibibytes_gibibyte="1048576"
+
+if	[ "${state_memory_lock}" != "${state_lock_on}"  ] &&
+	[ "${state_memory_lock}" != "${state_lock_off}" ]
+then
+	frobulator.err "Unrecognized memory lock state" "[ ${state_memory_lock} ]"
+
+	exit 1
+fi
 
 # path to a separate mount so models survive a system reinstall/format
 
@@ -222,7 +260,6 @@ directory_settings_lookup="${directory_models}/${name_lookup}"
 directory_config="${HOME}/${name_config}"
 directory_settings_home="${directory_config}/${process}"
 directory_settings_legacy="${HOME}/${name_lookup}"
-file_model="${directory_models}/${prefix_modelfile}${name_assistant}"
 file_override="${directory_systemd}/${service}${suffix_dropin}/${process}${suffix_override}"
 file_udev_power="${directory_udev}/80-${process}-power.rules"
 
@@ -491,6 +528,31 @@ Environment="LLAMA_ARG_FIT_TARGET=512"
 Environment="GGML_OP_OFFLOAD_MIN_BATCH=500"
 FILE
 
+# memory lock - only with 32 GB installed: the locked weights cannot be reclaimed for anything else
+
+memory_value_read "${file_memory}" "${key_memory_total}"
+
+size_memory_total="${value_memory:-0}"
+size_memory_total_gib=$(( size_memory_total / factor_kibibytes_gibibyte ))
+
+if [ "${state_memory_lock}" = "${state_lock_on}" ] &&
+   [ "${size_memory_total}" -lt "${size_memory_minimum}" ]
+then
+	frobulator.wrn "Memory lock needs 32 GB - left off" "[ ${size_memory_total_gib} GiB ]"
+
+	state_memory_lock="${state_lock_off}"
+fi
+
+if [ "${state_memory_lock}" = "${state_lock_on}" ]
+then
+	frobulator.inf "Locking model in memory" "[ ${service} ]"
+
+	cat <<- FILE >> "${file_override}"
+	LimitMEMLOCK=infinity
+	Environment="LLAMA_ARG_LOAD_MODE=${mode_load_lock}"
+	FILE
+fi
+
 # graphics card kept powered - a runtime suspend moves the model out of card memory and it runs from system memory until reloaded
 
 path_device_card="$(readlink -f "${directory_devices_drm}/${file_render_device##*/}/device")"
@@ -530,39 +592,70 @@ ollama show "${model}" > "${sink}" 2>&1
 
 frobulator.complete halt "Local model verification failed" "[ ${model} ]"
 
-# assistant model - same weights, tuned options, kept in memory - settings file kept with the models
+# assistant model - loading it starts the runner the memory lock applies to
 
-frobulator.inf "Creating assistant model" "[ ${name_assistant} // ${model} ]"
+state_assistant="false"
 
-cat <<- FILE > "${file_model}"
-FROM ${model}
-PARAMETER num_thread ${count_threads}
-PARAMETER num_ctx ${size_context}
-PARAMETER num_batch ${size_batch}
-FILE
+ollama show "${name_assistant}" > "${sink}" 2>&1
 
-frobulator.silence "ollama create ${name_assistant} -f ${file_model}"
+status_assistant="${?}"
 
-frobulator.complete halt "Unable to create assistant model" "[ ${name_assistant} ]"
+if [ "${status_assistant}" -eq 0 ]
+then
+	state_assistant="true"
+fi
 
-printf -v payload_load "${format_payload}" "${name_assistant}"
+# memory lock check - the runner only warns when it cannot lock
 
-curl --silent "${url_generate}" --data "${payload_load}" > "${sink}"
+text_memory_lock="${state_memory_lock}"
+
+if [ "${state_memory_lock}" = "${state_lock_on}" ] &&
+   [ "${state_assistant}" = "false" ]
+then
+	text_memory_lock="${state_lock_on}${marker_spc}${marker_hnt}${marker_spc}${text_lock_pending}"
+fi
+
+if [ "${state_assistant}" = "true" ]
+then
+	printf -v payload_load "${format_payload}" "${name_assistant}"
+
+	curl --silent "${url_generate}" --data "${payload_load}" > "${sink}"
+fi
+
+if [ "${state_memory_lock}" = "${state_lock_on}" ] &&
+   [ "${state_assistant}" = "true" ]
+then
+	id_runner="$(pgrep --newest --exact "${name_runner}")"
+
+	memory_value_read "${directory_processes}/${id_runner}/${name_status}" "${key_memory_locked}"
+
+	size_memory_locked="${value_memory:-0}"
+	size_memory_locked_mib=$(( size_memory_locked / factor_kibibytes_mebibyte ))
+
+	if [ -z "${id_runner}" ] || [ "${size_memory_locked}" -eq 0 ]
+	then
+		frobulator.wrn "Model not locked in memory" "[ ${name_runner} ]"
+
+		text_memory_lock="${state_lock_off}"
+	else
+		text_memory_lock="${state_lock_on}${marker_spc}${marker_hnt}${marker_spc}${size_memory_locked_mib} MiB"
+	fi
+fi
 
 frobulator.ntf inf "Offline local ${label} [ '${model}' ]" inf "Model name:            ${name_model}
 Model version:         ${version_model}
 Model size:            ${size_model}
-Assistant model:       ${name_assistant} [ ${count_threads} threads // ${size_context} context // ${size_batch} batch ]
+Memory lock:           ${text_memory_lock}
 Model directory:       ${directory_models}
 Settings directory:    ${directory_settings}
 
 API:                   ${protocol_api}://${address_server}
 
-Run:                   'ada' or 'ollama run ${name_assistant}'
+Assistant model:       '${name_assistant}' is built by ada's installer [ install --model ]
 
-Verify GPU offload:    'ollama ps'.
+Verify GPU offload:    'ollama ps'
 
-Unload from memory:    'ollama stop ${model}'
+Unload from memory:    'ollama stop ${name_assistant}'
 
 Note:
 
