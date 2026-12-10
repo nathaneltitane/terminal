@@ -69,40 +69,29 @@ version="2026-12-10"
 
 # usage ────────────────────────────────────────────────────────────────────────
 
-# set before the help text
-
-name_option_watchdog="watchdog"
-name_option_module="module"
-
 while (( $# ))
 do
 	case "${1}"
 	in
-		-w|--watchdog)
-			option="${name_option_watchdog}"
-		;;
-
 		-m|--module)
-			option="${name_option_module}"
-
-			module="${2}"
+			option_module="${2}"
 
 			shift
 		;;
 
 		-h|--help)
 			echo
-			echo -e "Usage: ./${script} -w | -m [Module] | -h"
+			echo -e "Usage: ./${script} -m [Module] | -h"
 			echo
 			echo -e "Options:"
 			echo
-			echo -e "-w, --watchdog    Blacklist the loaded hardware [w]atchdog module, detected."
+			echo -e "-m, --module    Blacklist the named kernel [m]odule - watchdog finds the loaded hardware watchdog."
 			echo
-			echo -e "-m, --module      Blacklist the named kernel [m]odule."
+			echo -e "                [ watchdog ] [ Default ]"
 			echo
-			echo -e "-h, --help        Show [h]elp and usage information."
+			echo -e "-h, --help      Show [h]elp and usage information."
 			echo
-			echo -e "'${script}'       [ Version // ${version} ]"
+			echo -e "'${script}'     [ Version // ${version} ]"
 			echo
 
 			exit
@@ -117,7 +106,7 @@ do
 
 		*)
 			echo
-			echo -e "Usage: ./${script} -w | -m [Module] | -h"
+			echo -e "Usage: ./${script} -m [Module] | -h"
 			echo
 			echo -e "Unknown option: '${script} ${1}':"
 			echo -e "Type './${script} -h' for help and usage information."
@@ -146,14 +135,9 @@ label_rebuild="rebuild"
 
 # defaults ─────────────────────────────────────────────────────────────────────
 
-# watchdog or a named module - explicit
+# the loaded hardware watchdog unless a module is named
 
-if [ -z "${option}" ]
-then
-	frobulator.err "No option specified" "[ -w | -m [Module] ]"
-
-	exit 1
-fi
+option_module="${option_module:-${name_generic}}"
 
 # functions ────────────────────────────────────────────────────────────────────
 
@@ -181,7 +165,7 @@ list=()
 
 # extract loaded watchdog module
 
-if [ "${option}" = "${name_option_watchdog}" ]
+if [ "${option_module}" = "${name_generic}" ]
 then
 	mapfile -t list_modules < <(lsmod)
 
@@ -200,6 +184,8 @@ then
 	done
 
 	unset list_modules
+else
+	module="${option_module}"
 fi
 
 frobulator.complete
@@ -208,7 +194,7 @@ frobulator.complete
 
 if [ -z "${module}" ]
 then
-	frobulator.err "No module found" "[ ${option} ]"
+	frobulator.err "No module found" "[ ${option_module} ]"
 
 	exit 1
 fi
@@ -223,7 +209,7 @@ path_blacklist="${directory_blacklist}/${name_file_blacklist}"
 
 # display the detected module
 
-frobulator.inf "Module" "[ ${option} // ${label_module} ]"
+frobulator.inf "Module" "[ ${option_module} // ${label_module} ]"
 
 # avoid duplicate blacklist entries
 

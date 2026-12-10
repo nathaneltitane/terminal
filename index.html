@@ -439,7 +439,7 @@
 				<h2 class="section-title">COMMANDS // EVERY UTILITY AND OPTION</h2>
 			</header>
 
-			<p class="lead">The help of all 76 Terminal scripts, read from the scripts themselves: 261 options with their values. The marked letter is the short option. Search them, or pick a group.</p>
+			<p class="lead">The help of all 76 Terminal scripts, read from the scripts themselves: 260 options with their values. The marked letter is the short option. Search them, or pick a group.</p>
 
 			<div class="search-tools">
 				<input id="search" class="search-input" type="search" placeholder="Search commands and options" aria-label="Search commands and options">
@@ -1157,17 +1157,13 @@
 					<div class="command-body">
 						<div class="command-head"><h3 class="command-title">utility-blacklist</h3><span class="command-meta">System // 2026-12-10</span></div>
 						<p class="command-paragraph">Blacklists a kernel module: the loaded hardware watchdog, detected, or one named.</p>
-						<pre class="command-example"><code class="command-example-code">utility-blacklist -w | -m [Module] | -h</code></pre>
-					</div>
-
-					<div class="option">
-						<code class="option-code">-w, --watchdog</code>
-						<p class="option-paragraph">Blacklist the loaded hardware <span class="marker">w</span>atchdog module, detected.</p>
+						<pre class="command-example"><code class="command-example-code">utility-blacklist -m [Module] | -h</code></pre>
 					</div>
 
 					<div class="option">
 						<code class="option-code">-m, --module <span class="argument">[Module]</span></code>
-						<p class="option-paragraph">Blacklist the named kernel <span class="marker">m</span>odule.</p>
+						<p class="option-paragraph">Blacklist the named kernel <span class="marker">m</span>odule - watchdog finds the loaded hardware watchdog.</p>
+						<div class="values"><span class="value">watchdog <i class="value-note">// Default</i></span></div>
 					</div>
 
 					<div class="option">
