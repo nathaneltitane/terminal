@@ -1,0 +1,238 @@
+#!/bin/bash
+
+# dependencies ─────────────────────────────────────────────────────────────────
+
+script="$(basename -- "${BASH_SOURCE[0]}")"
+
+# script arguments for escalation
+
+self_arguments=("${@}")
+
+if [ "${frobulator_loaded}" != "true" ]
+then
+	echo
+	echo "[  >  ] Checking..."
+	echo
+
+	# root through sudo keeps using the user's frobulator
+
+	if [ -n "${SUDO_USER}" ]
+	then
+		USER="${SUDO_USER}"
+		HOME="$(getent passwd "${SUDO_USER}" | cut -d ':' -f 6)"
+	fi
+
+	frobulator="${HOME}/.local/bin/frobulator"
+	frobulator_download="$(mktemp)"
+
+	mkdir -p "${HOME}/.local/bin"
+
+	# latest release - curl or wget - local copy replaced only by a newer one
+
+	curl -s -L -o "${frobulator_download}" get.frbltr.app 2> /dev/null ||
+	wget -q -O "${frobulator_download}" get.frbltr.app 2> /dev/null
+
+	version_online="$(grep -m 1 '^update=' "${frobulator_download}")"
+	version_local="$(grep -m 1 '^update=' "${frobulator}" 2> /dev/null)"
+
+	if [[ "${version_online}" > "${version_local}" ]]
+	then
+		mv -f "${frobulator_download}" "${frobulator}"
+
+		chmod +x "${frobulator}"
+	fi
+
+	rm -f "${frobulator_download}"
+
+	if [ ! -f "${frobulator}" ]
+	then
+		echo "[  !  ] Unable to fetch frobulator ── [ get.frbltr.app ]"
+		echo
+
+		exit 1
+	fi
+
+	source "${frobulator}"
+fi
+
+# superuser ────────────────────────────────────────────────────────────────────
+
+frobulator.escalate
+
+# script ───────────────────────────────────────────────────────────────────────
+
+frobulator.script
+
+# version ──────────────────────────────────────────────────────────────────────
+
+version="2026-12-10"
+
+# usage ────────────────────────────────────────────────────────────────────────
+
+# set before the help text
+
+mode_uninstall="uninstall"
+
+while (( $# ))
+do
+	case "${1}"
+	in
+		-n|--uninstall)
+			option="${mode_uninstall}"
+		;;
+
+		-h|--help)
+			echo
+			echo -e "Usage: ./${script} -n | -h"
+			echo
+			echo -e "Options:"
+			echo
+			echo -e "-n, --uninstall    Remove passwordless sudo - u[n]install."
+			echo
+			echo -e "-h, --help         Show [h]elp and usage information."
+			echo
+			echo -e "'${script}'        [ Version // ${version} ]"
+			echo
+
+			exit
+		;;
+
+		"")
+			# handle empty argument:
+			# use default values specified in script
+
+			:
+		;;
+
+		*)
+			echo
+			echo -e "Usage: ./${script} -n | -h"
+			echo
+			echo -e "Unknown option: '${script} ${1}':"
+			echo -e "Type './${script} -h' for help and usage information."
+			echo
+
+			exit 1
+
+		;;
+
+		esac
+
+	shift
+
+done
+
+# variables ────────────────────────────────────────────────────────────────────
+
+text_sudoers_rule="${SUDO_USER} ALL=(ALL) NOPASSWD: ALL"
+mode_sudoers_file="0440"
+path_sudoers="/etc/sudoers"
+directory_sudoers="/etc/sudoers.d"
+
+# defaults ─────────────────────────────────────────────────────────────────────
+
+# functions ────────────────────────────────────────────────────────────────────
+
+# use to remove passwordless sudo lines from sudoers
+
+intent_sudoers_clean () {
+
+	local line_sudoers="${text_sudoers_rule}"
+	local count_line
+	local file_sudoers_temporary
+	local status_sudoers
+
+	count_line="$(grep --count --line-regexp --fixed-strings "${line_sudoers}" "${path_sudoers}")"
+
+	if [ "${count_line}" -gt 0 ]
+	then
+		file_sudoers_temporary="$(mktemp)"
+
+		grep --invert-match --line-regexp --fixed-strings "${line_sudoers}" "${path_sudoers}" > "${file_sudoers_temporary}"
+
+		visudo -c -q -f "${file_sudoers_temporary}"
+
+		status_sudoers="${?}"
+
+		if [ "${status_sudoers}" -eq 0 ]
+		then
+			cat "${file_sudoers_temporary}" > "${path_sudoers}"
+
+			frobulator.scs "Passwordless sudo line removed" "[ ${path_sudoers} // ${count_line} ]"
+		else
+			frobulator.err "Sudoers check failed - left unchanged" "[ ${path_sudoers} ]"
+		fi
+
+		rm -f "${file_sudoers_temporary}"
+	fi
+
+}
+
+# uninstall ────────────────────────────────────────────────────────────────────
+
+# remove passwordless sudo
+
+if [ "${option}" = "${mode_uninstall}" ]
+then
+	if [ -n "${SUDO_USER}" ]
+	then
+		if [ -f "${directory_sudoers}/${SUDO_USER}" ]
+		then
+			frobulator.delete "${directory_sudoers}" "${SUDO_USER}"
+		fi
+
+		intent_sudoers_clean
+	fi
+
+	frobulator.scs "Uninstalled" "[ ${script} ]"
+
+	exit
+fi
+
+# update ───────────────────────────────────────────────────────────────────────
+
+# frobulator.update
+
+# frobulator.upgrade
+
+# requirements ─────────────────────────────────────────────────────────────────
+
+list=(
+
+)
+
+frobulator.require ${list[@]}
+
+list=()
+
+# configuration ────────────────────────────────────────────────────────────────
+
+if [ -n "${SUDO_USER}" ]
+then
+	# passwordless sudo file
+
+	file_sudoers_temporary="$(mktemp)"
+
+	echo "${text_sudoers_rule}" > "${file_sudoers_temporary}"
+
+	visudo -c -q -f "${file_sudoers_temporary}"
+
+	status_sudoers="${?}"
+
+	if [ "${status_sudoers}" -eq 0 ]
+	then
+		cp "${file_sudoers_temporary}" "${directory_sudoers}/${SUDO_USER}"
+
+		chmod "${mode_sudoers_file}" "${directory_sudoers}/${SUDO_USER}"
+
+		frobulator.scs "Passwordless sudo" "[ ${directory_sudoers}/${SUDO_USER} ]"
+
+		# remove legacy sudoers lines
+
+		intent_sudoers_clean
+	else
+		frobulator.err "Sudoers check failed - left unchanged" "[ ${directory_sudoers}/${SUDO_USER} ]"
+	fi
+
+	rm -f "${file_sudoers_temporary}"
+fi

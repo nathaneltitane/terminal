@@ -1,0 +1,169 @@
+#!/bin/bash
+
+# dependencies ─────────────────────────────────────────────────────────────────
+
+script="$(basename -- "${BASH_SOURCE[0]}")"
+
+# script arguments for escalation
+
+self_arguments=("${@}")
+
+if [ "${frobulator_loaded}" != "true" ]
+then
+	echo
+	echo "[  >  ] Checking..."
+	echo
+
+	# root through sudo keeps using the user's frobulator
+
+	if [ -n "${SUDO_USER}" ]
+	then
+		USER="${SUDO_USER}"
+		HOME="$(getent passwd "${SUDO_USER}" | cut -d ':' -f 6)"
+	fi
+
+	frobulator="${HOME}/.local/bin/frobulator"
+	frobulator_download="$(mktemp)"
+
+	mkdir -p "${HOME}/.local/bin"
+
+	# latest release - curl or wget - local copy replaced only by a newer one
+
+	curl -s -L -o "${frobulator_download}" get.frbltr.app 2> /dev/null ||
+	wget -q -O "${frobulator_download}" get.frbltr.app 2> /dev/null
+
+	version_online="$(grep -m 1 '^update=' "${frobulator_download}")"
+	version_local="$(grep -m 1 '^update=' "${frobulator}" 2> /dev/null)"
+
+	if [[ "${version_online}" > "${version_local}" ]]
+	then
+		mv -f "${frobulator_download}" "${frobulator}"
+
+		chmod +x "${frobulator}"
+	fi
+
+	rm -f "${frobulator_download}"
+
+	if [ ! -f "${frobulator}" ]
+	then
+		echo "[  !  ] Unable to fetch frobulator ── [ get.frbltr.app ]"
+		echo
+
+		exit 1
+	fi
+
+	source "${frobulator}"
+fi
+
+# superuser ────────────────────────────────────────────────────────────────────
+
+frobulator.escalate
+
+# script ───────────────────────────────────────────────────────────────────────
+
+frobulator.script
+
+# version ──────────────────────────────────────────────────────────────────────
+
+version="2026-12-10"
+
+# usage ────────────────────────────────────────────────────────────────────────
+
+while (( $# ))
+do
+	case "${1}"
+	in
+		-h|--help)
+			echo
+			echo -e "Usage: ./${script} -h"
+			echo
+			echo -e "Options:"
+			echo
+			echo -e "-h, --help    Show [h]elp and usage information."
+			echo
+			echo -e "'${script}'   [ Version // ${version} ]"
+			echo
+
+			exit
+		;;
+
+		"")
+			# handle empty argument:
+			# use default values specified in script
+
+			:
+		;;
+
+		*)
+			echo
+			echo -e "Usage: ./${script} -h"
+			echo
+			echo -e "Unknown option: '${script} ${1}':"
+			echo -e "Type './${script} -h' for help and usage information."
+			echo
+
+			exit 1
+
+		;;
+
+		esac
+
+	shift
+
+done
+
+# variables ────────────────────────────────────────────────────────────────────
+
+label_setting_up="Setting up"
+pattern_desktop_kde="[kK][dD][eE]"
+name_environment="${XDG_CURRENT_DESKTOP}"
+directory_systemd_user="/etc/systemd/user"
+name_service_indexer="kde-baloo.service"
+suffix_dropin=".d"
+name_dropin_indexer="idle.conf"
+directory_dropin_indexer="${directory_systemd_user}/${name_service_indexer}${suffix_dropin}"
+memory_indexer="1000M"
+
+# defaults ─────────────────────────────────────────────────────────────────────
+
+# functions ────────────────────────────────────────────────────────────────────
+
+# update ───────────────────────────────────────────────────────────────────────
+
+# frobulator.update
+
+# frobulator.upgrade
+
+# requirements ─────────────────────────────────────────────────────────────────
+
+list=(
+
+)
+
+frobulator.require ${list[@]}
+
+list=()
+
+# configuration ────────────────────────────────────────────────────────────────
+
+if [[ "${name_environment}" = ${pattern_desktop_kde} ]]
+then
+	frobulator.inf "${label_setting_up}" "[ ${script} ]"
+
+	# processor and disk only when nothing else wants them, memory reclaimed first so it never pushes a loaded model out
+
+	content_indexer=$(cat <<- FILE
+	[Service]
+	CPUSchedulingPolicy=idle
+	IOSchedulingClass=idle
+	Nice=19
+	MemoryHigh=${memory_indexer}
+	FILE
+	)
+
+	frobulator.directory "${directory_systemd_user}" "${name_service_indexer}${suffix_dropin}"
+
+	frobulator.write write "${content_indexer}" "${directory_dropin_indexer}" "${name_dropin_indexer}"
+
+	frobulator.scs 'Done'
+fi

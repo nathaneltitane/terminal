@@ -1,0 +1,302 @@
+#!/bin/bash
+
+# dependencies ─────────────────────────────────────────────────────────────────
+
+script="$(basename -- "${BASH_SOURCE[0]}")"
+
+# script arguments for escalation
+
+self_arguments=("${@}")
+
+if [ "${frobulator_loaded}" != "true" ]
+then
+	echo
+	echo "[  >  ] Checking..."
+	echo
+
+	# root through sudo keeps using the user's frobulator
+
+	if [ -n "${SUDO_USER}" ]
+	then
+		USER="${SUDO_USER}"
+		HOME="$(getent passwd "${SUDO_USER}" | cut -d ':' -f 6)"
+	fi
+
+	frobulator="${HOME}/.local/bin/frobulator"
+	frobulator_download="$(mktemp)"
+
+	mkdir -p "${HOME}/.local/bin"
+
+	# latest release - curl or wget - local copy replaced only by a newer one
+
+	curl -s -L -o "${frobulator_download}" get.frbltr.app 2> /dev/null ||
+	wget -q -O "${frobulator_download}" get.frbltr.app 2> /dev/null
+
+	version_online="$(grep -m 1 '^update=' "${frobulator_download}")"
+	version_local="$(grep -m 1 '^update=' "${frobulator}" 2> /dev/null)"
+
+	if [[ "${version_online}" > "${version_local}" ]]
+	then
+		mv -f "${frobulator_download}" "${frobulator}"
+
+		chmod +x "${frobulator}"
+	fi
+
+	rm -f "${frobulator_download}"
+
+	if [ ! -f "${frobulator}" ]
+	then
+		echo "[  !  ] Unable to fetch frobulator ── [ get.frbltr.app ]"
+		echo
+
+		exit 1
+	fi
+
+	source "${frobulator}"
+fi
+
+# superuser ────────────────────────────────────────────────────────────────────
+
+frobulator.escalate required
+
+# script ───────────────────────────────────────────────────────────────────────
+
+frobulator.script
+
+# version ──────────────────────────────────────────────────────────────────────
+
+version="2026-12-10"
+
+# usage ────────────────────────────────────────────────────────────────────────
+
+# set before the help text
+
+mode_uninstall="uninstall"
+
+while (( $# ))
+do
+	case "${1}"
+	in
+		-t|--type)
+			state_type="true"
+
+			option_type="${2}"
+
+			shift
+		;;
+
+		-n|--uninstall)
+			option="${mode_uninstall}"
+		;;
+
+		-h|--help)
+			echo
+			echo -e "Usage: ./${script} -t [Type] | -n | -h"
+			echo
+			echo -e "Options:"
+			echo
+			echo -e "-t, --type         Set up storage of one [t]ype only - every type found without it."
+			echo
+			echo -e "                   [ wsl ]"
+			echo -e "                   [ chromeos ]"
+			echo -e "                   [ android ]"
+			echo -e "                   [ removable ]"
+			echo
+			echo -e "-n, --uninstall    Remove the storage links - u[n]install."
+			echo
+			echo -e "-h, --help         Show [h]elp and usage information."
+			echo
+			echo -e "'${script}'        [ Version // ${version} ]"
+			echo
+
+			exit
+		;;
+
+		"")
+			# handle empty argument:
+			# use default values specified in script
+
+			:
+		;;
+
+		*)
+			echo
+			echo -e "Usage: ./${script} -t [Type] | -n | -h"
+			echo
+			echo -e "Unknown option: '${script} ${1}':"
+			echo -e "Type './${script} -h' for help and usage information."
+			echo
+
+			exit 1
+
+		;;
+
+		esac
+
+	shift
+
+done
+
+# variables ────────────────────────────────────────────────────────────────────
+
+storage_wsl="wsl"
+storage_chromeos="chromeos"
+storage_android="android"
+storage_removable="removable"
+name_user_sudo="${SUDO_USER:-${USER}}"
+directory_mnt="/mnt"
+directory_media="/media"
+directory_chromeos="${directory_mnt}/chromeos"
+directory_google="/opt/google"
+directory_android_container="${directory_google}/containers/android"
+directory_android_media="${directory_android_container}/rootfs/android-data/data/media"
+
+# defaults ─────────────────────────────────────────────────────────────────────
+
+if [ "${state_type}" = "true" ]
+then
+	if	[ "${option_type}" != "${storage_wsl}"       ] &&
+		[ "${option_type}" != "${storage_chromeos}"  ] &&
+		[ "${option_type}" != "${storage_android}"   ] &&
+		[ "${option_type}" != "${storage_removable}" ]
+	then
+		frobulator.err "Unrecognized storage type" "[ ${option_type} ]"
+
+		exit 1
+	fi
+fi
+
+# functions ────────────────────────────────────────────────────────────────────
+
+# uninstall ────────────────────────────────────────────────────────────────────
+
+# remove the storage links
+
+if [ "${option}" = "${mode_uninstall}" ]
+then
+	# storage links
+
+	for path_link in "${directory_media}"/* "${HOME}/Downloads"
+	do
+		if [ ! -L "${path_link}" ]
+		then
+			continue
+		fi
+
+		target_link="$(readlink "${path_link}")"
+
+		if [[ "${target_link}" == "${directory_mnt}/"* ]] ||
+		   [[ "${target_link}" == "${directory_google}/"* ]] ||
+		   [[ "${target_link}" == "${directory_media}/${name_user_sudo}/"* ]]
+		then
+			frobulator.delete "${path_link%/*}" "${path_link##*/}"
+		fi
+	done
+
+	frobulator.scs "Uninstalled" "[ ${script} ]"
+
+	exit
+fi
+
+# update ───────────────────────────────────────────────────────────────────────
+
+# frobulator.update
+
+# frobulator.upgrade
+
+# requirements ─────────────────────────────────────────────────────────────────
+
+list=(
+
+)
+
+frobulator.require ${list[@]}
+
+list=()
+
+# configuration ────────────────────────────────────────────────────────────────
+
+# windows subsystem for linux
+
+if [ -z "${option_type}" ] ||
+   [ "${option_type}" = "${storage_wsl}" ]
+then
+	if [ -n "${WSL_DISTRO_NAME}" ]
+	then
+		frobulator.link "${directory_mnt}" "${directory_media}" y internal
+		frobulator.link "${directory_mnt}" "${directory_media}" z external
+	fi
+fi
+
+# linux subsystem for chromeos
+
+if [ -z "${option_type}" ] ||
+   [ "${option_type}" = "${storage_chromeos}" ]
+then
+	if [ -d "${directory_chromeos}" ]
+	then
+		if [ -d "${directory_chromeos}/GoogleDrive" ]
+		then
+			frobulator.link "${directory_chromeos}" "${directory_media}" GoogleDrive Drive
+		fi
+
+		if [ -d "${directory_chromeos}/MyFiles" ]
+		then
+			frobulator.link "${directory_chromeos}/MyFiles" "${HOME}" Downloads Downloads
+		fi
+
+		if [ -d "${directory_chromeos}/${storage_removable}" ]
+		then
+			frobulator.link "${directory_chromeos}/${storage_removable}" "${directory_media}" Internal Internal
+			frobulator.link "${directory_chromeos}/${storage_removable}" "${directory_media}" External External
+		fi
+
+	fi
+fi
+
+# android subsystem for chrome os
+
+if [ -z "${option_type}" ] ||
+   [ "${option_type}" = "${storage_android}" ]
+then
+	if [ -d "${directory_android_container}" ]
+	then
+		if [ -d "${directory_android_media}" ]
+		then
+			frobulator.link "${directory_android_media}" "${directory_media}" 0 Android
+		fi
+
+	fi
+fi
+
+# removable
+
+if [ -z "${option_type}" ] ||
+   [ "${option_type}" = "${storage_removable}" ]
+then
+	if [ -d "${directory_media}/${USER}"/* ]
+	then
+		for directory in "${directory_media}/${USER}"/*
+		do
+			frobulator.inf "Removable storage found" "[ ${directory}]"
+
+			list+=(
+				"${directory}"
+			)
+		done
+
+		unset directory
+
+		for item in ${list[@]}
+		do
+			directory=${item##*/}
+
+			if [ -d "${directory_android_media}" ]
+			then
+				frobulator.link "${directory_media}/${USER}" "${directory_media}" "${directory}"
+			fi
+		done
+	fi
+
+	list=()
+fi

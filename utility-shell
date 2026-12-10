@@ -1,0 +1,379 @@
+#!/bin/bash
+
+# dependencies ─────────────────────────────────────────────────────────────────
+
+script="$(basename -- "${BASH_SOURCE[0]}")"
+
+# script arguments for escalation
+
+self_arguments=("${@}")
+
+if [ "${frobulator_loaded}" != "true" ]
+then
+	echo
+	echo "[  >  ] Checking..."
+	echo
+
+	# root through sudo keeps using the user's frobulator
+
+	if [ -n "${SUDO_USER}" ]
+	then
+		USER="${SUDO_USER}"
+		HOME="$(getent passwd "${SUDO_USER}" | cut -d ':' -f 6)"
+	fi
+
+	frobulator="${HOME}/.local/bin/frobulator"
+	frobulator_download="$(mktemp)"
+
+	mkdir -p "${HOME}/.local/bin"
+
+	# latest release - curl or wget - local copy replaced only by a newer one
+
+	curl -s -L -o "${frobulator_download}" get.frbltr.app 2> /dev/null ||
+	wget -q -O "${frobulator_download}" get.frbltr.app 2> /dev/null
+
+	version_online="$(grep -m 1 '^update=' "${frobulator_download}")"
+	version_local="$(grep -m 1 '^update=' "${frobulator}" 2> /dev/null)"
+
+	if [[ "${version_online}" > "${version_local}" ]]
+	then
+		mv -f "${frobulator_download}" "${frobulator}"
+
+		chmod +x "${frobulator}"
+	fi
+
+	rm -f "${frobulator_download}"
+
+	if [ ! -f "${frobulator}" ]
+	then
+		echo "[  !  ] Unable to fetch frobulator ── [ get.frbltr.app ]"
+		echo
+
+		exit 1
+	fi
+
+	source "${frobulator}"
+fi
+
+# superuser ────────────────────────────────────────────────────────────────────
+
+frobulator.escalate
+
+# script ───────────────────────────────────────────────────────────────────────
+
+frobulator.script
+
+# version ──────────────────────────────────────────────────────────────────────
+
+version="2026-12-10"
+
+# usage ────────────────────────────────────────────────────────────────────────
+
+# set before the help text
+
+mode_uninstall="uninstall"
+
+while (( $# ))
+do
+	case "${1}"
+	in
+		-n|--uninstall)
+			option="${mode_uninstall}"
+		;;
+
+		-h|--help)
+			echo
+			echo -e "Usage: ./${script} -n | -h"
+			echo
+			echo -e "Options:"
+			echo
+			echo -e "-n, --uninstall    Remove the shell files, functions and links - u[n]install."
+			echo
+			echo -e "-h, --help         Show [h]elp and usage information."
+			echo
+			echo -e "'${script}'        [ Version // ${version} ]"
+			echo
+
+			exit
+		;;
+
+		"")
+			# handle empty argument:
+			# use default values specified in script
+
+			:
+		;;
+
+		*)
+			echo
+			echo -e "Usage: ./${script} -n | -h"
+			echo
+			echo -e "Unknown option: '${script} ${1}':"
+			echo -e "Type './${script} -h' for help and usage information."
+			echo
+
+			exit 1
+
+		;;
+
+		esac
+
+	shift
+
+done
+
+# variables ────────────────────────────────────────────────────────────────────
+
+name_root="root"
+delimiter_passwd=":"
+field_passwd_home="6"
+label_setting_up="Setting up"
+name_run="run"
+name_bashrc=".bashrc"
+prefix_function_file="bash-function-"
+repository_terminal="nathaneltitane/terminal"
+mode_shell_files="777"
+path_skel_bashrc="/etc/skel/.bashrc"
+name_bin_relative=".local/bin"
+directory_bin="${HOME}/${name_bin_relative}"
+url_terminal="get.trmnl.me"
+
+# defaults ─────────────────────────────────────────────────────────────────────
+
+# functions ────────────────────────────────────────────────────────────────────
+
+# uninstall ────────────────────────────────────────────────────────────────────
+
+# remove the shell files and links
+
+if [ "${option}" = "${mode_uninstall}" ]
+then
+	# user and superuser homes
+
+	directory_home_root="$(getent passwd "${name_root}" | cut --delimiter="${delimiter_passwd}" --fields="${field_passwd_home}")"
+
+	list_homes=("${HOME}")
+
+	if [ -n "${directory_home_root}" ] &&
+	   [ "${directory_home_root}" != "${HOME}" ]
+	then
+		list_homes+=("${directory_home_root}")
+	fi
+
+	# setup links
+
+	list_links=(
+		.bash_aliases
+		.bashrc
+		.bash_configuration
+		.bash_functions
+		.bash_login
+		.bash_logout
+		.bash_profile
+	)
+
+	for directory_home in "${list_homes[@]}"
+	do
+		state_link_shell="false"
+
+		if [ -L "${directory_home}/${name_bashrc}" ]
+		then
+			state_link_shell="true"
+		fi
+
+		for name_link in "${list_links[@]}"
+		do
+			if [ -L "${directory_home}/${name_link}" ]
+			then
+				frobulator.delete "${directory_home}" "${name_link}"
+			fi
+		done
+
+		# restore default bashrc
+
+		if [ "${state_link_shell}" = "true" ] &&
+		   [ -f "${path_skel_bashrc}" ]
+		then
+			cp "${path_skel_bashrc}" "${directory_home}/${name_bashrc}"
+
+			chown --reference="${directory_home}" "${directory_home}/${name_bashrc}"
+
+			frobulator.inf "Default shell configuration restored" "[ ${directory_home}/${name_bashrc} ]"
+		fi
+	done
+
+	# shell files and functions
+
+	list_files_shell=(
+		bash-aliases
+		bash-configuration
+		bash-functions
+		bash-login
+		bash-logout
+		bash-profile
+		"${name_run}"
+		utility-command-run
+	)
+
+	# function links to run
+
+	for path_link in "${directory_bin}"/*
+	do
+		# ahead of run itself
+
+		if [ -L "${path_link}" ] &&
+		   [ "${path_link##*/}" != "${name_run}" ] &&
+		   [ "${path_link}" -ef "${directory_bin}/${name_run}" ]
+		then
+			list_files_shell=("${path_link##*/}" "${list_files_shell[@]}")
+		fi
+	done
+
+	for path_function in "${directory_bin}/${prefix_function_file}"*
+	do
+		if [ -e "${path_function}" ]
+		then
+			list_files_shell+=("${path_function##*/}")
+		fi
+	done
+
+	for name_file in "${list_files_shell[@]}"
+	do
+		if [ -e "${directory_bin}/${name_file}" ]
+		then
+			frobulator.delete "${directory_bin}" "${name_file}"
+		fi
+	done
+
+	frobulator.scs "Uninstalled" "[ ${script} ]"
+
+	exit
+fi
+
+# update ───────────────────────────────────────────────────────────────────────
+
+# frobulator.update
+
+# frobulator.upgrade
+
+# requirements ─────────────────────────────────────────────────────────────────
+
+list=(
+
+)
+
+frobulator.require ${list[@]}
+
+list=()
+
+# configuration ────────────────────────────────────────────────────────────────
+
+frobulator.inf "${label_setting_up}" "[ ${script} ]"
+
+frobulator.directory "${HOME}" "${name_bin_relative}"
+
+list+=(
+	bash-aliases
+	bash-configuration
+	bash-functions
+	bash-login
+	bash-logout
+	bash-profile
+	utility-command-run
+)
+
+# one file per function - loaded by bash-functions: names listed from the repository
+
+frobulator.repository "${repository_terminal}" "${prefix_function_file}"
+
+list+=("${frobulator_return[@]}")
+
+# own copy for ownership fix
+
+list_files_shell=("${list[@]}")
+
+frobulator.download "${url_terminal}" "${directory_bin}" ${list[@]}
+
+# run command name
+
+frobulator.link "${directory_bin}" "${directory_bin}" utility-command-run "${name_run}"
+
+frobulator.link "${directory_bin}"   "${HOME}"                bash-aliases       .bash_aliases
+frobulator.link "${directory_bin}"   "${HOME}"                bash-configuration .bashrc
+frobulator.link "${directory_bin}"   "${HOME}"                bash-configuration .bash_configuration
+frobulator.link "${directory_bin}"   "${HOME}"                bash-functions     .bash_functions
+frobulator.link "${directory_bin}"   "${HOME}"                bash-login         .bash_login
+frobulator.link "${directory_bin}"   "${HOME}"                bash-logout        .bash_logout
+frobulator.link "${directory_bin}"   "${HOME}"                bash-profile       .bash_profile
+
+# superuser home
+
+directory_home_root="$(getent passwd "${name_root}" | cut --delimiter="${delimiter_passwd}" --fields="${field_passwd_home}")"
+
+frobulator.link "${directory_bin}"   "${directory_home_root}" bash-aliases       .bash_aliases
+frobulator.link "${directory_bin}"   "${directory_home_root}" bash-configuration .bashrc
+frobulator.link "${directory_bin}"   "${directory_home_root}" bash-configuration .bash_configuration
+frobulator.link "${directory_bin}"   "${directory_home_root}" bash-functions     .bash_functions
+frobulator.link "${directory_bin}"   "${directory_home_root}" bash-login         .bash_login
+frobulator.link "${directory_bin}"   "${directory_home_root}" bash-logout        .bash_logout
+frobulator.link "${directory_bin}"   "${directory_home_root}" bash-profile       .bash_profile
+
+# files back to user
+
+if [ "${EUID}" -eq 0 ] &&
+   [ -n "${SUDO_USER}" ]
+then
+	for item in "${list_files_shell[@]}"
+	do
+		chown "${SUDO_USER}":"${SUDO_USER}" "${directory_bin}/${item}"
+
+		chmod "${script}" "${directory_bin}/${item}"
+	done
+fi
+
+# function names as links to run
+
+list_functions_shell=(
+	command-correct
+)
+
+for item in "${list_files_shell[@]}"
+do
+	if [[ "${item}" != "${prefix_function_file}"* ]]
+	then
+		continue
+	fi
+
+	name_link="${item#"${prefix_function_file}"}"
+
+	# shell only functions get no link
+
+	if [[ " ${list_functions_shell[*]} " == *" ${name_link} "* ]]
+	then
+		continue
+	fi
+
+	path_command="$(type -P "${name_link}")"
+
+	# real commands keep their name
+
+	if [ -n "${path_command}" ] &&
+	   [ "${path_command}" != "${directory_bin}/${name_link}" ]
+	then
+		continue
+	fi
+
+	ln -sfn "${name_run}" "${directory_bin}/${name_link}"
+
+	if [ "${EUID}" -eq 0 ] &&
+	   [ -n "${SUDO_USER}" ]
+	then
+		chown -h "${SUDO_USER}":"${SUDO_USER}" "${directory_bin}/${name_link}"
+	fi
+done
+
+unset name_link path_command list_functions_shell
+
+list_files_shell=()
+
+list=()

@@ -1,0 +1,490 @@
+#!/bin/bash
+
+# dependencies ─────────────────────────────────────────────────────────────────
+
+script="$(basename -- "${BASH_SOURCE[0]}")"
+
+# script arguments for escalation
+
+self_arguments=("${@}")
+
+if [ "${frobulator_loaded}" != "true" ]
+then
+	echo
+	echo "[  >  ] Checking..."
+	echo
+
+	# root through sudo keeps using the user's frobulator
+
+	if [ -n "${SUDO_USER}" ]
+	then
+		USER="${SUDO_USER}"
+		HOME="$(getent passwd "${SUDO_USER}" | cut -d ':' -f 6)"
+	fi
+
+	frobulator="${HOME}/.local/bin/frobulator"
+	frobulator_download="$(mktemp)"
+
+	mkdir -p "${HOME}/.local/bin"
+
+	# latest release - curl or wget - local copy replaced only by a newer one
+
+	curl -s -L -o "${frobulator_download}" get.frbltr.app 2> /dev/null ||
+	wget -q -O "${frobulator_download}" get.frbltr.app 2> /dev/null
+
+	version_online="$(grep -m 1 '^update=' "${frobulator_download}")"
+	version_local="$(grep -m 1 '^update=' "${frobulator}" 2> /dev/null)"
+
+	if [[ "${version_online}" > "${version_local}" ]]
+	then
+		mv -f "${frobulator_download}" "${frobulator}"
+
+		chmod +x "${frobulator}"
+	fi
+
+	rm -f "${frobulator_download}"
+
+	if [ ! -f "${frobulator}" ]
+	then
+		echo "[  !  ] Unable to fetch frobulator ── [ get.frbltr.app ]"
+		echo
+
+		exit 1
+	fi
+
+	source "${frobulator}"
+fi
+
+# superuser ────────────────────────────────────────────────────────────────────
+
+frobulator.escalate
+
+# script ───────────────────────────────────────────────────────────────────────
+
+frobulator.script
+
+# version ──────────────────────────────────────────────────────────────────────
+
+version="2026-12-10"
+
+# usage ────────────────────────────────────────────────────────────────────────
+
+while (( $# ))
+do
+	case "${1}"
+	in
+		-h|--help)
+			echo
+			echo -e "Usage: ./${script} -h"
+			echo
+			echo -e "Options:"
+			echo
+			echo -e "-h, --help    Show [h]elp and usage information."
+			echo
+			echo -e "'${script}'   [ Version // ${version} ]"
+			echo
+
+			exit
+		;;
+
+		"")
+			# handle empty argument:
+			# use default values specified in script
+
+			:
+		;;
+
+		*)
+			echo
+			echo -e "Usage: ./${script} -h"
+			echo
+			echo -e "Unknown option: '${script} ${1}':"
+			echo -e "Type './${script} -h' for help and usage information."
+			echo
+
+			exit 1
+
+		;;
+
+		esac
+
+	shift
+
+done
+
+# variables ────────────────────────────────────────────────────────────────────
+
+name_user_sudo="${SUDO_USER:-${USER}}"
+delimiter_passwd=":"
+format_line='%s\n'
+path_fstab="/etc/fstab"
+path_fstab_backup="/etc/fstab.backup"
+path_passwd="/etc/passwd"
+path_mounts="/proc/mounts"
+directory_udev="/run/udev/data"
+directory_block="/sys/class/block"
+directory_device="/dev"
+directory_label="/dev/disk/by-label"
+
+# defaults ─────────────────────────────────────────────────────────────────────
+
+# functions ────────────────────────────────────────────────────────────────────
+
+# use to align fstab columns
+
+intent_fstab_align () {
+
+	local file_fstab="${1}"
+	local index_field
+	local line_fstab
+	local list_field
+	local list_fstab
+	local line_aligned
+	local pattern_header='^#[[:space:]]*<?file system>?'
+	local pattern_skipped='^[[:space:]]*(#|$)'
+	local format_header='%-*s   %-*s   %-*s   %-*s   %s'
+	local format_entry='%-*s   %-*s   %-*s   %-*s   %s %s'
+	local label_dump_pass="dump pass"
+	local value_options_default="defaults"
+	local state_header="false"
+
+	local list_header=(
+		"# file system"
+		"mount point"
+		"type"
+		"options"
+	)
+
+	local list_width=(
+		0
+		0
+		0
+		0
+	)
+
+	mapfile -t list_fstab < "${file_fstab}"
+
+	# longest entry per column
+
+	for line_fstab in "${list_fstab[@]}"
+	do
+		if [[ "${line_fstab}" =~ ${pattern_header} ]]
+		then
+			state_header="true"
+		fi
+
+		if [[ "${line_fstab}" =~ ${pattern_skipped} ]]
+		then
+			continue
+		fi
+
+		read -r -a list_field <<< "${line_fstab}"
+
+		for index_field in 0 1 2 3
+		do
+			if [ "${#list_field[${index_field}]}" -gt "${list_width[${index_field}]}" ]
+			then
+				list_width[${index_field}]="${#list_field[${index_field}]}"
+			fi
+		done
+	done
+
+	# header labels count too
+
+	if [ "${state_header}" = "true" ]
+	then
+		for index_field in 0 1 2 3
+		do
+			if [ "${#list_header[${index_field}]}" -gt "${list_width[${index_field}]}" ]
+			then
+				list_width[${index_field}]="${#list_header[${index_field}]}"
+			fi
+		done
+	fi
+
+	for line_fstab in "${list_fstab[@]}"
+	do
+		# header to column widths
+
+		if [[ "${line_fstab}" =~ ${pattern_header} ]]
+		then
+			printf -v line_aligned "${format_header}"	\
+				"${list_width[0]}" "${list_header[0]}"	\
+				"${list_width[1]}" "${list_header[1]}"	\
+				"${list_width[2]}" "${list_header[2]}"	\
+				"${list_width[3]}" "${list_header[3]}"	\
+				"${label_dump_pass}"
+
+			printf "${format_line}" "${line_aligned}"
+
+			continue
+		fi
+
+		# keep comments and blank lines
+
+		if [[ "${line_fstab}" =~ ${pattern_skipped} ]]
+		then
+			printf "${format_line}" "${line_fstab}"
+
+			continue
+		fi
+
+		read -r -a list_field <<< "${line_fstab}"
+
+		printf -v line_aligned "${format_entry}"	\
+			"${list_width[0]}" "${list_field[0]}"	\
+			"${list_width[1]}" "${list_field[1]}"	\
+			"${list_width[2]}" "${list_field[2]}"	\
+			"${list_width[3]}" "${list_field[3]:-${value_options_default}}"	\
+			"${list_field[4]:-0}" "${list_field[5]:-0}"
+
+		printf "${format_line}" "${line_aligned}"
+	done > "${file_fstab}"
+}
+
+# use to mount labeled drive at boot
+
+intent_fstab_entry () {
+
+	local label_drive="${1}"
+	local directory_mount="${2}"
+	local device_drive="${directory_label}/${1}"
+	local name_user="${name_user_sudo}"
+
+	local device_block
+	local entry_fstab
+	local field_device
+	local field_mount
+	local file_fstab_temporary
+	local file_udev
+	local id_device
+	local id_group
+	local id_user
+	local line_fstab
+	local line_udev
+	local list_fstab
+	local list_keep=()
+	local list_udev
+	local name_entry
+	local options_mount
+	local options_windows
+	local state_block
+	local status_fstab
+	local type_drive
+	local uuid_drive
+	local prefix_udev_type
+	local prefix_udev_uuid
+	local prefix_fstab_uuid
+	local prefix_fstab_label
+	local pattern_type_windows
+	local name_device_number
+
+	prefix_udev_type="E:ID_FS_TYPE="
+	prefix_udev_uuid="E:ID_FS_UUID="
+	prefix_fstab_uuid="UUID="
+	prefix_fstab_label="LABEL="
+	pattern_type_windows="^(exfat|vfat|ntfs|ntfs3)$"
+	name_device_number="dev"
+	options_mount="users,exec,nofail,x-mount.mkdir,x-systemd.device-timeout=5s"
+	options_windows="fmask=0022,dmask=0022,iocharset=utf8"
+	state_block="false"
+
+	if [ ! -e "${device_drive}" ]
+	then
+		frobulator.wrn "Drive not connected" "[ ${label_drive} ]"
+
+		return
+	fi
+
+	# block device behind label
+
+	for device_block in "${directory_block}"/*
+	do
+		if [ "${directory_device}/${device_block##*/}" -ef "${device_drive}" ]
+		then
+			state_block="true"
+
+			break
+		fi
+	done
+
+	if [ "${state_block}" = "true" ]
+	then
+		id_device="$(< "${device_block}/${name_device_number}")"
+
+		file_udev="${directory_udev}/b${id_device}"
+	fi
+
+	if [ "${state_block}" != "true" ] ||
+	   [ ! -f "${file_udev}" ]
+	then
+		frobulator.err "Drive details not found" "[ ${label_drive} ]"
+
+		return 1
+	fi
+
+	# filesystem from udev database
+
+	mapfile -t list_udev < "${file_udev}"
+
+	for line_udev in "${list_udev[@]}"
+	do
+		if [[ "${line_udev}" == "${prefix_udev_type}"* ]]
+		then
+			type_drive="${line_udev#"${prefix_udev_type}"}"
+
+		elif [[ "${line_udev}" == "${prefix_udev_uuid}"* ]]
+		then
+			uuid_drive="${line_udev#"${prefix_udev_uuid}"}"
+		fi
+	done
+
+	# ownership for windows filesystems
+
+	if [[ "${type_drive}" =~ ${pattern_type_windows} ]]
+	then
+		while IFS="${delimiter_passwd}" read -r name_entry _ id_user id_group _
+		do
+			if [ "${name_entry}" = "${name_user}" ]
+			then
+				break
+			fi
+		done < "${path_passwd}"
+
+		options_mount+=",uid=${id_user},gid=${id_group},${options_windows}"
+	fi
+
+	entry_fstab="${prefix_fstab_uuid}${uuid_drive} ${directory_mount} ${type_drive} ${options_mount} 0 0"
+
+	# replace previous entry
+
+	mapfile -t list_fstab < "${path_fstab}"
+
+	for line_fstab in "${list_fstab[@]}"
+	do
+		read -r field_device field_mount _ <<< "${line_fstab}"
+
+		if [ "${field_mount}" = "${directory_mount}" ] ||
+		   [ "${field_device}" = "${prefix_fstab_uuid}${uuid_drive}" ] ||
+		   [ "${field_device}" = "${prefix_fstab_label}${label_drive}" ]
+		then
+			continue
+		fi
+
+		list_keep+=("${line_fstab}")
+	done
+
+	list_keep+=("${entry_fstab}")
+
+	# new mount point only
+
+	if [ ! -d "${directory_mount}" ]
+	then
+		frobulator.directory "${directory_mount%/*}" "${directory_mount##*/}"
+	fi
+
+	# validate before replacing
+
+	file_fstab_temporary="$(mktemp)"
+
+	printf "${format_line}" "${list_keep[@]}" > "${file_fstab_temporary}"
+
+	intent_fstab_align "${file_fstab_temporary}"
+
+	findmnt --verify --tab-file "${file_fstab_temporary}" > "${sink}" 2>&1
+
+	status_fstab="${?}"
+
+	if [ "${status_fstab}" -eq 0 ]
+	then
+		# original kept once per run
+
+		if [ "${state_fstab_backup}" != "true" ]
+		then
+			cp "${path_fstab}" "${path_fstab_backup}"
+
+			state_fstab_backup="true"
+		fi
+
+		cat "${file_fstab_temporary}" > "${path_fstab}"
+
+		frobulator.scs "Drive mounted at boot" "[ ${label_drive} // ${directory_mount} ]"
+	else
+		frobulator.err "Fstab check failed - left unchanged" "[ ${label_drive} ]"
+	fi
+
+	rm -f "${file_fstab_temporary}"
+}
+
+# update ───────────────────────────────────────────────────────────────────────
+
+# frobulator.update
+
+# frobulator.upgrade
+
+# requirements ─────────────────────────────────────────────────────────────────
+
+list=(
+
+)
+
+frobulator.require ${list[@]}
+
+list=()
+
+# configuration ────────────────────────────────────────────────────────────────
+
+if [ -f "${path_fstab}" ] &&
+   [ -d "${directory_udev}" ]
+then
+	list_mounts=(
+		internal
+		/media/internal
+		external
+		/media/external
+	)
+
+	# mount points first for fstab check
+
+	for (( index_mount = 0 ; index_mount < ${#list_mounts[@]} ; index_mount += 2 ))
+	do
+		directory_mount="${list_mounts[$(( index_mount + 1 ))]}"
+
+		if [ -e "${directory_label}/${list_mounts[${index_mount}]}" ] &&
+		   [ ! -d "${directory_mount}" ]
+		then
+			frobulator.directory "${directory_mount%/*}" "${directory_mount##*/}"
+		fi
+	done
+
+	for (( index_mount = 0 ; index_mount < ${#list_mounts[@]} ; index_mount += 2 ))
+	do
+		intent_fstab_entry "${list_mounts[${index_mount}]}" "${list_mounts[$(( index_mount + 1 ))]}"
+	done
+
+	# systemctl command path - empty if not installed
+
+	path_systemctl="$(command -v systemctl)"
+
+	if [ -n "${path_systemctl}" ]
+	then
+		systemctl daemon-reload
+	fi
+
+	# mount now if missing
+
+	for (( index_mount = 1 ; index_mount < ${#list_mounts[@]} ; index_mount += 2 ))
+	do
+		directory_mount="${list_mounts[${index_mount}]}"
+
+		content_mounts="$(< "${path_mounts}")"
+
+		if [[ "${content_mounts}" != *" ${directory_mount} "* ]] &&
+		   [ -d "${directory_mount}" ]
+		then
+			mount "${directory_mount}" > "${sink}" 2>&1
+		fi
+	done
+
+	unset directory_mount index_mount list_mounts path_systemctl content_mounts
+fi

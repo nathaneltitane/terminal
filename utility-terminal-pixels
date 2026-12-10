@@ -65,7 +65,7 @@ frobulator.script
 
 # version ──────────────────────────────────────────────────────────────────────
 
-version="2026-10-04"
+version="2026-12-10"
 
 # usage ────────────────────────────────────────────────────────────────────────
 
@@ -237,6 +237,15 @@ then
 fi
 
 # functions ────────────────────────────────────────────────────────────────────
+
+image_fetch () {
+
+	# image from the web as base64 - curl status, not base64
+
+	curl --fail --silent --location "${1}" | base64 --wrap=0
+
+	return "${PIPESTATUS[0]}"
+}
 
 image_osc () {
 
@@ -521,9 +530,7 @@ then
 
 elif [[ "${source_image}" =~ ${pattern_url} ]]
 then
-	# curl status, not base64
-
-	content_base64="$(curl --fail --silent --location "${source_image}" | base64 --wrap=0; exit "${PIPESTATUS[0]}")"
+	content_base64="$(image_fetch "${source_image}")"
 
 	frobulator.complete halt "Could not retrieve image" "[ ${source_image} ]"
 

@@ -71,105 +71,91 @@ version="2026-12-10"
 
 # set before the help text
 
-mode_python="python"
-mode_pipx="pipx"
-mode_mounts="mounts"
-mode_files="files"
-mode_home="home"
-mode_git="git"
-mode_shell="shell"
-mode_superuser="superuser"
-mode_themes="themes"
-mode_applications="applications"
-mode_media="media"
-mode_kde_runner="kde-runner"
-mode_kde_indexer="kde-indexer"
-mode_desktop_manager="desktop-manager"
-mode_efi="efi"
 mode_all="all"
 mode_uninstall="uninstall"
-mode_storage="storage"
+
+list_arguments=()
 
 while (( $# ))
 do
 	case "${1}"
 	in
 		-p|--python)
-			option="${mode_python}"
+			name_utility="utility-python"
 		;;
 
 		-x|--pipx)
-			option="${mode_pipx}"
+			name_utility="utility-pipx"
 		;;
 
 		-r|--storage)
-			option="${mode_storage}"
+			name_utility="utility-storage"
 
-			option_storage="${2}"
+			list_arguments=(-t "${2}")
 
 			shift
 		;;
 
 		-m|--mounts)
-			option="${mode_mounts}"
+			name_utility="utility-mounts"
 		;;
 
 		-f|--files)
-			option="${mode_files}"
+			name_utility="utility-files"
 		;;
 
 		-o|--home)
-			option="${mode_home}"
+			name_utility="utility-home"
 		;;
 
 		-g|--git)
-			option="${mode_git}"
+			name_utility="utility-git"
 		;;
 
 		-s|--shell)
-			option="${mode_shell}"
+			name_utility="utility-shell"
 		;;
 
 		-u|--superuser)
-			option="${mode_superuser}"
+			name_utility="utility-superuser"
 		;;
 
 		-t|--themes)
-			option="${mode_themes}"
+			name_utility="utility-themes"
 		;;
 
 		-l|--applications)
-			option="${mode_applications}"
+			name_utility="utility-applications"
 		;;
 
 		-v|--media)
-			option="${mode_media}"
+			name_utility="utility-media"
 		;;
 
 		-k|--kde-runner)
-			option="${mode_kde_runner}"
+			name_utility="utility-kde-runner"
 		;;
 
 		-i|--kde-indexer)
-			option="${mode_kde_indexer}"
+			name_utility="utility-kde-indexer"
 		;;
 
 		-d|--desktop-manager)
-			option="${mode_desktop_manager}"
+			name_utility="utility-desktop-manager"
 
 			# a state is optional: without one the default applies
 
 			if [ -n "${2}" ] &&
 			   [[ "${2}" != -* ]]
 			then
-				option_desktop_manager="${2}"
+				list_arguments=(-s "${2}")
 
 				shift
 			fi
 		;;
 
 		-e|--efi)
-			option="${mode_efi}"
+			name_utility="utility-refind"
 		;;
 
 		-a|--all)
@@ -185,6 +171,8 @@ do
 			echo -e "Usage: ./${script} -p | -x | -r [Type] | -m | -f | -o | -g | -s | -u | -t | -l | -v | -k | -i | -d [State] | -e | -a | -n | -h"
 			echo
 			echo -e "Options:"
+			echo
+			echo -e "Note:                 Each option runs its own utility - utility-python, utility-shell, utility-refind..."
 			echo
 			echo -e "-p, --python          Set up [p]ython."
 			echo
@@ -265,462 +253,75 @@ done
 
 # variables ────────────────────────────────────────────────────────────────────
 
-architecture="$(dpkg --print-architecture)"
-
-codename="$(lsb_release --codename --short)"
-
-storage_wsl="wsl"
-storage_chromeos="chromeos"
-storage_android="android"
-storage_removable="removable"
-
-state_desktop_on="on"
-state_desktop_off="off"
-state_desktop_default="${state_desktop_off}"
-name_service_desktop="plasma-plasmashell.service"
-
-name_root="root"
-label_setting_up="Setting up"
-name_user_sudo="${SUDO_USER:-${USER}}"
-name_run="run"
-name_hushlogin=".hushlogin"
-name_bashrc=".bashrc"
-prefix_function_file="bash-function-"
-repository_terminal="nathaneltitane/terminal"
-directory_git="Git"
-pattern_hostname="[pP][eE][nN][gG][uU][iI][nN]"
-pattern_desktop_kde="[kK][dD][eE]"
-pattern_reply_yes="^[yY]"
-delimiter_passwd=":"
-field_passwd_home="6"
-format_line='%s\n'
-mode_shell_files="777"
-mode_sudoers_file="0440"
-
-text_sudoers_rule="${SUDO_USER} ALL=(ALL) NOPASSWD: ALL"
-path_sudoers="/etc/sudoers"
-directory_sudoers="/etc/sudoers.d"
-path_fstab="/etc/fstab"
-path_fstab_backup="/etc/fstab.backup"
-path_passwd="/etc/passwd"
-path_skel_bashrc="/etc/skel/.bashrc"
-path_os_release="/etc/os-release"
-path_mounts="/proc/mounts"
-directory_udev="/run/udev/data"
-directory_block="/sys/class/block"
-directory_device="/dev"
-directory_label="/dev/disk/by-label"
-directory_media="/media"
-directory_mnt="/mnt"
-name_bin_relative=".local/bin"
-directory_bin="${HOME}/${name_bin_relative}"
-directory_applications="/usr/share/applications"
 url_terminal="get.trmnl.me"
+pattern_reply_yes="^[yY]"
 
-directory_python="/usr/lib/python3.11"
-file_externally_managed="EXTERNALLY-MANAGED"
-directory_pipx_home="/opt/pipx"
-directory_pipx_bin="/usr/local/bin"
-directory_pipx_man="/usr/local/share/man"
-separator_inject=":"
+# every module in setup order - packages first, the desktop manager only on request
 
-directory_chromeos="${directory_mnt}/chromeos"
-directory_google="/opt/google"
-directory_android_container="${directory_google}/containers/android"
-directory_android_media="${directory_android_container}/rootfs/android-data/data/media"
+list_utilities_all=(
+	utility-applications
+	utility-python
+	utility-pipx
+	utility-storage
+	utility-mounts
+	utility-files
+	utility-home
+	utility-git
+	utility-shell
+	utility-superuser
+	utility-themes
+	utility-media
+	utility-kde-runner
+	utility-kde-indexer
+	utility-refind
+)
 
-directory_gtk2="/etc/gtk-2.0"
-directory_gtk3="/etc/gtk-3.0"
-directory_xdg="/etc/xdg"
-file_gtk2_settings="gtkrc"
-file_gtk3_settings="settings.ini"
-file_qt_settings="Trolltech.conf"
+# modules that undo their own setup
 
-file_kwin_configuration="kwinrc"
-group_kwin_shortcuts="ModifierOnlyShortcuts"
-key_kwin_meta="Meta"
-value_kwin_runner="org.kde.krunner,/App,,toggleDisplay"
-
-directory_systemd_user="/etc/systemd/user"
-name_service_indexer="kde-baloo.service"
-suffix_dropin=".d"
-name_dropin_indexer="idle.conf"
-directory_dropin_indexer="${directory_systemd_user}/${name_service_indexer}${suffix_dropin}"
-memory_indexer="1000M"
-
-path_efi_firmware="/sys/firmware/efi"
-directory_boot="/boot"
-directory_efi="/boot/efi"
-directory_efi_loaders="${directory_efi}/EFI"
-directory_refind="${directory_efi_loaders}/refind"
-directory_refind_themes="${directory_refind}/themes"
-file_refind_loader="refind_x64.efi"
-file_refind_configuration="refind.conf"
-file_refind_theme_archive="archive-refind-theme.tar.gz"
-file_refind_source="refind-configuration"
-pattern_package_grub="grub*"
-pattern_package_shim="shim*"
-label_secure_boot_disabled="disabled"
-pattern_boot_entry='^Boot([0-9A-Fa-f]{4})[*[:space:]][[:space:]](.*)$'
-pattern_entry_path='^hd\(([0-9]+),gpt,'
-separator_entry=$'\t'
+list_utilities_uninstall=(
+	utility-shell
+	utility-files
+	utility-git
+	utility-home
+	utility-storage
+	utility-superuser
+)
 
 # defaults ─────────────────────────────────────────────────────────────────────
 
-if [ -z "${option}" ]
+if [ -z "${option}" ] &&
+   [ -z "${name_utility}" ]
 then
 	option="${mode_all}"
 fi
 
-if [ "${option}" = "${mode_storage}" ]
-then
-	if	[ "${option_storage}" != "${storage_wsl}"       ] &&
-		[ "${option_storage}" != "${storage_chromeos}"  ] &&
-		[ "${option_storage}" != "${storage_android}"   ] &&
-		[ "${option_storage}" != "${storage_removable}" ]
-	then
-		frobulator.err "Unrecognized storage type" "[ ${option_storage} ]"
-
-		exit 1
-	fi
-fi
-
-if [ "${option}" = "${mode_desktop_manager}" ]
-then
-	option_desktop_manager="${option_desktop_manager:-${state_desktop_default}}"
-
-	if	[ "${option_desktop_manager}" != "${state_desktop_on}"  ] &&
-		[ "${option_desktop_manager}" != "${state_desktop_off}" ]
-	then
-		frobulator.err "Unrecognized desktop state" "[ ${option_desktop_manager} ]"
-
-		exit 1
-	fi
-fi
-
-name_environment="${XDG_CURRENT_DESKTOP}"
-
 # functions ────────────────────────────────────────────────────────────────────
 
-# use to remove passwordless sudo lines from sudoers
+# use to fetch a utility and run it with its arguments
 
-intent_sudoers_clean () {
+intent_utility_run () {
 
-	local line_sudoers="${text_sudoers_rule}"
-	local count_line
-	local file_sudoers_temporary
-	local status_sudoers
+	local name_utility="${1}"
 
-	count_line="$(grep --count --line-regexp --fixed-strings "${line_sudoers}" "${path_sudoers}")"
+	frobulator.download "${url_terminal}" "${directory_utilities}" "${name_utility}"
 
-	if [ "${count_line}" -gt 0 ]
+	if [ ! -f "${directory_utilities}/${name_utility}" ]
 	then
-		file_sudoers_temporary="$(mktemp)"
-
-		grep --invert-match --line-regexp --fixed-strings "${line_sudoers}" "${path_sudoers}" > "${file_sudoers_temporary}"
-
-		visudo -c -q -f "${file_sudoers_temporary}"
-
-		status_sudoers="${?}"
-
-		if [ "${status_sudoers}" -eq 0 ]
-		then
-			cat "${file_sudoers_temporary}" > "${path_sudoers}"
-
-			frobulator.scs "Passwordless sudo line removed" "[ ${path_sudoers} // ${count_line} ]"
-		else
-			frobulator.err "Sudoers check failed - left unchanged" "[ ${path_sudoers} ]"
-		fi
-
-		rm -f "${file_sudoers_temporary}"
-	fi
-
-}
-
-# use to align fstab columns
-
-intent_fstab_align () {
-
-	local file_fstab="${1}"
-	local index_field
-	local line_fstab
-	local list_field
-	local list_fstab
-	local line_aligned
-	local pattern_header='^#[[:space:]]*<?file system>?'
-	local pattern_skipped='^[[:space:]]*(#|$)'
-	local format_header='%-*s   %-*s   %-*s   %-*s   %s'
-	local format_entry='%-*s   %-*s   %-*s   %-*s   %s %s'
-	local label_dump_pass="dump pass"
-	local value_options_default="defaults"
-	local state_header="false"
-
-	local list_header=(
-		"# file system"
-		"mount point"
-		"type"
-		"options"
-	)
-
-	local list_width=(
-		0
-		0
-		0
-		0
-	)
-
-	mapfile -t list_fstab < "${file_fstab}"
-
-	# longest entry per column
-
-	for line_fstab in "${list_fstab[@]}"
-	do
-		if [[ "${line_fstab}" =~ ${pattern_header} ]]
-		then
-			state_header="true"
-		fi
-
-		if [[ "${line_fstab}" =~ ${pattern_skipped} ]]
-		then
-			continue
-		fi
-
-		read -r -a list_field <<< "${line_fstab}"
-
-		for index_field in 0 1 2 3
-		do
-			if [ "${#list_field[${index_field}]}" -gt "${list_width[${index_field}]}" ]
-			then
-				list_width[${index_field}]="${#list_field[${index_field}]}"
-			fi
-		done
-	done
-
-	# header labels count too
-
-	if [ "${state_header}" = "true" ]
-	then
-		for index_field in 0 1 2 3
-		do
-			if [ "${#list_header[${index_field}]}" -gt "${list_width[${index_field}]}" ]
-			then
-				list_width[${index_field}]="${#list_header[${index_field}]}"
-			fi
-		done
-	fi
-
-	for line_fstab in "${list_fstab[@]}"
-	do
-		# header to column widths
-
-		if [[ "${line_fstab}" =~ ${pattern_header} ]]
-		then
-			printf -v line_aligned "${format_header}"	\
-				"${list_width[0]}" "${list_header[0]}"	\
-				"${list_width[1]}" "${list_header[1]}"	\
-				"${list_width[2]}" "${list_header[2]}"	\
-				"${list_width[3]}" "${list_header[3]}"	\
-				"${label_dump_pass}"
-
-			printf "${format_line}" "${line_aligned}"
-
-			continue
-		fi
-
-		# keep comments and blank lines
-
-		if [[ "${line_fstab}" =~ ${pattern_skipped} ]]
-		then
-			printf "${format_line}" "${line_fstab}"
-
-			continue
-		fi
-
-		read -r -a list_field <<< "${line_fstab}"
-
-		printf -v line_aligned "${format_entry}"	\
-			"${list_width[0]}" "${list_field[0]}"	\
-			"${list_width[1]}" "${list_field[1]}"	\
-			"${list_width[2]}" "${list_field[2]}"	\
-			"${list_width[3]}" "${list_field[3]:-${value_options_default}}"	\
-			"${list_field[4]:-0}" "${list_field[5]:-0}"
-
-		printf "${format_line}" "${line_aligned}"
-	done > "${file_fstab}"
-}
-
-# use to mount labeled drive at boot
-
-intent_fstab_entry () {
-
-	local label_drive="${1}"
-	local directory_mount="${2}"
-	local device_drive="${directory_label}/${1}"
-	local name_user="${name_user_sudo}"
-
-	local device_block
-	local entry_fstab
-	local field_device
-	local field_mount
-	local file_fstab_temporary
-	local file_udev
-	local id_device
-	local id_group
-	local id_user
-	local line_fstab
-	local line_udev
-	local list_fstab
-	local list_keep=()
-	local list_udev
-	local name_entry
-	local options_mount
-	local options_windows
-	local state_block
-	local status_fstab
-	local type_drive
-	local uuid_drive
-	local prefix_udev_type
-	local prefix_udev_uuid
-	local prefix_fstab_uuid
-	local prefix_fstab_label
-	local pattern_type_windows
-	local name_device_number
-
-	prefix_udev_type="E:ID_FS_TYPE="
-	prefix_udev_uuid="E:ID_FS_UUID="
-	prefix_fstab_uuid="UUID="
-	prefix_fstab_label="LABEL="
-	pattern_type_windows="^(exfat|vfat|ntfs|ntfs3)$"
-	name_device_number="dev"
-	options_mount="users,exec,nofail,x-mount.mkdir,x-systemd.device-timeout=5s"
-	options_windows="fmask=0022,dmask=0022,iocharset=utf8"
-	state_block="false"
-
-	if [ ! -e "${device_drive}" ]
-	then
-		frobulator.wrn "Drive not connected" "[ ${label_drive} ]"
-
-		return
-	fi
-
-	# block device behind label
-
-	for device_block in "${directory_block}"/*
-	do
-		if [ "${directory_device}/${device_block##*/}" -ef "${device_drive}" ]
-		then
-			state_block="true"
-
-			break
-		fi
-	done
-
-	if [ "${state_block}" = "true" ]
-	then
-		id_device="$(< "${device_block}/${name_device_number}")"
-
-		file_udev="${directory_udev}/b${id_device}"
-	fi
-
-	if [ "${state_block}" != "true" ] ||
-	   [ ! -f "${file_udev}" ]
-	then
-		frobulator.err "Drive details not found" "[ ${label_drive} ]"
+		frobulator.err "Utility not found" "[ ${name_utility} ]"
 
 		return 1
 	fi
 
-	# filesystem from udev database
+	bash "${directory_utilities}/${name_utility}" "${@:2}"
 
-	mapfile -t list_udev < "${file_udev}"
+}
 
-	for line_udev in "${list_udev[@]}"
-	do
-		if [[ "${line_udev}" == "${prefix_udev_type}"* ]]
-		then
-			type_drive="${line_udev#"${prefix_udev_type}"}"
+# use to remove the fetched utilities
 
-		elif [[ "${line_udev}" == "${prefix_udev_uuid}"* ]]
-		then
-			uuid_drive="${line_udev#"${prefix_udev_uuid}"}"
-		fi
-	done
+intent_utilities_remove () {
 
-	# ownership for windows filesystems
+	frobulator.delete "${directory_utilities%/*}" "${directory_utilities##*/}"
 
-	if [[ "${type_drive}" =~ ${pattern_type_windows} ]]
-	then
-		while IFS="${delimiter_passwd}" read -r name_entry _ id_user id_group _
-		do
-			if [ "${name_entry}" = "${name_user}" ]
-			then
-				break
-			fi
-		done < "${path_passwd}"
-
-		options_mount+=",uid=${id_user},gid=${id_group},${options_windows}"
-	fi
-
-	entry_fstab="${prefix_fstab_uuid}${uuid_drive} ${directory_mount} ${type_drive} ${options_mount} 0 0"
-
-	# replace previous entry
-
-	mapfile -t list_fstab < "${path_fstab}"
-
-	for line_fstab in "${list_fstab[@]}"
-	do
-		read -r field_device field_mount _ <<< "${line_fstab}"
-
-		if [ "${field_mount}" = "${directory_mount}" ] ||
-		   [ "${field_device}" = "${prefix_fstab_uuid}${uuid_drive}" ] ||
-		   [ "${field_device}" = "${prefix_fstab_label}${label_drive}" ]
-		then
-			continue
-		fi
-
-		list_keep+=("${line_fstab}")
-	done
-
-	list_keep+=("${entry_fstab}")
-
-	# new mount point only
-
-	if [ ! -d "${directory_mount}" ]
-	then
-		frobulator.directory "${directory_mount%/*}" "${directory_mount##*/}"
-	fi
-
-	# validate before replacing
-
-	file_fstab_temporary="$(mktemp)"
-
-	printf "${format_line}" "${list_keep[@]}" > "${file_fstab_temporary}"
-
-	intent_fstab_align "${file_fstab_temporary}"
-
-	findmnt --verify --tab-file "${file_fstab_temporary}" > "${sink}" 2>&1
-
-	status_fstab="${?}"
-
-	if [ "${status_fstab}" -eq 0 ]
-	then
-		# original kept once per run
-
-		if [ "${state_fstab_backup}" != "true" ]
-		then
-			cp "${path_fstab}" "${path_fstab_backup}"
-
-			state_fstab_backup="true"
-		fi
-
-		cat "${file_fstab_temporary}" > "${path_fstab}"
-
-		frobulator.scs "Drive mounted at boot" "[ ${label_drive} // ${directory_mount} ]"
-	else
-		frobulator.err "Fstab check failed - left unchanged" "[ ${label_drive} ]"
-	fi
-
-	rm -f "${file_fstab_temporary}"
 }
 
 # uninstall ────────────────────────────────────────────────────────────────────
@@ -740,149 +341,14 @@ then
 		exit 1
 	fi
 
-	# user and superuser homes
+	directory_utilities="$(mktemp --directory)"
 
-	directory_home_root="$(getent passwd "${name_root}" | cut --delimiter="${delimiter_passwd}" --fields="${field_passwd_home}")"
-
-	list_homes=("${HOME}")
-
-	if [ -n "${directory_home_root}" ] &&
-	   [ "${directory_home_root}" != "${HOME}" ]
-	then
-		list_homes+=("${directory_home_root}")
-	fi
-
-	# setup links
-
-	list_links=(
-		.bash_aliases
-		.bashrc
-		.bash_configuration
-		.bash_functions
-		.bash_login
-		.bash_logout
-		.bash_profile
-		.gitconfig
-		.git-credentials
-		.dns
-		.dns-dynamic
-		.modem
-		.router
-		.wifi
-		.config/kuprc
-	)
-
-	for directory_home in "${list_homes[@]}"
+	for name_utility in "${list_utilities_uninstall[@]}"
 	do
-		state_link_shell="false"
-
-		if [ -L "${directory_home}/${name_bashrc}" ]
-		then
-			state_link_shell="true"
-		fi
-
-		for name_link in "${list_links[@]}"
-		do
-			if [ -L "${directory_home}/${name_link}" ]
-			then
-				frobulator.delete "${directory_home}" "${name_link}"
-			fi
-		done
-
-		# restore default bashrc
-
-		if [ "${state_link_shell}" = "true" ] &&
-		   [ -f "${path_skel_bashrc}" ]
-		then
-			cp "${path_skel_bashrc}" "${directory_home}/${name_bashrc}"
-
-			chown --reference="${directory_home}" "${directory_home}/${name_bashrc}"
-
-			frobulator.inf "Default shell configuration restored" "[ ${directory_home}/${name_bashrc} ]"
-		fi
+		intent_utility_run "${name_utility}" -n
 	done
 
-	# shell files and functions
-
-	list_files_shell=(
-		bash-aliases
-		bash-configuration
-		bash-functions
-		bash-login
-		bash-logout
-		bash-profile
-		"${name_run}"
-		utility-command-run
-	)
-
-	# function links to run
-
-	for path_link in "${directory_bin}"/*
-	do
-		# ahead of run itself
-
-		if [ -L "${path_link}" ] &&
-		   [ "${path_link##*/}" != "${name_run}" ] &&
-		   [ "${path_link}" -ef "${directory_bin}/${name_run}" ]
-		then
-			list_files_shell=("${path_link##*/}" "${list_files_shell[@]}")
-		fi
-	done
-
-	for path_function in "${directory_bin}/${prefix_function_file}"*
-	do
-		if [ -e "${path_function}" ]
-		then
-			list_files_shell+=("${path_function##*/}")
-		fi
-	done
-
-	for name_file in "${list_files_shell[@]}"
-	do
-		if [ -e "${directory_bin}/${name_file}" ]
-		then
-			frobulator.delete "${directory_bin}" "${name_file}"
-		fi
-	done
-
-	# empty login notice file
-
-	if [ -f "${HOME}/${name_hushlogin}" ] &&
-	   [ ! -s "${HOME}/${name_hushlogin}" ]
-	then
-		frobulator.delete "${HOME}" "${name_hushlogin}"
-	fi
-
-	# storage links
-
-	for path_link in "${directory_media}"/* "${HOME}/Downloads"
-	do
-		if [ ! -L "${path_link}" ]
-		then
-			continue
-		fi
-
-		target_link="$(readlink "${path_link}")"
-
-		if [[ "${target_link}" == "${directory_mnt}/"* ]] ||
-		   [[ "${target_link}" == "${directory_google}/"* ]] ||
-		   [[ "${target_link}" == "${directory_media}/${name_user_sudo}/"* ]]
-		then
-			frobulator.delete "${path_link%/*}" "${path_link##*/}"
-		fi
-	done
-
-	# remove passwordless sudo
-
-	if [ -n "${SUDO_USER}" ]
-	then
-		if [ -f "${directory_sudoers}/${SUDO_USER}" ]
-		then
-			frobulator.delete "${directory_sudoers}" "${SUDO_USER}"
-		fi
-
-		intent_sudoers_clean
-	fi
+	intent_utilities_remove
 
 	frobulator.scs "Uninstalled" "[ ${script} ]"
 
@@ -900,841 +366,27 @@ frobulator.upgrade
 # requirements ─────────────────────────────────────────────────────────────────
 
 list=(
-	docker.io
-	gh
-	git
-	htop
-	hub
-	nano
-	openssh*
-	pipx
-	ssh*
-	shellcheck
-	tree
+
 )
 
-list_display=(
-	cura
-	mesa-utils
-	puddletag
-	vulkan-tools
-	wayland-utils
-)
-
-list_kde=(
-	ark
-	baloo
-	breeze
-	breeze-cursor-theme
-	breeze-gtk-theme
-	breeze-icon-theme
-	calligra
-	cantata
-	dolphin
-	flatpak
-	gwenview
-	karbon
-	kate
-	kcalc
-	kcharselect
-	kcolorchooser
-	kde-config-cron
-	kde-config-flatpak
-	kde-spectacle
-	kdenlive
-	kdenetwork-filesharing
-	kio-gdrive
-	konsole
-	kontrast
-	krename
-	krita
-	kup-backup
-	mpd
-	plasma-discover
-	plasma-discover-backend-flatpak
-	plasma-discover-backend-fwupd
-	samba
-	solaar
-	sweeper
-)
-
-list_media=(
-	gstreamer1.0*
-)
-
-if [ "${name_environment}" = ${pattern_desktop_kde} ]
-then
-	list+=(
-		${list_kde[@]}
-	)
-fi
-
-if [ -n "${DISPLAY}" ]
-then
-	list+=(
-		${list_display[@]}
-	)
-fi
-
-frobulator.assess ${list[@]}
-
-list=()
-
-# remove
-
-list=(
-	htop.desktop
-)
-
-frobulator.delete "${directory_applications}" ${list[@]}
+frobulator.require ${list[@]}
 
 list=()
 
 # configuration ────────────────────────────────────────────────────────────────
 
-# python
+directory_utilities="$(mktemp --directory)"
 
-if [ "${option}" = "${mode_python}" ] ||
-   [ "${option}" = "${mode_all}" ]
+if [ "${option}" = "${mode_all}" ]
 then
-	if [[ "${HOSTNAME}" = ${pattern_hostname} ]]
-	then
-		frobulator.inf "${label_setting_up}" "[ ${mode_python} ]"
-
-		rm					\
-			--recursive		\
-			--force			\
-							"${directory_python}/${file_externally_managed}"
-	fi
-fi
-
-# pipx
-
-if [ "${option}" = "${mode_pipx}" ] ||
-   [ "${option}" = "${mode_all}" ]
-then
-	list_install_pip=(
-		deno
-		trimesh
-		yt-dlp
-	)
-
-	# libraries added to an app
-
-	list_inject_pip=(
-		yt-dlp:yt-dlp-ejs
-	)
-
-	# global locations for any pipx version
-
-	list_pipx=(
-		env
-		"PIPX_HOME=${directory_pipx_home}"
-		"PIPX_BIN_DIR=${directory_pipx_bin}"
-		"PIPX_MAN_DIR=${directory_pipx_man}"
-		pipx
-	)
-
-	for item in "${list_install_pip[@]}"
+	for name_utility in "${list_utilities_all[@]}"
 	do
-		"${list_pipx[@]}" install "${item}"
+		intent_utility_run "${name_utility}"
 	done
-
-	for item in "${list_inject_pip[@]}"
-	do
-		"${list_pipx[@]}" inject "${item%%"${separator_inject}"*}" "${item#*"${separator_inject}"}"
-	done
-
-	list_install_pip=()
-	list_inject_pip=()
-	list_pipx=()
+else
+	intent_utility_run "${name_utility}" "${list_arguments[@]}"
 fi
 
-# storage - windows subsystem for linux
-
-if [ "${option}" = "${mode_storage}" ] &&
-   [ "${option_storage}" = "${storage_wsl}" ] ||
-   [ "${option}" = "${mode_all}" ]
-then
-	if [ -n "${WSL_DISTRO_NAME}" ]
-	then
-		frobulator.link "${directory_mnt}" "${directory_media}" y internal
-		frobulator.link "${directory_mnt}" "${directory_media}" z external
-	fi
-fi
-
-# storage - linux subsystem for chromeos
-
-if [ "${option}" = "${mode_storage}" ] &&
-   [ "${option_storage}" = "${storage_chromeos}" ] ||
-   [ "${option}" = "${mode_all}" ]
-then
-	if [ -d "${directory_chromeos}" ]
-	then
-		if [ -d "${directory_chromeos}/GoogleDrive" ]
-		then
-			frobulator.link "${directory_chromeos}" "${directory_media}" GoogleDrive Drive
-		fi
-
-		if [ -d "${directory_chromeos}/MyFiles" ]
-		then
-			frobulator.link "${directory_chromeos}/MyFiles" "${HOME}" Downloads Downloads
-		fi
-
-		if [ -d "${directory_chromeos}/${storage_removable}" ]
-		then
-			frobulator.link "${directory_chromeos}/${storage_removable}" "${directory_media}" Internal Internal
-			frobulator.link "${directory_chromeos}/${storage_removable}" "${directory_media}" External External
-		fi
-
-	fi
-fi
-
-# storage - android subsystem for chrome os
-
-if [ "${option}" = "${mode_storage}" ] &&
-   [ "${option_storage}" = "${storage_android}" ] ||
-   [ "${option}" = "${mode_all}" ]
-then
-	if [ -d "${directory_android_container}" ]
-	then
-		if [ -d "${directory_android_media}" ]
-		then
-			frobulator.link "${directory_android_media}" "${directory_media}" 0 Android
-		fi
-
-	fi
-fi
-
-# storage - removable
-
-if [ "${option}" = "${mode_storage}" ] &&
-   [ "${option_storage}" = "${storage_removable}" ] ||
-   [ "${option}" = "${mode_all}" ]
-then
-	if [ -d "${directory_media}/${USER}"/* ]
-	then
-		for directory in "${directory_media}/${USER}"/*
-		do
-			frobulator.inf "Removable storage found" "[ ${directory}]"
-
-			list+=(
-				"${directory}"
-			)
-		done
-
-		unset directory
-
-		for item in ${list[@]}
-		do
-			directory=${item##*/}
-
-			if [ -d "${directory_android_media}" ]
-			then
-				frobulator.link "${directory_media}/${USER}" "${directory_media}" "${directory}"
-			fi
-		done
-	fi
-
-	list=()
-fi
-
-# mounts
-
-if [ "${option}" = "${mode_mounts}" ] ||
-   [ "${option}" = "${mode_all}" ]
-then
-	if [ -f "${path_fstab}" ] &&
-	   [ -d "${directory_udev}" ]
-	then
-		list_mounts=(
-			internal
-			/media/internal
-			external
-			/media/external
-		)
-
-		# mount points first for fstab check
-
-		for (( index_mount = 0 ; index_mount < ${#list_mounts[@]} ; index_mount += 2 ))
-		do
-			directory_mount="${list_mounts[$(( index_mount + 1 ))]}"
-
-			if [ -e "${directory_label}/${list_mounts[${index_mount}]}" ] &&
-			   [ ! -d "${directory_mount}" ]
-			then
-				frobulator.directory "${directory_mount%/*}" "${directory_mount##*/}"
-			fi
-		done
-
-		for (( index_mount = 0 ; index_mount < ${#list_mounts[@]} ; index_mount += 2 ))
-		do
-			intent_fstab_entry "${list_mounts[${index_mount}]}" "${list_mounts[$(( index_mount + 1 ))]}"
-		done
-
-		# systemctl command path - empty if not installed
-
-		path_systemctl="$(command -v systemctl)"
-
-		if [ -n "${path_systemctl}" ]
-		then
-			systemctl daemon-reload
-		fi
-
-		# mount now if missing
-
-		for (( index_mount = 1 ; index_mount < ${#list_mounts[@]} ; index_mount += 2 ))
-		do
-			directory_mount="${list_mounts[${index_mount}]}"
-
-			content_mounts="$(< "${path_mounts}")"
-
-			if [[ "${content_mounts}" != *" ${directory_mount} "* ]] &&
-			   [ -d "${directory_mount}" ]
-			then
-				mount "${directory_mount}" > "${sink}" 2>&1
-			fi
-		done
-
-		unset directory_mount index_mount list_mounts path_systemctl content_mounts
-	fi
-fi
-
-# files
-
-if [ "${option}" = "${mode_files}" ] ||
-   [ "${option}" = "${mode_all}" ]
-then
-	list=(
-		.dns
-		.dns-dynamic
-		.modem
-		.router
-		.wifi
-	)
-
-	list_storage=(
-		/media/[iI]nternal
-	)
-
-	for storage in ${list_storage[@]}
-	do
-		if [ -d "${storage}" ]
-		then
-			for item in ${list[@]}
-			do
-				if [ -e "${storage}"/"${item}" ]
-				then
-					frobulator.link "${storage}" "${HOME}" "${item}"
-				fi
-			done
-
-			# kde backup plans
-
-			frobulator.link "${storage}/${directory_git}/terminal" "${HOME}/.config" kde-backup-configuration kuprc
-		fi
-	done
-
-	list_storage=()
-
-	list=()
-fi
-
-# home
-
-if [ "${option}" = "${mode_home}" ] ||
-   [ "${option}" = "${mode_all}" ]
-then
-	frobulator.file "${HOME}" .hushlogin
-
-	if [[ "${HOSTNAME}" = ${pattern_hostname} ]]
-	then
-		# generate home directory structure
-
-		list_directories+=(
-			Desktop
-			Documents
-			Downloads
-			Music
-			Pictures
-			Public
-			Templates
-			Videos
-		)
-
-		frobulator.directory "${HOME}" ${list_directories[@]}
-
-		list_directories=()
-
-	fi
-fi
-
-# git
-
-if [ "${option}" = "${mode_git}" ] ||
-   [ "${option}" = "${mode_all}" ]
-then
-	frobulator.inf "${label_setting_up}" "[ ${mode_git} ]"
-
-	list_storage=(
-		/media/[aA]ndroid
-		/media/[iI]nternal
-	)
-
-	for storage in ${list_storage[@]}
-	do
-		if [ -d "${storage}" ]
-		then
-			frobulator.link "${storage}/${directory_git}" "${HOME}" git-configuration .gitconfig
-
-			chown "${USER}":"${USER}" "${storage}/${directory_git}/git-configuration"
-
-			frobulator.link "${storage}/${directory_git}" "${HOME}" git-credentials   .git-credentials
-
-			chown "${USER}":"${USER}" "${storage}/${directory_git}/git-credentials"
-		fi
-	done
-fi
-
-# shell
-
-if [ "${option}" = "${mode_shell}" ] ||
-   [ "${option}" = "${mode_all}" ]
-then
-	frobulator.inf "${label_setting_up}" "[ ${mode_shell} ]"
-
-	frobulator.directory "${HOME}" "${name_bin_relative}"
-
-	list+=(
-		bash-aliases
-		bash-configuration
-		bash-functions
-		bash-login
-		bash-logout
-		bash-profile
-		utility-command-run
-	)
-
-	# one file per function - loaded by bash-functions: names listed from the repository
-
-	frobulator.repository "${repository_terminal}" "${prefix_function_file}"
-
-	list+=("${frobulator_return[@]}")
-
-	# own copy for ownership fix
-
-	list_files_shell=("${list[@]}")
-
-	frobulator.download "${url_terminal}" "${directory_bin}" ${list[@]}
-
-	# run command name
-
-	frobulator.link "${directory_bin}" "${directory_bin}" utility-command-run "${name_run}"
-
-	frobulator.link "${directory_bin}"   "${HOME}"                bash-aliases       .bash_aliases
-	frobulator.link "${directory_bin}"   "${HOME}"                bash-configuration .bashrc
-	frobulator.link "${directory_bin}"   "${HOME}"                bash-configuration .bash_configuration
-	frobulator.link "${directory_bin}"   "${HOME}"                bash-functions     .bash_functions
-	frobulator.link "${directory_bin}"   "${HOME}"                bash-login         .bash_login
-	frobulator.link "${directory_bin}"   "${HOME}"                bash-logout        .bash_logout
-	frobulator.link "${directory_bin}"   "${HOME}"                bash-profile       .bash_profile
-
-	# superuser home
-
-	directory_home_root="$(getent passwd "${name_root}" | cut --delimiter="${delimiter_passwd}" --fields="${field_passwd_home}")"
-
-	frobulator.link "${directory_bin}"   "${directory_home_root}" bash-aliases       .bash_aliases
-	frobulator.link "${directory_bin}"   "${directory_home_root}" bash-configuration .bashrc
-	frobulator.link "${directory_bin}"   "${directory_home_root}" bash-configuration .bash_configuration
-	frobulator.link "${directory_bin}"   "${directory_home_root}" bash-functions     .bash_functions
-	frobulator.link "${directory_bin}"   "${directory_home_root}" bash-login         .bash_login
-	frobulator.link "${directory_bin}"   "${directory_home_root}" bash-logout        .bash_logout
-	frobulator.link "${directory_bin}"   "${directory_home_root}" bash-profile       .bash_profile
-
-	# files back to user
-
-	if [ "${EUID}" -eq 0 ] &&
-	   [ -n "${SUDO_USER}" ]
-	then
-		for item in "${list_files_shell[@]}"
-		do
-			chown "${SUDO_USER}":"${SUDO_USER}" "${directory_bin}/${item}"
-
-			chmod "${mode_shell_files}" "${directory_bin}/${item}"
-		done
-	fi
-
-	# function names as links to run
-
-	list_functions_shell=(
-		command-correct
-	)
-
-	for item in "${list_files_shell[@]}"
-	do
-		if [[ "${item}" != "${prefix_function_file}"* ]]
-		then
-			continue
-		fi
-
-		name_link="${item#"${prefix_function_file}"}"
-
-		# shell only functions get no link
-
-		if [[ " ${list_functions_shell[*]} " == *" ${name_link} "* ]]
-		then
-			continue
-		fi
-
-		path_command="$(type -P "${name_link}")"
-
-		# real commands keep their name
-
-		if [ -n "${path_command}" ] &&
-		   [ "${path_command}" != "${directory_bin}/${name_link}" ]
-		then
-			continue
-		fi
-
-		ln -sfn "${name_run}" "${directory_bin}/${name_link}"
-
-		if [ "${EUID}" -eq 0 ] &&
-		   [ -n "${SUDO_USER}" ]
-		then
-			chown -h "${SUDO_USER}":"${SUDO_USER}" "${directory_bin}/${name_link}"
-		fi
-	done
-
-	unset name_link path_command list_functions_shell
-
-	list_files_shell=()
-
-	list=()
-fi
-
-# superuser
-
-if [ "${option}" = "${mode_superuser}" ] ||
-   [ "${option}" = "${mode_all}" ]
-then
-	if [ -n "${SUDO_USER}" ]
-	then
-		# passwordless sudo file
-
-		file_sudoers_temporary="$(mktemp)"
-
-		echo "${text_sudoers_rule}" > "${file_sudoers_temporary}"
-
-		visudo -c -q -f "${file_sudoers_temporary}"
-
-		status_sudoers="${?}"
-
-		if [ "${status_sudoers}" -eq 0 ]
-		then
-			cp "${file_sudoers_temporary}" "${directory_sudoers}/${SUDO_USER}"
-
-			chmod "${mode_sudoers_file}" "${directory_sudoers}/${SUDO_USER}"
-
-			frobulator.scs "Passwordless sudo" "[ ${directory_sudoers}/${SUDO_USER} ]"
-
-			# remove legacy sudoers lines
-
-			intent_sudoers_clean
-		else
-			frobulator.err "Sudoers check failed - left unchanged" "[ ${directory_sudoers}/${SUDO_USER} ]"
-		fi
-
-		rm -f "${file_sudoers_temporary}"
-	fi
-fi
-
-# themes
-
-if [ "${option}" = "${mode_themes}" ] ||
-   [ "${option}" = "${mode_all}" ]
-then
-	if [[ "${HOSTNAME}" = ${pattern_hostname} ]]
-	then
-		frobulator.inf "${label_setting_up}" "[ ${mode_themes} ]"
-
-		content_gtkrc=$(cat <<- 'FILE'
-		gtk-icon-theme-name = "Breeze"
-		gtk-theme-name = "Breeze"
-		gtk-font-name = "Noto Mono 10"
-		FILE
-		)
-
-		frobulator.write write "${content_gtkrc}" "${directory_gtk2}" "${file_gtk2_settings}"
-
-		content_settings=$(cat <<- 'FILE'
-		[Settings]
-		gtk-cursor-theme-name = Breeze
-		gtk-icon-theme-name = Breeze
-		gtk-theme-name = Breeze
-		gtk-font-name = Noto Mono 10
-		FILE
-		)
-
-		frobulator.write write "${content_settings}" "${directory_gtk3}" "${file_gtk3_settings}"
-
-		content_trolltech=$(cat <<- 'FILE'
-		[Qt]
-		style=Breeze
-		FILE
-		)
-
-		frobulator.write write "${content_trolltech}" "${directory_xdg}" "${file_qt_settings}"
-
-		frobulator.scs 'Done'
-	fi
-fi
-
-# applications
-
-if [ "${option}" = "${mode_applications}" ] ||
-   [ "${option}" = "${mode_all}" ]
-then
-	if [[ "${HOSTNAME}" = ${pattern_hostname} ]]
-	then
-		frobulator.inf "${label_setting_up}" "[ ${mode_applications} ]"
-
-		# install
-
-		list+=(
-			${list_kde[@]}
-		)
-
-		frobulator.assess ${list[@]}
-
-		list=()
-
-		# remove
-
-		list=(
-			org.kde.dolphin.desktop
-			org.kde.konsole.desktop
-		)
-
-		frobulator.delete "${directory_applications}" ${list[@]}
-
-		list=()
-
-		# uninstall
-
-		list=(
-			uxterm
-			vim
-			xterm
-		)
-
-		frobulator.purge ${list[@]}
-
-		list=()
-	fi
-fi
-
-# media
-
-if [ "${option}" = "${mode_media}" ] ||
-   [ "${option}" = "${mode_all}" ]
-then
-	frobulator.inf "${label_setting_up}" "[ ${mode_media} ]"
-
-	list+=(
-		${list_media[@]}
-	)
-
-	frobulator.assess ${list[@]}
-
-	list=()
-fi
-
-# kde - runner
-
-if [ "${option}" = "${mode_kde_runner}" ] ||
-   [ "${option}" = "${mode_all}" ]
-then
-	if [ "${XDG_CURRENT_DESKTOP}" = ${pattern_desktop_kde} ]
-	then
-		kwriteconfig5						\
-			--file	"${file_kwin_configuration}"	\
-			--group	"${group_kwin_shortcuts}"		\
-			--key	"${key_kwin_meta}"				\
-													"${value_kwin_runner}"
-
-		qdbus org.kde.KWin /KWin reconfigure
-	fi
-fi
-
-# kde - indexer
-
-if [ "${option}" = "${mode_kde_indexer}" ] ||
-   [ "${option}" = "${mode_all}" ]
-then
-	if [ "${name_environment}" = ${pattern_desktop_kde} ]
-	then
-		frobulator.inf "${label_setting_up}" "[ ${mode_kde_indexer} ]"
-
-		# processor and disk only when nothing else wants them, memory reclaimed first so it never pushes a loaded model out
-
-		content_indexer=$(cat <<- FILE
-		[Service]
-		CPUSchedulingPolicy=idle
-		IOSchedulingClass=idle
-		Nice=19
-		MemoryHigh=${memory_indexer}
-		FILE
-		)
-
-		frobulator.directory "${directory_systemd_user}" "${name_service_indexer}${suffix_dropin}"
-
-		frobulator.write write "${content_indexer}" "${directory_dropin_indexer}" "${name_dropin_indexer}"
-
-		frobulator.scs 'Done'
-	fi
-fi
-
-# kde - desktop manager
-
-if [ "${option}" = "${mode_desktop_manager}" ]
-then
-	if [ "${name_environment}" = ${pattern_desktop_kde} ]
-	then
-		frobulator.inf "${label_setting_up}" "[ ${mode_desktop_manager} // ${option_desktop_manager} ]"
-
-		# for every user, from the next login: kwin keeps running either way
-
-		if [ "${option_desktop_manager}" = "${state_desktop_off}" ]
-		then
-			systemctl --global mask "${name_service_desktop}"
-		else
-			systemctl --global unmask "${name_service_desktop}"
-		fi
-
-		frobulator.scs 'Done'
-	fi
-fi
-
-# efi
-
-if [ "${option}" = "${mode_efi}" ] ||
-   [ "${option}" = "${mode_all}" ]
-then
-	if [ -e "${path_efi_firmware}" ]
-	then
-
-		# install
-
-		list=(
-			refind
-		)
-
-		frobulator.install ${list[@]}
-
-		list=()
-
-		refind-install --yes > "${sink}" 2>&1
-
-		# purge
-
-		apt purge --yes "${pattern_package_grub}" > "${sink}" 2>&1
-
-		list=(
-			grub
-		)
-
-		frobulator.delete "${directory_boot}" ${list[@]}
-
-		list=()
-
-		# remove
-
-		list=(
-			refind.conf
-		)
-
-		frobulator.delete "${directory_refind}" ${list[@]}
-
-		frobulator.download "${url_terminal}" "${file_refind_source}" "${directory_refind}" "${file_refind_configuration}"
-
-		frobulator.download "${url_terminal}" "${directory_refind_themes}" "${file_refind_theme_archive}"
-
-		frobulator.extract "${directory_refind_themes}/${file_refind_theme_archive}" "${directory_refind_themes}"
-
-		list=()
-
-		rm					\
-			--recursive		\
-			--force			\
-							"${directory_refind_themes}/${file_refind_theme_archive}"
-
-		# cleanup
-
-		# remove leftover efi loaders
-
-		name_distribution="$(source "${path_os_release}"; echo "${ID}")"
-
-		if [ -f "${directory_refind}/${file_refind_loader}" ] &&
-		   [ -n "${name_distribution}" ]
-		then
-			list=(
-				"${name_distribution}"
-			)
-
-			frobulator.delete "${directory_efi_loaders}" ${list[@]}
-
-			list=()
-		fi
-
-		# purge shim without secure boot
-
-		state_secure_boot="$(mokutil --sb-state 2> "${sink}")"
-
-		if [[ "${state_secure_boot}" = *"${label_secure_boot_disabled}"* ]]
-		then
-			apt purge --yes "${pattern_package_shim}" > "${sink}" 2>&1
-		fi
-
-		# remove stale firmware boot entries
-
-		partition_efi="$(findmnt --noheadings --output SOURCE "${directory_efi}")"
-		number_partition_efi="$(cat /sys/class/block/"${partition_efi##*/}"/partition 2> "${sink}")"
-		guid_partition_efi="$(lsblk --noheadings --output PARTUUID "${partition_efi}")"
-
-		mapfile -t list_entries < <(efibootmgr --verbose 2> "${sink}")
-
-		for entry in "${list_entries[@]}"
-		do
-			if [[ "${entry}" =~ ${pattern_boot_entry} ]]
-			then
-				number_entry="${BASH_REMATCH[1]}"
-				label_entry="${BASH_REMATCH[2]%%"${separator_entry}"*}"
-				path_entry="${BASH_REMATCH[2]#*"${separator_entry}"}"
-
-				unset state_entry_remove
-
-				if [ "${label_entry,,}" = "${name_distribution,,}" ]
-				then
-					state_entry_remove="true"
-				fi
-
-				if [[ "${path_entry,,}" =~ ${pattern_entry_path}${guid_partition_efi,,} ]] &&
-				   [ "${BASH_REMATCH[1]}" != "${number_partition_efi}" ]
-				then
-					state_entry_remove="true"
-				fi
-
-				if [ "${state_entry_remove}" = "true" ]
-				then
-					frobulator.rem "Removing boot entry" "[ ${number_entry} // ${label_entry} ]"
-
-					efibootmgr --quiet --bootnum "${number_entry}" --delete-bootnum
-				fi
-			fi
-		done
-
-		unset list_entries state_entry_remove
-	fi
-fi
+intent_utilities_remove
 
 frobulator.scs 'Done'

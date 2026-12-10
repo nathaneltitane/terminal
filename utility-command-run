@@ -47,6 +47,21 @@ state_function_found="true"
 
 # functions ────────────────────────────────────────────────────────────────────
 
+# use to run the function with its hold flag sent back through a spare descriptor - its own status kept
+
+intent_function_hold () {
+
+	local status_hold
+
+	"${name_function}" "${@}"
+
+	status_hold="${?}"
+
+	printf '%s' "${state_run_hold}" >&3
+
+	return "${status_hold}"
+}
+
 # use to read a key from an initialization file
 
 intent_value_initialization () {
@@ -390,7 +405,7 @@ else
 
 	exec 4>&1
 
-	state_run_hold="$( ( "${name_function}" "${@}"; printf '%s' "${state_run_hold}" >&3 ) 3>&1 1>&4 )"
+	state_run_hold="$(intent_function_hold "${@}" 3>&1 1>&4)"
 
 	status_function="${?}"
 

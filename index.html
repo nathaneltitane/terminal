@@ -433,7 +433,7 @@
 				<h2 class="section-title">COMMANDS // EVERY UTILITY AND OPTION</h2>
 			</header>
 
-			<p class="lead">The help of all 61 Terminal scripts, read from the scripts themselves: 233 options with their values. The marked letter is the short option. Search them, or pick a group.</p>
+			<p class="lead">The help of all 76 Terminal scripts, read from the scripts themselves: 256 options with their values. The marked letter is the short option. Search them, or pick a group.</p>
 
 			<div class="search-tools">
 				<input id="search" class="search-input" type="search" placeholder="Search commands and options" aria-label="Search commands and options">
@@ -444,7 +444,7 @@
 				<article class="command" id="command-terminal" data-group="Setup">
 					<div class="command-body">
 						<div class="command-head"><h3 class="command-title">terminal</h3><span class="command-meta">Setup // 2026-12-10</span></div>
-						<p class="command-paragraph">The setup script: python, pipx, storage, mounts, files, home, git, shell, superuser, themes, applications, media, KRunner and the boot theme, one module or all of them, and the <a class="section-link" href="#uninstall">uninstall</a>.</p>
+						<p class="command-paragraph">The setup script: runs the setup utilities - python, pipx, storage, mounts, files, home, git, shell, superuser, themes, applications, media, KRunner, the file indexer, the desktop manager and the boot theme - one or all of them, and the <a class="section-link" href="#uninstall">uninstall</a>.</p>
 						<pre class="command-example"><code class="command-example-code">terminal -p | -x | -r [Type] | -m | -f | -o | -g | -s | -u | -t | -l | -v | -k | -i | -d [State] | -e | -a | -n | -h</code></pre>
 					</div>
 
@@ -538,6 +538,243 @@
 					<div class="option">
 						<code class="option-code">-n, --uninstall</code>
 						<p class="option-paragraph">Run u<span class="marker">n</span>installation of the terminal setup - shell files, links and passwordless sudo.</p>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-h, --help</code>
+						<p class="option-paragraph">Show <span class="marker">h</span>elp and usage information.</p>
+					</div>
+				</article>
+
+				<article class="command" id="command-utility-applications" data-group="Setup">
+					<div class="command-body">
+						<div class="command-head"><h3 class="command-title">utility-applications</h3><span class="command-meta">Setup // 2026-12-10</span></div>
+						<p class="command-paragraph">Installs the base, display and KDE packages and, on ChromeOS Linux, the KDE applications without XTerm and Vim.</p>
+						<pre class="command-example"><code class="command-example-code">utility-applications -h</code></pre>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-h, --help</code>
+						<p class="option-paragraph">Show <span class="marker">h</span>elp and usage information.</p>
+					</div>
+				</article>
+
+				<article class="command" id="command-utility-python" data-group="Setup">
+					<div class="command-body">
+						<div class="command-head"><h3 class="command-title">utility-python</h3><span class="command-meta">Setup // 2026-12-10</span></div>
+						<p class="command-paragraph">Lets pip install system wide on ChromeOS Linux.</p>
+						<pre class="command-example"><code class="command-example-code">utility-python -h</code></pre>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-h, --help</code>
+						<p class="option-paragraph">Show <span class="marker">h</span>elp and usage information.</p>
+					</div>
+				</article>
+
+				<article class="command" id="command-utility-pipx" data-group="Setup">
+					<div class="command-body">
+						<div class="command-head"><h3 class="command-title">utility-pipx</h3><span class="command-meta">Setup // 2026-12-10</span></div>
+						<p class="command-paragraph">Installs the pipx applications system wide, with their added libraries.</p>
+						<pre class="command-example"><code class="command-example-code">utility-pipx -h</code></pre>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-h, --help</code>
+						<p class="option-paragraph">Show <span class="marker">h</span>elp and usage information.</p>
+					</div>
+				</article>
+
+				<article class="command" id="command-utility-storage" data-group="Setup">
+					<div class="command-body">
+						<div class="command-head"><h3 class="command-title">utility-storage</h3><span class="command-meta">Setup // 2026-12-10</span></div>
+						<p class="command-paragraph">Links the storage of WSL, ChromeOS, ChromeOS Android and removable drives under /media, one type or every type found.</p>
+						<pre class="command-example"><code class="command-example-code">utility-storage -t [Type] | -n | -h</code></pre>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-t, --type <span class="argument">[Type]</span></code>
+						<p class="option-paragraph">Set up storage of one <span class="marker">t</span>ype only - every type found without it.</p>
+						<div class="values"><span class="value">wsl</span><span class="value">chromeos</span><span class="value">android</span><span class="value">removable</span></div>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-n, --uninstall</code>
+						<p class="option-paragraph">Remove the storage links - u<span class="marker">n</span>install.</p>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-h, --help</code>
+						<p class="option-paragraph">Show <span class="marker">h</span>elp and usage information.</p>
+					</div>
+				</article>
+
+				<article class="command" id="command-utility-mounts" data-group="Setup">
+					<div class="command-body">
+						<div class="command-head"><h3 class="command-title">utility-mounts</h3><span class="command-meta">Setup // 2026-12-10</span></div>
+						<p class="command-paragraph"><a class="section-link" href="#mounts">Mounts</a> the internal and external drives at boot by their labels, checking fstab before it is replaced.</p>
+						<pre class="command-example"><code class="command-example-code">utility-mounts -h</code></pre>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-h, --help</code>
+						<p class="option-paragraph">Show <span class="marker">h</span>elp and usage information.</p>
+					</div>
+				</article>
+
+				<article class="command" id="command-utility-files" data-group="Setup">
+					<div class="command-body">
+						<div class="command-head"><h3 class="command-title">utility-files</h3><span class="command-meta">Setup // 2026-12-10</span></div>
+						<p class="command-paragraph">Links the network files and the KDE backup plans from the internal storage.</p>
+						<pre class="command-example"><code class="command-example-code">utility-files -n | -h</code></pre>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-n, --uninstall</code>
+						<p class="option-paragraph">Remove the file links - u<span class="marker">n</span>install.</p>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-h, --help</code>
+						<p class="option-paragraph">Show <span class="marker">h</span>elp and usage information.</p>
+					</div>
+				</article>
+
+				<article class="command" id="command-utility-home" data-group="Setup">
+					<div class="command-body">
+						<div class="command-head"><h3 class="command-title">utility-home</h3><span class="command-meta">Setup // 2026-12-10</span></div>
+						<p class="command-paragraph">Hides the login notice and, on ChromeOS Linux, creates the home directories.</p>
+						<pre class="command-example"><code class="command-example-code">utility-home -n | -h</code></pre>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-n, --uninstall</code>
+						<p class="option-paragraph">Remove the empty login notice file - u<span class="marker">n</span>install.</p>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-h, --help</code>
+						<p class="option-paragraph">Show <span class="marker">h</span>elp and usage information.</p>
+					</div>
+				</article>
+
+				<article class="command" id="command-utility-git" data-group="Setup">
+					<div class="command-body">
+						<div class="command-head"><h3 class="command-title">utility-git</h3><span class="command-meta">Setup // 2026-12-10</span></div>
+						<p class="command-paragraph">Links the git configuration and credentials from the storage.</p>
+						<pre class="command-example"><code class="command-example-code">utility-git -n | -h</code></pre>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-n, --uninstall</code>
+						<p class="option-paragraph">Remove the git configuration and credential links - u<span class="marker">n</span>install.</p>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-h, --help</code>
+						<p class="option-paragraph">Show <span class="marker">h</span>elp and usage information.</p>
+					</div>
+				</article>
+
+				<article class="command" id="command-utility-shell" data-group="Setup">
+					<div class="command-body">
+						<div class="command-head"><h3 class="command-title">utility-shell</h3><span class="command-meta">Setup // 2026-12-10</span></div>
+						<p class="command-paragraph">Installs the shell dotfiles, functions and run command for the user and the superuser.</p>
+						<pre class="command-example"><code class="command-example-code">utility-shell -n | -h</code></pre>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-n, --uninstall</code>
+						<p class="option-paragraph">Remove the shell files, functions and links - u<span class="marker">n</span>install.</p>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-h, --help</code>
+						<p class="option-paragraph">Show <span class="marker">h</span>elp and usage information.</p>
+					</div>
+				</article>
+
+				<article class="command" id="command-utility-superuser" data-group="Setup">
+					<div class="command-body">
+						<div class="command-head"><h3 class="command-title">utility-superuser</h3><span class="command-meta">Setup // 2026-12-10</span></div>
+						<p class="command-paragraph">Sets up passwordless sudo, checked before it is written.</p>
+						<pre class="command-example"><code class="command-example-code">utility-superuser -n | -h</code></pre>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-n, --uninstall</code>
+						<p class="option-paragraph">Remove passwordless sudo - u<span class="marker">n</span>install.</p>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-h, --help</code>
+						<p class="option-paragraph">Show <span class="marker">h</span>elp and usage information.</p>
+					</div>
+				</article>
+
+				<article class="command" id="command-utility-themes" data-group="Setup">
+					<div class="command-body">
+						<div class="command-head"><h3 class="command-title">utility-themes</h3><span class="command-meta">Setup // 2026-12-10</span></div>
+						<p class="command-paragraph">Sets the Breeze theme and Noto Mono font for GTK and Qt applications on ChromeOS Linux.</p>
+						<pre class="command-example"><code class="command-example-code">utility-themes -h</code></pre>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-h, --help</code>
+						<p class="option-paragraph">Show <span class="marker">h</span>elp and usage information.</p>
+					</div>
+				</article>
+
+				<article class="command" id="command-utility-media" data-group="Setup">
+					<div class="command-body">
+						<div class="command-head"><h3 class="command-title">utility-media</h3><span class="command-meta">Setup // 2026-12-10</span></div>
+						<p class="command-paragraph">Installs the GStreamer audio and video packages.</p>
+						<pre class="command-example"><code class="command-example-code">utility-media -h</code></pre>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-h, --help</code>
+						<p class="option-paragraph">Show <span class="marker">h</span>elp and usage information.</p>
+					</div>
+				</article>
+
+				<article class="command" id="command-utility-kde-runner" data-group="Setup">
+					<div class="command-body">
+						<div class="command-head"><h3 class="command-title">utility-kde-runner</h3><span class="command-meta">Setup // 2026-12-10</span></div>
+						<p class="command-paragraph">Opens KRunner with the Meta key in KDE Plasma.</p>
+						<pre class="command-example"><code class="command-example-code">utility-kde-runner -h</code></pre>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-h, --help</code>
+						<p class="option-paragraph">Show <span class="marker">h</span>elp and usage information.</p>
+					</div>
+				</article>
+
+				<article class="command" id="command-utility-kde-indexer" data-group="Setup">
+					<div class="command-body">
+						<div class="command-head"><h3 class="command-title">utility-kde-indexer</h3><span class="command-meta">Setup // 2026-12-10</span></div>
+						<p class="command-paragraph">Runs the KDE file indexer only when the system is idle, with a memory limit.</p>
+						<pre class="command-example"><code class="command-example-code">utility-kde-indexer -h</code></pre>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-h, --help</code>
+						<p class="option-paragraph">Show <span class="marker">h</span>elp and usage information.</p>
+					</div>
+				</article>
+
+				<article class="command" id="command-utility-desktop-manager" data-group="Setup">
+					<div class="command-body">
+						<div class="command-head"><h3 class="command-title">utility-desktop-manager</h3><span class="command-meta">Setup // 2026-12-10</span></div>
+						<p class="command-paragraph">Turns the Plasma desktop on or off from the next login, keeping KWin and its windows.</p>
+						<pre class="command-example"><code class="command-example-code">utility-desktop-manager -s [State] | -h</code></pre>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-s, --state <span class="argument">[State]</span></code>
+						<p class="option-paragraph">Set the plasma desktop <span class="marker">s</span>tate from the next login - off keeps kwin and its windows only.</p>
+						<div class="values"><span class="value">on</span><span class="value">off <i class="value-note">// Default</i></span></div>
 					</div>
 
 					<div class="option">
@@ -774,7 +1011,7 @@
 
 				<article class="command" id="command-utility-refind" data-group="Desktop">
 					<div class="command-body">
-						<div class="command-head"><h3 class="command-title">utility-refind</h3><span class="command-meta">Desktop // 2026-10-21</span></div>
+						<div class="command-head"><h3 class="command-title">utility-refind</h3><span class="command-meta">Desktop // 2026-12-10</span></div>
 						<p class="command-paragraph">Replaces GRUB with the rEFInd boot manager, its configuration and theme, on EFI systems.</p>
 						<pre class="command-example"><code class="command-example-code">utility-refind -h</code></pre>
 					</div>
@@ -1348,7 +1585,7 @@
 
 				<article class="command" id="command-utility-terminal-pixels" data-group="Files">
 					<div class="command-body">
-						<div class="command-head"><h3 class="command-title">utility-terminal-pixels</h3><span class="command-meta">Files // 2026-10-04</span></div>
+						<div class="command-head"><h3 class="command-title">utility-terminal-pixels</h3><span class="command-meta">Files // 2026-12-10</span></div>
 						<p class="command-paragraph">Shows images in the terminal, local, remote or piped, through the inline image protocol.</p>
 						<pre class="command-example"><code class="command-example-code">utility-terminal-pixels -f [File] -d | -n | -x [Width] -y [Height] | -s | -t [Type] | -b | -u | -h</code></pre>
 					</div>

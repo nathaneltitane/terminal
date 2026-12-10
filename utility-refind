@@ -65,7 +65,7 @@ frobulator.script
 
 # version ──────────────────────────────────────────────────────────────────────
 
-version="2026-10-21"
+version="2026-12-10"
 
 # usage ────────────────────────────────────────────────────────────────────────
 
@@ -205,12 +205,14 @@ then
 
 	# remove leftover efi loaders
 
-	name_distribution="$(source "${file_release}"; echo "${ID}")"
+	source "${file_release}"
 
-	if [ -f "${file_loader}" ] && [ -n "${name_distribution}" ]
+	id_distribution="${ID}"
+
+	if [ -f "${file_loader}" ] && [ -n "${id_distribution}" ]
 	then
 		list=(
-			"${name_distribution}"
+			"${id_distribution}"
 		)
 
 		frobulator.delete "${directory_loaders}" ${list[@]}
@@ -247,7 +249,7 @@ then
 
 			unset state_entry_remove
 
-			if [ "${label_entry,,}" = "${name_distribution,,}" ]
+			if [ "${label_entry,,}" = "${id_distribution,,}" ]
 			then
 				state_entry_remove="true"
 			fi

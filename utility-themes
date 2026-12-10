@@ -1,0 +1,181 @@
+#!/bin/bash
+
+# dependencies ─────────────────────────────────────────────────────────────────
+
+script="$(basename -- "${BASH_SOURCE[0]}")"
+
+# script arguments for escalation
+
+self_arguments=("${@}")
+
+if [ "${frobulator_loaded}" != "true" ]
+then
+	echo
+	echo "[  >  ] Checking..."
+	echo
+
+	# root through sudo keeps using the user's frobulator
+
+	if [ -n "${SUDO_USER}" ]
+	then
+		USER="${SUDO_USER}"
+		HOME="$(getent passwd "${SUDO_USER}" | cut -d ':' -f 6)"
+	fi
+
+	frobulator="${HOME}/.local/bin/frobulator"
+	frobulator_download="$(mktemp)"
+
+	mkdir -p "${HOME}/.local/bin"
+
+	# latest release - curl or wget - local copy replaced only by a newer one
+
+	curl -s -L -o "${frobulator_download}" get.frbltr.app 2> /dev/null ||
+	wget -q -O "${frobulator_download}" get.frbltr.app 2> /dev/null
+
+	version_online="$(grep -m 1 '^update=' "${frobulator_download}")"
+	version_local="$(grep -m 1 '^update=' "${frobulator}" 2> /dev/null)"
+
+	if [[ "${version_online}" > "${version_local}" ]]
+	then
+		mv -f "${frobulator_download}" "${frobulator}"
+
+		chmod +x "${frobulator}"
+	fi
+
+	rm -f "${frobulator_download}"
+
+	if [ ! -f "${frobulator}" ]
+	then
+		echo "[  !  ] Unable to fetch frobulator ── [ get.frbltr.app ]"
+		echo
+
+		exit 1
+	fi
+
+	source "${frobulator}"
+fi
+
+# superuser ────────────────────────────────────────────────────────────────────
+
+frobulator.escalate
+
+# script ───────────────────────────────────────────────────────────────────────
+
+frobulator.script
+
+# version ──────────────────────────────────────────────────────────────────────
+
+version="2026-12-10"
+
+# usage ────────────────────────────────────────────────────────────────────────
+
+while (( $# ))
+do
+	case "${1}"
+	in
+		-h|--help)
+			echo
+			echo -e "Usage: ./${script} -h"
+			echo
+			echo -e "Options:"
+			echo
+			echo -e "-h, --help    Show [h]elp and usage information."
+			echo
+			echo -e "'${script}'   [ Version // ${version} ]"
+			echo
+
+			exit
+		;;
+
+		"")
+			# handle empty argument:
+			# use default values specified in script
+
+			:
+		;;
+
+		*)
+			echo
+			echo -e "Usage: ./${script} -h"
+			echo
+			echo -e "Unknown option: '${script} ${1}':"
+			echo -e "Type './${script} -h' for help and usage information."
+			echo
+
+			exit 1
+
+		;;
+
+		esac
+
+	shift
+
+done
+
+# variables ────────────────────────────────────────────────────────────────────
+
+label_setting_up="Setting up"
+pattern_hostname="[pP][eE][nN][gG][uU][iI][nN]"
+directory_gtk2="/etc/gtk-2.0"
+directory_gtk3="/etc/gtk-3.0"
+directory_xdg="/etc/xdg"
+file_gtk2_settings="gtkrc"
+file_gtk3_settings="settings.ini"
+file_qt_settings="Trolltech.conf"
+
+# defaults ─────────────────────────────────────────────────────────────────────
+
+# functions ────────────────────────────────────────────────────────────────────
+
+# update ───────────────────────────────────────────────────────────────────────
+
+# frobulator.update
+
+# frobulator.upgrade
+
+# requirements ─────────────────────────────────────────────────────────────────
+
+list=(
+
+)
+
+frobulator.require ${list[@]}
+
+list=()
+
+# configuration ────────────────────────────────────────────────────────────────
+
+if [[ "${HOSTNAME}" = ${pattern_hostname} ]]
+then
+	frobulator.inf "${label_setting_up}" "[ ${script} ]"
+
+	content_gtkrc=$(cat <<- 'FILE'
+	gtk-icon-theme-name = "Breeze"
+	gtk-theme-name = "Breeze"
+	gtk-font-name = "Noto Mono 10"
+	FILE
+	)
+
+	frobulator.write write "${content_gtkrc}" "${directory_gtk2}" "${file_gtk2_settings}"
+
+	content_settings=$(cat <<- 'FILE'
+	[Settings]
+	gtk-cursor-theme-name = Breeze
+	gtk-icon-theme-name = Breeze
+	gtk-theme-name = Breeze
+	gtk-font-name = Noto Mono 10
+	FILE
+	)
+
+	frobulator.write write "${content_settings}" "${directory_gtk3}" "${file_gtk3_settings}"
+
+	content_trolltech=$(cat <<- 'FILE'
+	[Qt]
+	style=Breeze
+	FILE
+	)
+
+	frobulator.write write "${content_trolltech}" "${directory_xdg}" "${file_qt_settings}"
+
+	frobulator.scs 'Done'
+fi

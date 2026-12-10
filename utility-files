@@ -1,0 +1,231 @@
+#!/bin/bash
+
+# dependencies ─────────────────────────────────────────────────────────────────
+
+script="$(basename -- "${BASH_SOURCE[0]}")"
+
+# script arguments for escalation
+
+self_arguments=("${@}")
+
+if [ "${frobulator_loaded}" != "true" ]
+then
+	echo
+	echo "[  >  ] Checking..."
+	echo
+
+	# root through sudo keeps using the user's frobulator
+
+	if [ -n "${SUDO_USER}" ]
+	then
+		USER="${SUDO_USER}"
+		HOME="$(getent passwd "${SUDO_USER}" | cut -d ':' -f 6)"
+	fi
+
+	frobulator="${HOME}/.local/bin/frobulator"
+	frobulator_download="$(mktemp)"
+
+	mkdir -p "${HOME}/.local/bin"
+
+	# latest release - curl or wget - local copy replaced only by a newer one
+
+	curl -s -L -o "${frobulator_download}" get.frbltr.app 2> /dev/null ||
+	wget -q -O "${frobulator_download}" get.frbltr.app 2> /dev/null
+
+	version_online="$(grep -m 1 '^update=' "${frobulator_download}")"
+	version_local="$(grep -m 1 '^update=' "${frobulator}" 2> /dev/null)"
+
+	if [[ "${version_online}" > "${version_local}" ]]
+	then
+		mv -f "${frobulator_download}" "${frobulator}"
+
+		chmod +x "${frobulator}"
+	fi
+
+	rm -f "${frobulator_download}"
+
+	if [ ! -f "${frobulator}" ]
+	then
+		echo "[  !  ] Unable to fetch frobulator ── [ get.frbltr.app ]"
+		echo
+
+		exit 1
+	fi
+
+	source "${frobulator}"
+fi
+
+# superuser ────────────────────────────────────────────────────────────────────
+
+frobulator.escalate
+
+# script ───────────────────────────────────────────────────────────────────────
+
+frobulator.script
+
+# version ──────────────────────────────────────────────────────────────────────
+
+version="2026-12-10"
+
+# usage ────────────────────────────────────────────────────────────────────────
+
+# set before the help text
+
+mode_uninstall="uninstall"
+
+while (( $# ))
+do
+	case "${1}"
+	in
+		-n|--uninstall)
+			option="${mode_uninstall}"
+		;;
+
+		-h|--help)
+			echo
+			echo -e "Usage: ./${script} -n | -h"
+			echo
+			echo -e "Options:"
+			echo
+			echo -e "-n, --uninstall    Remove the file links - u[n]install."
+			echo
+			echo -e "-h, --help         Show [h]elp and usage information."
+			echo
+			echo -e "'${script}'        [ Version // ${version} ]"
+			echo
+
+			exit
+		;;
+
+		"")
+			# handle empty argument:
+			# use default values specified in script
+
+			:
+		;;
+
+		*)
+			echo
+			echo -e "Usage: ./${script} -n | -h"
+			echo
+			echo -e "Unknown option: '${script} ${1}':"
+			echo -e "Type './${script} -h' for help and usage information."
+			echo
+
+			exit 1
+
+		;;
+
+		esac
+
+	shift
+
+done
+
+# variables ────────────────────────────────────────────────────────────────────
+
+name_root="root"
+delimiter_passwd=":"
+field_passwd_home="6"
+directory_git="Git"
+
+# defaults ─────────────────────────────────────────────────────────────────────
+
+# functions ────────────────────────────────────────────────────────────────────
+
+# uninstall ────────────────────────────────────────────────────────────────────
+
+# remove the file links
+
+if [ "${option}" = "${mode_uninstall}" ]
+then
+	# user and superuser homes
+
+	directory_home_root="$(getent passwd "${name_root}" | cut --delimiter="${delimiter_passwd}" --fields="${field_passwd_home}")"
+
+	list_homes=("${HOME}")
+
+	if [ -n "${directory_home_root}" ] &&
+	   [ "${directory_home_root}" != "${HOME}" ]
+	then
+		list_homes+=("${directory_home_root}")
+	fi
+
+	# setup links
+
+	list_links=(
+		.dns
+		.dns-dynamic
+		.modem
+		.router
+		.wifi
+		.config/kuprc
+	)
+
+	for directory_home in "${list_homes[@]}"
+	do
+		for name_link in "${list_links[@]}"
+		do
+			if [ -L "${directory_home}/${name_link}" ]
+			then
+				frobulator.delete "${directory_home}" "${name_link}"
+			fi
+		done
+	done
+
+	frobulator.scs "Uninstalled" "[ ${script} ]"
+
+	exit
+fi
+
+# update ───────────────────────────────────────────────────────────────────────
+
+# frobulator.update
+
+# frobulator.upgrade
+
+# requirements ─────────────────────────────────────────────────────────────────
+
+list=(
+
+)
+
+frobulator.require ${list[@]}
+
+list=()
+
+# configuration ────────────────────────────────────────────────────────────────
+
+list=(
+	.dns
+	.dns-dynamic
+	.modem
+	.router
+	.wifi
+)
+
+list_storage=(
+	/media/[iI]nternal
+)
+
+for storage in ${list_storage[@]}
+do
+	if [ -d "${storage}" ]
+	then
+		for item in ${list[@]}
+		do
+			if [ -e "${storage}"/"${item}" ]
+			then
+				frobulator.link "${storage}" "${HOME}" "${item}"
+			fi
+		done
+
+		# kde backup plans
+
+		frobulator.link "${storage}/${directory_git}/terminal" "${HOME}/.config" kde-backup-configuration kuprc
+	fi
+done
+
+list_storage=()
+
+list=()
