@@ -269,6 +269,7 @@ then
 		fi
 	done
 
-	unset list_entries state_entry_remove
+	unset list_entries
+	unset state_entry_remove
 
 fi

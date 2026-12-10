@@ -252,7 +252,9 @@ then
 	alias 'gd'='cd "${PREFIX}"/media/[iI]nternal/[gG]it'
 fi
 
-unset directory_git_home directory_git_external directory_git_internal
+unset directory_git_home
+unset directory_git_external
+unset directory_git_internal
 
 # packages ─────────────────────────────────────────────────────────────────────
 
@@ -370,7 +372,8 @@ then
 	fi
 fi
 
-unset command_env command_grep
+unset command_env
+unset command_grep
 
 # session ──────────────────────────────────────────────────────────────────────
 
@@ -505,7 +508,9 @@ then
 	alias 'mounts'='mount | column -t'
 fi
 
-unset command_column command_ls command_mount
+unset command_column
+unset command_ls
+unset command_mount
 
 # 'nano' path - empty if not installed
 
@@ -635,7 +640,10 @@ then
 	alias 'sudo'="sudo -p \"[ ${color_user}${USER}${color_reset} ] >_ ? \" "
 fi
 
-unset color_user color_reset command_sudo command_tput
+unset color_user
+unset color_reset
+unset command_sudo
+unset command_tput
 
 # 'wget' path - empty if not installed
 
@@ -771,4 +779,5 @@ then
 	fi
 fi
 
-unset command_am command_dextop
+unset command_am
+unset command_dextop

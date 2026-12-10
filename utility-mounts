@@ -486,5 +486,9 @@ then
 		fi
 	done
 
-	unset directory_mount index_mount list_mounts path_systemctl content_mounts
+	unset directory_mount
+	unset index_mount
+	unset list_mounts
+	unset path_systemctl
+	unset content_mounts
 fi

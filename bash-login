@@ -287,4 +287,35 @@ then
 	fi
 fi
 
-unset command_pulseaudio name_environment id_process_proot content_update_dextop content_audio_dextop id_process_pulseaudio directory_install directory_dextop file_release file_pulse_client file_environment file_checkpoint file_update file_audio file_settings mode_install value_audio keyword_update keyword_dextop keyword_shell keyword_utility keyword_all name_process_proot name_process_pulseaudio name_module_tcp host_loopback state_daemonize time_idle_exit value_anonymous setting_pulse_server setting_pulse_localhost setting_pulse_spawn
+unset command_pulseaudio
+unset name_environment
+unset id_process_proot
+unset content_update_dextop
+unset content_audio_dextop
+unset id_process_pulseaudio
+unset directory_install
+unset directory_dextop
+unset file_release
+unset file_pulse_client
+unset file_environment
+unset file_checkpoint
+unset file_update
+unset file_audio
+unset file_settings
+unset mode_install
+unset value_audio
+unset keyword_update
+unset keyword_dextop
+unset keyword_shell
+unset keyword_utility
+unset keyword_all
+unset name_process_proot
+unset name_process_pulseaudio
+unset name_module_tcp
+unset host_loopback
+unset state_daemonize
+unset time_idle_exit
+unset value_anonymous
+unset setting_pulse_server
+unset setting_pulse_localhost
+unset setting_pulse_spawn

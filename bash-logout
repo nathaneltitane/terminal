@@ -177,4 +177,6 @@ then
 	fi
 fi
 
-unset content_logout_dextop id_process_pulseaudio id_process_x11
+unset content_logout_dextop
+unset id_process_pulseaudio
+unset id_process_x11

@@ -385,7 +385,9 @@ do
 	fi
 done
 
-unset name_link path_command list_functions_shell
+unset name_link
+unset path_command
+unset list_functions_shell
 
 list_files_shell=()
 

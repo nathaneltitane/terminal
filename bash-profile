@@ -408,7 +408,8 @@ then
 	export TERMUX_X11_ACCELERATOR="${TERMUX_X11_ACCELERATOR}"
 fi
 
-unset id_process_accelerator id_process_x11_application
+unset id_process_accelerator
+unset id_process_x11_application
 
 # dextop ───────────────────────────────────────────────────────────────────────
 
@@ -481,4 +482,5 @@ then
 	fi
 fi
 
-unset id_process_proot content_login_dextop
+unset id_process_proot
+unset content_login_dextop
