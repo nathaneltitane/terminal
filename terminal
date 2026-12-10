@@ -114,7 +114,7 @@ do
 			echo
 			echo -e "-h, --help         Show [h]elp and usage information."
 			echo
-			echo -e "'${script}'        [ Version // ${version} ]"
+			echo -e "'${script}'        [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
 			echo
 
 			exit
@@ -229,7 +229,7 @@ then
 
 	frobulator.scs "Uninstalled" "[ ${script} ]"
 
-	frobulator.inf "Kept" "[ home directories // themes // boot theme // packages ]"
+	frobulator.inf "Kept" "[ home directories${marker_spc}${marker_hnt}${marker_spc}themes${marker_spc}${marker_hnt}${marker_spc}boot theme${marker_spc}${marker_hnt}${marker_spc}packages ]"
 
 	exit
 fi

@@ -444,7 +444,7 @@ then
 
 	frobulator.separate
 
-	frobulator.rtn "Press to close" "[ ${name_window_run} // '${name_function}' ]"
+	frobulator.rtn "Press to close" "[ ${name_window_run}${marker_spc}${marker_hnt}${marker_spc}'${name_function}' ]"
 
 	# hide cursor while waiting
 

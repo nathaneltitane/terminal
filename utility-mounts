@@ -81,7 +81,7 @@ do
 			echo
 			echo -e "-h, --help    Show [h]elp and usage information."
 			echo
-			echo -e "'${script}'   [ Version // ${version} ]"
+			echo -e "'${script}'   [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
 			echo
 
 			exit
@@ -408,7 +408,7 @@ intent_fstab_entry () {
 
 		cat "${file_fstab_temporary}" > "${path_fstab}"
 
-		frobulator.scs "Drive mounted at boot" "[ ${label_drive} // ${directory_mount} ]"
+		frobulator.scs "Drive mounted at boot" "[ ${label_drive}${marker_spc}${marker_hnt}${marker_spc}${directory_mount} ]"
 	else
 		frobulator.err "Fstab check failed - left unchanged" "[ ${label_drive} ]"
 	fi

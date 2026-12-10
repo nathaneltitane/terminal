@@ -91,7 +91,7 @@ do
 			echo
 			echo -e "-h, --help      Show [h]elp and usage information."
 			echo
-			echo -e "'${script}'     [ Version // ${version} ]"
+			echo -e "'${script}'     [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
 			echo
 
 			exit
@@ -209,7 +209,7 @@ path_blacklist="${directory_blacklist}/${name_file_blacklist}"
 
 # display the detected module
 
-frobulator.inf "Module" "[ ${option_module} // ${label_module} ]"
+frobulator.inf "Module" "[ ${option_module}${marker_spc}${marker_hnt}${marker_spc}${label_module} ]"
 
 # avoid duplicate blacklist entries
 

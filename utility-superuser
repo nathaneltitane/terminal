@@ -91,7 +91,7 @@ do
 			echo
 			echo -e "-h, --help         Show [h]elp and usage information."
 			echo
-			echo -e "'${script}'        [ Version // ${version} ]"
+			echo -e "'${script}'        [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
 			echo
 
 			exit
@@ -158,7 +158,7 @@ intent_sudoers_clean () {
 		then
 			cat "${file_sudoers_temporary}" > "${path_sudoers}"
 
-			frobulator.scs "Passwordless sudo line removed" "[ ${path_sudoers} // ${count_line} ]"
+			frobulator.scs "Passwordless sudo line removed" "[ ${path_sudoers}${marker_spc}${marker_hnt}${marker_spc}${count_line} ]"
 		else
 			frobulator.err "Sudoers check failed - left unchanged" "[ ${path_sudoers} ]"
 		fi

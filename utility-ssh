@@ -135,7 +135,7 @@ do
 			echo
 			echo -e "-h, --help         Show [h]elp and usage information."
 			echo
-			echo -e "'${script}'        [ Version // ${version} ]"
+			echo -e "'${script}'        [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
 			echo
 
 			exit
@@ -377,7 +377,7 @@ ssh_generate () {
 		chmod "${mode_private}" "${file_key_private}"
 		chmod "${mode_public}" "${file_key_public}"
 
-		frobulator.scs "Key generated" "[ ${name_device} // ${file_key_private} ]"
+		frobulator.scs "Key generated" "[ ${name_device}${marker_spc}${marker_hnt}${marker_spc}${file_key_private} ]"
 	done
 
 	return "${status}"
@@ -880,7 +880,7 @@ then
 
 	frobulator.complete
 
-	frobulator.inf "Restoring places" "[ dolphin // network ]"
+	frobulator.inf "Restoring places" "[ dolphin${marker_spc}${marker_hnt}${marker_spc}network ]"
 
 	ssh_restore_places
 

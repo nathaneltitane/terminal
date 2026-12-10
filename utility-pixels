@@ -169,7 +169,7 @@ do
 			echo
 			echo -e "cat image.png | ./${script} -x 75%"
 			echo
-			echo -e "'${script}'        [ Version // ${version} ]"
+			echo -e "'${script}'        [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
 			echo
 
 			exit

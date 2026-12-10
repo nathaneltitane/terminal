@@ -65,7 +65,7 @@ frobulator.script
 
 # version ──────────────────────────────────────────────────────────────────────
 
-version="2026-10-11"
+version="2026-12-10"
 
 # usage ────────────────────────────────────────────────────────────────────────
 
@@ -174,7 +174,7 @@ do
 			echo
 			echo -e "-h, --help            Show [h]elp and usage information."
 			echo
-			echo -e "'${script}'           [ Version // ${version} ]"
+			echo -e "'${script}'           [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
 			echo
 
 			exit
@@ -225,8 +225,8 @@ format_offset="%s%d.%02d"
 format_seconds="%d.%03d"
 format_padding="%-3.3s"
 digits_padding="000"
-separator_values=" // "
-text_locked=" // locked"
+separator_values="${marker_spc}${marker_hnt}${marker_spc}"
+text_locked="${marker_spc}${marker_hnt}${marker_spc}locked"
 text_enabled="enabled"
 text_disabled="disabled"
 unit_voltage="mV"

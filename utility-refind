@@ -81,7 +81,7 @@ do
 			echo
 			echo -e "-h, --help    Show [h]elp and usage information."
 			echo
-			echo -e "'${script}'   [ Version // ${version} ]"
+			echo -e "'${script}'   [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
 			echo
 
 			exit
@@ -262,7 +262,7 @@ then
 
 			if [ "${state_entry_remove}" = "true" ]
 			then
-				frobulator.rem "Removing boot entry" "[ ${number_entry} // ${label_entry} ]"
+				frobulator.rem "Removing boot entry" "[ ${number_entry}${marker_spc}${marker_hnt}${marker_spc}${label_entry} ]"
 
 				efibootmgr --quiet --bootnum "${number_entry}" --delete-bootnum
 			fi

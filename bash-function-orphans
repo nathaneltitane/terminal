@@ -391,5 +391,5 @@ orphans () {
 		return 0
 	fi
 
-	frobulator.inf "Orphaned processes found" "[ ${count_found} // orphans -k ends them ]"
+	frobulator.inf "Orphaned processes found" "[ ${count_found}${marker_spc}${marker_hnt}${marker_spc}orphans -k ends them ]"
 }

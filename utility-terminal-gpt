@@ -68,7 +68,7 @@ frobulator.escalate
 
 # version ──────────────────────────────────────────────────────────────────────
 
-version="2026-10-17"
+version="2026-12-10"
 
 # script ───────────────────────────────────────────────────────────────────────
 
@@ -240,7 +240,7 @@ do
 			echo
 			echo -e "-h, --help           Show [h]elp and usage information."
 			echo
-			echo -e "'${script}'          [ Version // ${version} ]"
+			echo -e "'${script}'          [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
 			echo
 
 			exit
@@ -898,7 +898,7 @@ list=()
 
 if [[ ! "${count_tokens_maximum}" =~ ${pattern_integer} ]] || [[ ! "${count_tokens_context}" =~ ${pattern_integer} ]]
 then
-	frobulator.err "Token counts must be whole numbers" "[ -x ${count_tokens_maximum} // -c ${count_tokens_context} ]"
+	frobulator.err "Token counts must be whole numbers" "[ -x ${count_tokens_maximum}${marker_spc}${marker_hnt}${marker_spc}-c ${count_tokens_context} ]"
 
 	exit 1
 fi

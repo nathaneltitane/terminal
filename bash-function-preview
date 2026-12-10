@@ -27,7 +27,7 @@ preview () {
 	if [ -n "${command_cat}" ] &&
 	   [ -n "${command_head}" ]
 	then
-		frobulator.inf "Previewing file" "[ ${count_lines} lines // ${file} ]"
+		frobulator.inf "Previewing file" "[ ${count_lines} lines${marker_spc}${marker_hnt}${marker_spc}${file} ]"
 
 		frobulator.separate
 

@@ -65,7 +65,7 @@ frobulator.script
 
 # version ──────────────────────────────────────────────────────────────────────
 
-version="2026-10-23"
+version="2026-12-10"
 
 # usage ────────────────────────────────────────────────────────────────────────
 
@@ -103,7 +103,7 @@ do
 			echo
 			echo -e "-h, --help         Show [h]elp and usage information."
 			echo
-			echo -e "'${script}'        [ Version // ${version} ]"
+			echo -e "'${script}'        [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
 			echo
 
 			exit
@@ -328,7 +328,7 @@ image_select () {
 				unset codename_distribution
 			fi
 
-		frobulator.inf "User selection" "[ ${selection} // ${name_entry} ${version_entry}${codename_entry:+${separator_codename}'${codename_entry}'} ]"
+		frobulator.inf "User selection" "[ ${selection}${marker_spc}${marker_hnt}${marker_spc}${name_entry} ${version_entry}${codename_entry:+${separator_codename}'${codename_entry}'} ]"
 
 	fi
 }
@@ -491,7 +491,7 @@ image_fedora () {
 
 	if [ -z "${file_image}" ] || [ -z "${file_checksum}" ]
 	then
-		frobulator.err "Fedora image not found" "[ ${version_distribution} // ${architecture_fedora} ]"
+		frobulator.err "Fedora image not found" "[ ${version_distribution}${marker_spc}${marker_hnt}${marker_spc}${architecture_fedora} ]"
 
 		return 1
 	fi

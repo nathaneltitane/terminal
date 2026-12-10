@@ -65,7 +65,7 @@ frobulator.script
 
 # version ──────────────────────────────────────────────────────────────────────
 
-version="2026-10-22"
+version="2026-12-10"
 
 # usage ────────────────────────────────────────────────────────────────────────
 
@@ -81,7 +81,7 @@ do
 			echo
 			echo -e "-h, --help    Show [h]elp and usage information."
 			echo
-			echo -e "'${script}'   [ Version // ${version} ]"
+			echo -e "'${script}'   [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
 			echo
 
 			exit
@@ -486,7 +486,7 @@ list_listings_bisync=(${pattern_listings_bisync})
 
 if [ -e "${list_listings_bisync[0]}" ]
 then
-	frobulator.inf "Keeping sync state" "[ ${#list_listings_bisync[@]} listings // no resync ]"
+	frobulator.inf "Keeping sync state" "[ ${#list_listings_bisync[@]} listings${marker_spc}${marker_hnt}${marker_spc}no resync ]"
 else
 	# run count location
 

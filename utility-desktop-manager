@@ -92,7 +92,7 @@ do
 			echo
 			echo -e "-h, --help     Show [h]elp and usage information."
 			echo
-			echo -e "'${script}'    [ Version // ${version} ]"
+			echo -e "'${script}'    [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
 			echo
 
 			exit
@@ -167,7 +167,7 @@ list=()
 
 if [[ "${name_environment}" = ${pattern_desktop_kde} ]]
 then
-	frobulator.inf "${label_setting_up}" "[ ${script} // ${option_state} ]"
+	frobulator.inf "${label_setting_up}" "[ ${script}${marker_spc}${marker_hnt}${marker_spc}${option_state} ]"
 
 	# for every user, from the next login: kwin keeps running either way
 

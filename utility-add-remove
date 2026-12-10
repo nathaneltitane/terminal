@@ -65,7 +65,7 @@ frobulator.script
 
 # version ──────────────────────────────────────────────────────────────────────
 
-version="2026-10-04"
+version="2026-12-10"
 
 # usage ────────────────────────────────────────────────────────────────────────
 
@@ -168,7 +168,7 @@ do
 			echo
 			echo -e "./${script} -f /path/from -t /path/to -m -e -y"
 			echo
-			echo -e "'${script}'      [ Version // ${version} ]"
+			echo -e "'${script}'      [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
 			echo
 
 			exit

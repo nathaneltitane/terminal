@@ -65,7 +65,7 @@ frobulator.script
 
 # version ──────────────────────────────────────────────────────────────────────
 
-version="2026-10-12"
+version="2026-12-10"
 
 # usage ────────────────────────────────────────────────────────────────────────
 
@@ -147,7 +147,7 @@ do
 			echo
 			echo -e "-h, --help            Show [h]elp and usage information."
 			echo
-			echo -e "'${script}'           [ Version // ${version} ]"
+			echo -e "'${script}'           [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
 			echo
 
 			exit
@@ -358,7 +358,7 @@ then
 
 	# android ipc - three binder devices - the debian kernel has no binderfs
 
-	frobulator.inf "Configuring android ipc" "[ binder // hwbinder // vndbinder ]"
+	frobulator.inf "Configuring android ipc" "[ binder${marker_spc}${marker_hnt}${marker_spc}hwbinder${marker_spc}${marker_hnt}${marker_spc}vndbinder ]"
 
 	frobulator.write write "options ${name_module_binder} devices=${name_devices_binder}" "${directory_modprobe}" "${file_binder}"
 
@@ -388,7 +388,7 @@ then
 
 		frobulator.complete
 	else
-		frobulator.inf "Downloading android image" "[ lineage // google apps ]"
+		frobulator.inf "Downloading android image" "[ lineage${marker_spc}${marker_hnt}${marker_spc}google apps ]"
 
 		waydroid init -s "${name_type_image}" -f
 
@@ -410,7 +410,7 @@ then
 
 	if [ -n "${path_docker}" ]
 	then
-		frobulator.inf "Allowing android network through docker" "[ ${name_chain_docker} // ${name_interface_waydroid} ]"
+		frobulator.inf "Allowing android network through docker" "[ ${name_chain_docker}${marker_spc}${marker_hnt}${marker_spc}${name_interface_waydroid} ]"
 
 		rule_inbound="iptables -C ${name_chain_docker} -i ${name_interface_waydroid} -j ACCEPT 2> /dev/null || iptables -I ${name_chain_docker} -i ${name_interface_waydroid} -j ACCEPT"
 		rule_return="iptables -C ${name_chain_docker} -o ${name_interface_waydroid} -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2> /dev/null || iptables -I ${name_chain_docker} -o ${name_interface_waydroid} -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT"
@@ -637,7 +637,7 @@ then
 		exit 1
 	fi
 
-	frobulator.inf "Setting android keyboard layout" "[ ${name_layout} // ${name_layout_android} ]"
+	frobulator.inf "Setting android keyboard layout" "[ ${name_layout}${marker_spc}${marker_hnt}${marker_spc}${name_layout_android} ]"
 
 	# android stopped - its input settings are read at start - written back on change only
 

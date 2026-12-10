@@ -21,7 +21,7 @@ source "${frobulator}"
 
 # version ──────────────────────────────────────────────────────────────────────
 
-version="2026-10-21"
+version="2026-12-10"
 
 # variables ────────────────────────────────────────────────────────────────────
 
@@ -60,7 +60,7 @@ then
 				echo
 				echo -e "-h, --help       Show [h]elp and usage information."
 				echo
-				echo -e "'${script}'      [ Version // ${version} ]"
+				echo -e "'${script}'      [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
 				echo
 
 				exit

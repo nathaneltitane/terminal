@@ -65,7 +65,7 @@ frobulator.script
 
 # version ──────────────────────────────────────────────────────────────────────
 
-version="2026-10-04"
+version="2026-12-10"
 
 # usage ────────────────────────────────────────────────────────────────────────
 
@@ -178,14 +178,14 @@ do
 			echo
 			echo -e "-r, --render       Run model file [r]endering using the following parameters:"
 			echo
-			echo -e "                   0            Render image using view preset 0. [ latitude // 30 ] [ longitude // 0 ]"
-			echo -e "                   1            Render image using view preset 1. [ latitude // 30 ] [ longitude // 45 ]"
-			echo -e "                   2            Render image using view preset 2. [ latitude // 30 ] [ longitude // 90 ]"
-			echo -e "                   3            Render image using view preset 3. [ latitude // 30 ] [ longitude // 135 ]"
-			echo -e "                   4            Render image using view preset 4. [ latitude // 30 ] [ longitude // 180 ]"
-			echo -e "                   5            Render image using view preset 5. [ latitude // 30 ] [ longitude // 225 ]"
-			echo -e "                   6            Render image using view preset 6. [ latitude // 30 ] [ longitude // 270 ]"
-			echo -e "                   7            Render image using view preset 7. [ latitude // 30 ] [ longitude // 315 ]"
+			echo -e "                   0            Render image using view preset 0. [ latitude${marker_spc}${marker_hnt}${marker_spc}30 ] [ longitude${marker_spc}${marker_hnt}${marker_spc}0 ]"
+			echo -e "                   1            Render image using view preset 1. [ latitude${marker_spc}${marker_hnt}${marker_spc}30 ] [ longitude${marker_spc}${marker_hnt}${marker_spc}45 ]"
+			echo -e "                   2            Render image using view preset 2. [ latitude${marker_spc}${marker_hnt}${marker_spc}30 ] [ longitude${marker_spc}${marker_hnt}${marker_spc}90 ]"
+			echo -e "                   3            Render image using view preset 3. [ latitude${marker_spc}${marker_hnt}${marker_spc}30 ] [ longitude${marker_spc}${marker_hnt}${marker_spc}135 ]"
+			echo -e "                   4            Render image using view preset 4. [ latitude${marker_spc}${marker_hnt}${marker_spc}30 ] [ longitude${marker_spc}${marker_hnt}${marker_spc}180 ]"
+			echo -e "                   5            Render image using view preset 5. [ latitude${marker_spc}${marker_hnt}${marker_spc}30 ] [ longitude${marker_spc}${marker_hnt}${marker_spc}225 ]"
+			echo -e "                   6            Render image using view preset 6. [ latitude${marker_spc}${marker_hnt}${marker_spc}30 ] [ longitude${marker_spc}${marker_hnt}${marker_spc}270 ]"
+			echo -e "                   7            Render image using view preset 7. [ latitude${marker_spc}${marker_hnt}${marker_spc}30 ] [ longitude${marker_spc}${marker_hnt}${marker_spc}315 ]"
 			echo
 			echo -e "                   full         Render series of images using view presets 0 to 7."
 			echo -e "                   render       Render image using view preset 1."
@@ -193,7 +193,7 @@ do
 			echo
 			echo -e "-h, --help         Show [h]elp and usage information."
 			echo
-			echo -e "'${script}'        [ Version // ${version} ]"
+			echo -e "'${script}'        [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
 			echo
 
 			exit
@@ -338,7 +338,7 @@ f3d_render () {
 
 	# render model
 
-	frobulator.inf "Rendering" "[ ${view[coordinates]} // ${name_model} ]"
+	frobulator.inf "Rendering" "[ ${view[coordinates]}${marker_spc}${marker_hnt}${marker_spc}${name_model} ]"
 
 	frobulator.fwd "Output" "[ ${file_render} ]"
 

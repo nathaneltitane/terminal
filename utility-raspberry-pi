@@ -65,7 +65,7 @@ frobulator.script
 
 # version ──────────────────────────────────────────────────────────────────────
 
-version="2026-10-11"
+version="2026-12-10"
 
 # usage ────────────────────────────────────────────────────────────────────────
 
@@ -123,7 +123,7 @@ do
 			echo
 			echo -e "-h, --help            Show [h]elp and usage information."
 			echo
-			echo -e "'${script}'           [ Version // ${version} ]"
+			echo -e "'${script}'           [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
 			echo
 
 			exit
@@ -594,7 +594,7 @@ list_status_write=("${PIPESTATUS[@]}")
 
 if [ "${list_status_write[0]}" -ne 0 ] || [ "${list_status_write[1]}" -ne 0 ]
 then
-	frobulator.err "Image write failed" "[ xz // ${list_status_write[0]} ] [ dd // ${list_status_write[1]} ]"
+	frobulator.err "Image write failed" "[ xz${marker_spc}${marker_hnt}${marker_spc}${list_status_write[0]} ] [ dd${marker_spc}${marker_hnt}${marker_spc}${list_status_write[1]} ]"
 
 	exit 1
 fi
@@ -730,7 +730,7 @@ frobulator.complete
 
 if [ "${option_power_supply}" = "${model_ups}" ]
 then
-	frobulator.inf "Adding power supply support" "[ ${model_ups} // ups plus ]"
+	frobulator.inf "Adding power supply support" "[ ${model_ups}${marker_spc}${marker_hnt}${marker_spc}ups plus ]"
 
 	# i2c - the ups controller sits on bus 1 address 0x17
 
@@ -973,7 +973,7 @@ fi
 
 if [ "${option_usb_gadget}" = "true" ]
 then
-	frobulator.inf "Adding usb gadget mode" "[ usb-c // usb0 ]"
+	frobulator.inf "Adding usb gadget mode" "[ usb-c${marker_spc}${marker_hnt}${marker_spc}usb0 ]"
 
 	# controller able to act as a usb device - global section - other models keep their own lines
 
@@ -1039,7 +1039,7 @@ then
 		list_boost=("${list_boost_four[@]}")
 	fi
 
-	frobulator.inf "Adding processor boost" "[ level ${option_boost} // ${list_boost[0]} MHz ]"
+	frobulator.inf "Adding processor boost" "[ level ${option_boost}${marker_spc}${marker_hnt}${marker_spc}${list_boost[0]} MHz ]"
 
 	# pi 4 section only - a pi 5 runs faster by default and would be slowed down - global section restored after
 
