@@ -83,7 +83,8 @@ mode_themes="themes"
 mode_applications="applications"
 mode_media="media"
 mode_kde_runner="kde-runner"
-mode_indexer="indexer"
+mode_kde_indexer="kde-indexer"
+mode_desktop_manager="desktop-manager"
 mode_efi="efi"
 mode_all="all"
 mode_uninstall="uninstall"
@@ -141,7 +142,7 @@ do
 			option="${mode_applications}"
 		;;
 
-		-d|--media)
+		-v|--media)
 			option="${mode_media}"
 		;;
 
@@ -149,8 +150,22 @@ do
 			option="${mode_kde_runner}"
 		;;
 
-		-i|--indexer)
-			option="${mode_indexer}"
+		-i|--kde-indexer)
+			option="${mode_kde_indexer}"
+		;;
+
+		-d|--desktop-manager)
+			option="${mode_desktop_manager}"
+
+			# a state is optional: without one the default applies
+
+			if [ -n "${2}" ] &&
+			   [[ "${2}" != -* ]]
+			then
+				option_desktop_manager="${2}"
+
+				shift
+			fi
 		;;
 
 		-e|--efi)
@@ -167,7 +182,7 @@ do
 
 		-h|--help)
 			echo
-			echo -e "Usage: ./${script} -p | -x | -r [Type] | -m | -f | -o | -g | -s | -u | -t | -l | -d | -k | -i | -e | -a | -n | -h"
+			echo -e "Usage: ./${script} -p | -x | -r [Type] | -m | -f | -o | -g | -s | -u | -t | -l | -v | -k | -i | -d [State] | -e | -a | -n | -h"
 			echo
 			echo -e "Options:"
 			echo
@@ -198,11 +213,16 @@ do
 			echo
 			echo -e "-l, --applications    Set up app[l]ications."
 			echo
-			echo -e "-d, --media           Set up me[d]ia packages."
+			echo -e "-v, --media           Set up media packages - audio and [v]ideo."
 			echo
 			echo -e "-k, --kde-runner      Set up [k]de runner shortcut."
 			echo
-			echo -e "-i, --indexer         Set up the kde file [i]ndexer to run only when the system is idle."
+			echo -e "-i, --kde-indexer     Set up the kde file [i]ndexer to run only when the system is idle."
+			echo
+			echo -e "-d, --desktop-manager Turn the plasma [d]esktop on or off from the next login - off keeps kwin and its windows only."
+			echo
+			echo -e "                      [ on ]"
+			echo -e "                      [ off ] [ Default ]"
 			echo
 			echo -e "-e, --efi             Set up r[e]find and efi boot theme."
 			echo
@@ -227,7 +247,7 @@ do
 
 		*)
 			echo
-			echo -e "Usage: ./${script} -p | -x | -r [Type] | -m | -f | -o | -g | -s | -u | -t | -l | -d | -k | -i | -e | -a | -n | -h"
+			echo -e "Usage: ./${script} -p | -x | -r [Type] | -m | -f | -o | -g | -s | -u | -t | -l | -v | -k | -i | -d [State] | -e | -a | -n | -h"
 			echo
 			echo -e "Unknown option: '${script} ${1}':"
 			echo -e "Type './${script} -h' for help and usage information."
@@ -253,6 +273,11 @@ storage_wsl="wsl"
 storage_chromeos="chromeos"
 storage_android="android"
 storage_removable="removable"
+
+state_desktop_on="on"
+state_desktop_off="off"
+state_desktop_default="${state_desktop_off}"
+name_service_desktop="plasma-plasmashell.service"
 
 name_root="root"
 label_setting_up="Setting up"
@@ -355,6 +380,19 @@ then
 		[ "${option_storage}" != "${storage_removable}" ]
 	then
 		frobulator.err "Unrecognized storage type" "[ ${option_storage} ]"
+
+		exit 1
+	fi
+fi
+
+if [ "${option}" = "${mode_desktop_manager}" ]
+then
+	option_desktop_manager="${option_desktop_manager:-${state_desktop_default}}"
+
+	if	[ "${option_desktop_manager}" != "${state_desktop_on}"  ] &&
+		[ "${option_desktop_manager}" != "${state_desktop_off}" ]
+	then
+		frobulator.err "Unrecognized desktop state" "[ ${option_desktop_manager} ]"
 
 		exit 1
 	fi
@@ -1530,12 +1568,12 @@ fi
 
 # kde - indexer
 
-if [ "${option}" = "${mode_indexer}" ] ||
+if [ "${option}" = "${mode_kde_indexer}" ] ||
    [ "${option}" = "${mode_all}" ]
 then
 	if [ "${name_environment}" = ${pattern_desktop_kde} ]
 	then
-		frobulator.inf "${label_setting_up}" "[ ${mode_indexer} ]"
+		frobulator.inf "${label_setting_up}" "[ ${mode_kde_indexer} ]"
 
 		# processor and disk only when nothing else wants them, memory reclaimed first so it never pushes a loaded model out
 
@@ -1551,6 +1589,27 @@ then
 		frobulator.directory "${directory_systemd_user}" "${name_service_indexer}${suffix_dropin}"
 
 		frobulator.write write "${content_indexer}" "${directory_dropin_indexer}" "${name_dropin_indexer}"
+
+		frobulator.scs 'Done'
+	fi
+fi
+
+# kde - desktop manager
+
+if [ "${option}" = "${mode_desktop_manager}" ]
+then
+	if [ "${name_environment}" = ${pattern_desktop_kde} ]
+	then
+		frobulator.inf "${label_setting_up}" "[ ${mode_desktop_manager} // ${option_desktop_manager} ]"
+
+		# for every user, from the next login: kwin keeps running either way
+
+		if [ "${option_desktop_manager}" = "${state_desktop_off}" ]
+		then
+			systemctl --global mask "${name_service_desktop}"
+		else
+			systemctl --global unmask "${name_service_desktop}"
+		fi
 
 		frobulator.scs 'Done'
 	fi

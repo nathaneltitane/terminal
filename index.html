@@ -246,9 +246,10 @@
 						<tr class="table-row"><td class="table-cell"><code class="table-code">bash terminal -u</code></td><td class="table-cell">Set up passwordless s<span class="marker">u</span>do.</td></tr>
 						<tr class="table-row"><td class="table-cell"><code class="table-code">bash terminal -t</code></td><td class="table-cell">Set up <span class="marker">t</span>hemes.</td></tr>
 						<tr class="table-row"><td class="table-cell"><code class="table-code">bash terminal -l</code></td><td class="table-cell">Set up app<span class="marker">l</span>ications.</td></tr>
-						<tr class="table-row"><td class="table-cell"><code class="table-code">bash terminal -d</code></td><td class="table-cell">Set up me<span class="marker">d</span>ia packages.</td></tr>
+						<tr class="table-row"><td class="table-cell"><code class="table-code">bash terminal -v</code></td><td class="table-cell">Set up media packages - audio and <span class="marker">v</span>ideo.</td></tr>
 						<tr class="table-row"><td class="table-cell"><code class="table-code">bash terminal -k</code></td><td class="table-cell">Set up <span class="marker">k</span>de runner shortcut.</td></tr>
 						<tr class="table-row"><td class="table-cell"><code class="table-code">bash terminal -i</code></td><td class="table-cell">Set up the kde file <span class="marker">i</span>ndexer to run only when the system is idle.</td></tr>
+						<tr class="table-row"><td class="table-cell"><code class="table-code">bash terminal -d [State]</code></td><td class="table-cell">Turn the plasma <span class="marker">d</span>esktop on or off from the next login - off keeps kwin and its windows only.<div class="values"><span class="value">on</span><span class="value">off <i class="value-note">// Default</i></span></div></td></tr>
 						<tr class="table-row"><td class="table-cell"><code class="table-code">bash terminal -e</code></td><td class="table-cell">Set up r<span class="marker">e</span>find and efi boot theme.</td></tr>
 						<tr class="table-row"><td class="table-cell"><code class="table-code">bash terminal -a</code></td><td class="table-cell">Run <span class="marker">a</span>ll modules explicitly.</td></tr>
 						<tr class="table-row"><td class="table-cell"><code class="table-code">bash terminal -n</code></td><td class="table-cell">Run u<span class="marker">n</span>installation of the terminal setup - shell files, links and passwordless sudo.</td></tr>
@@ -432,7 +433,7 @@
 				<h2 class="section-title">COMMANDS // EVERY UTILITY AND OPTION</h2>
 			</header>
 
-			<p class="lead">The help of all 61 Terminal scripts, read from the scripts themselves: 232 options with their values. The marked letter is the short option. Search them, or pick a group.</p>
+			<p class="lead">The help of all 61 Terminal scripts, read from the scripts themselves: 233 options with their values. The marked letter is the short option. Search them, or pick a group.</p>
 
 			<div class="search-tools">
 				<input id="search" class="search-input" type="search" placeholder="Search commands and options" aria-label="Search commands and options">
@@ -444,7 +445,7 @@
 					<div class="command-body">
 						<div class="command-head"><h3 class="command-title">terminal</h3><span class="command-meta">Setup // 2026-12-10</span></div>
 						<p class="command-paragraph">The setup script: python, pipx, storage, mounts, files, home, git, shell, superuser, themes, applications, media, KRunner and the boot theme, one module or all of them, and the <a class="section-link" href="#uninstall">uninstall</a>.</p>
-						<pre class="command-example"><code class="command-example-code">terminal -p | -x | -r [Type] | -m | -f | -o | -g | -s | -u | -t | -l | -d | -k | -i | -e | -a | -n | -h</code></pre>
+						<pre class="command-example"><code class="command-example-code">terminal -p | -x | -r [Type] | -m | -f | -o | -g | -s | -u | -t | -l | -v | -k | -i | -d [State] | -e | -a | -n | -h</code></pre>
 					</div>
 
 					<div class="option">
@@ -504,8 +505,8 @@
 					</div>
 
 					<div class="option">
-						<code class="option-code">-d, --media</code>
-						<p class="option-paragraph">Set up me<span class="marker">d</span>ia packages.</p>
+						<code class="option-code">-v, --media</code>
+						<p class="option-paragraph">Set up media packages - audio and <span class="marker">v</span>ideo.</p>
 					</div>
 
 					<div class="option">
@@ -514,8 +515,14 @@
 					</div>
 
 					<div class="option">
-						<code class="option-code">-i, --indexer</code>
+						<code class="option-code">-i, --kde-indexer</code>
 						<p class="option-paragraph">Set up the kde file <span class="marker">i</span>ndexer to run only when the system is idle.</p>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-d, --desktop-manager <span class="argument">[State]</span></code>
+						<p class="option-paragraph">Turn the plasma <span class="marker">d</span>esktop on or off from the next login - off keeps kwin and its windows only.</p>
+						<div class="values"><span class="value">on</span><span class="value">off <i class="value-note">// Default</i></span></div>
 					</div>
 
 					<div class="option">
