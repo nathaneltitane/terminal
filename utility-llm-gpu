@@ -187,6 +187,10 @@ format_stamp="+%Y%m%d-%H%M%S"
 format_payload='{"model":"%s"}'
 directory_systemd="/etc/systemd/system"
 file_render_device="/dev/dri/renderD128"
+directory_devices_drm="/sys/class/drm"
+directory_udev="/etc/udev/rules.d"
+name_power_control="power/control"
+value_power_on="on"
 name_device_vulkan="AMD Radeon RX Vega M"
 protocol_api="http"
 address_server="127.0.0.1:11434"
@@ -220,6 +224,7 @@ directory_settings_home="${directory_config}/${process}"
 directory_settings_legacy="${HOME}/${name_lookup}"
 file_model="${directory_models}/${prefix_modelfile}${name_assistant}"
 file_override="${directory_systemd}/${service}${suffix_dropin}/${process}${suffix_override}"
+file_udev_power="${directory_udev}/80-${process}-power.rules"
 
 # service runs as models owner
 
@@ -485,6 +490,18 @@ Environment="OLLAMA_KV_CACHE_TYPE=q8_0"
 Environment="LLAMA_ARG_FIT_TARGET=512"
 Environment="GGML_OP_OFFLOAD_MIN_BATCH=500"
 FILE
+
+# graphics card kept powered - a runtime suspend moves the model out of card memory and it runs from system memory until reloaded
+
+path_device_card="$(readlink -f "${directory_devices_drm}/${file_render_device##*/}/device")"
+
+if [ -e "${path_device_card}/${name_power_control}" ]
+then
+	frobulator.inf "Keeping graphics card powered" "[ ${path_device_card##*/} ]"
+
+	echo "ACTION==\"add\", SUBSYSTEM==\"pci\", KERNEL==\"${path_device_card##*/}\", ATTR{${name_power_control}}=\"${value_power_on}\"" > "${file_udev_power}"
+	echo "${value_power_on}" > "${path_device_card}/${name_power_control}"
+fi
 
 # settings storage as home
 
