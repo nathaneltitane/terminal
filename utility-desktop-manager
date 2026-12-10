@@ -145,14 +145,9 @@ state_desktop_default="${state_desktop_off}"
 name_service_desktop="plasma-plasmashell.service"
 state_splash_default="${state_desktop_off}"
 file_splash="/etc/xdg/ksplashrc"
-group_splash="KSplash"
-key_splash_engine="Engine"
-value_splash_off="none"
+line_splash_group='[KSplash][$i]'
+line_splash_engine="Engine=none"
 mode_splash="644"
-list_kwriteconfig=(
-	kwriteconfig6
-	kwriteconfig5
-)
 
 # defaults ─────────────────────────────────────────────────────────────────────
 
@@ -208,38 +203,18 @@ then
 		systemctl --global unmask "${name_service_desktop}"
 	fi
 
-	# for every user, from the next login: on drops the system value so the look and feel default applies
-
-	for name_kwriteconfig in "${list_kwriteconfig[@]}"
-	do
-		path_kwriteconfig="$(command -v "${name_kwriteconfig}")"
-
-		if [ -n "${path_kwriteconfig}" ]
-		then
-			break
-		fi
-
-	done
-
-	if [ -z "${path_kwriteconfig}" ]
-	then
-		frobulator.err "Configuration writer not found" "[ ${list_kwriteconfig[*]} ]"
-
-		exit 1
-	fi
+	# for every user, from the next login: the lock marker [$i] keeps each user's look and feel defaults from turning it back on
 
 	frobulator.inf "${label_setting_up}" "[ ${file_splash}${marker_spc}${marker_hnt}${marker_spc}${option_splash} ]"
 
 	if [ "${option_splash}" = "${state_desktop_off}" ]
 	then
-		"${path_kwriteconfig}" --file "${file_splash}" --group "${group_splash}" --key "${key_splash_engine}" "${value_splash_off}"
-
-		# readable by every user: the writer keeps the superuser's restrictive mask
-
-		chmod "${mode_splash}" "${file_splash}"
+		printf "%s\n" "${line_splash_group}" "${line_splash_engine}" > "${file_splash}"
 	else
-		"${path_kwriteconfig}" --file "${file_splash}" --group "${group_splash}" --key "${key_splash_engine}" --delete
+		: > "${file_splash}"
 	fi
+
+	chmod "${mode_splash}" "${file_splash}"
 
 	frobulator.scs 'Done'
 fi
