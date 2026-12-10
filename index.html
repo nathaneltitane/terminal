@@ -439,7 +439,7 @@
 				<h2 class="section-title">COMMANDS // EVERY UTILITY AND OPTION</h2>
 			</header>
 
-			<p class="lead">The help of all 76 Terminal scripts, read from the scripts themselves: 260 options with their values. The marked letter is the short option. Search them, or pick a group.</p>
+			<p class="lead">The help of all 76 Terminal scripts, read from the scripts themselves: 261 options with their values. The marked letter is the short option. Search them, or pick a group.</p>
 
 			<div class="search-tools">
 				<input id="search" class="search-input" type="search" placeholder="Search commands and options" aria-label="Search commands and options">
@@ -825,12 +825,18 @@
 					<div class="command-body">
 						<div class="command-head"><h3 class="command-title">utility-desktop-manager</h3><span class="command-meta">Setup // 2026-12-10</span></div>
 						<p class="command-paragraph">Turns the Plasma desktop on or off from the next login, keeping KWin and its windows.</p>
-						<pre class="command-example"><code class="command-example-code">utility-desktop-manager -s [State] | -h</code></pre>
+						<pre class="command-example"><code class="command-example-code">utility-desktop-manager -s [State] | -p [State] | -h</code></pre>
 					</div>
 
 					<div class="option">
 						<code class="option-code">-s, --state <span class="argument">[State]</span></code>
 						<p class="option-paragraph">Set the plasma desktop <span class="marker">s</span>tate from the next login - off keeps kwin and its windows only.</p>
+						<div class="values"><span class="value">on</span><span class="value">off <i class="value-note">// Default</i></span></div>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-p, --splash <span class="argument">[State]</span></code>
+						<p class="option-paragraph">Set the login s<span class="marker">p</span>lash screen from the next login - off skips the wait for the desktop.</p>
 						<div class="values"><span class="value">on</span><span class="value">off <i class="value-note">// Default</i></span></div>
 					</div>
 

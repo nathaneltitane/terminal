@@ -79,20 +79,31 @@ do
 			shift
 		;;
 
+		-p|--splash)
+			option_splash="${2}"
+
+			shift
+		;;
+
 		-h|--help)
 			echo
-			echo -e "Usage: ./${script} -s [State] | -h"
+			echo -e "Usage: ./${script} -s [State] | -p [State] | -h"
 			echo
 			echo -e "Options:"
 			echo
-			echo -e "-s, --state    Set the plasma desktop [s]tate from the next login - off keeps kwin and its windows only."
+			echo -e "-s, --state     Set the plasma desktop [s]tate from the next login - off keeps kwin and its windows only."
 			echo
-			echo -e "               [ on ]"
-			echo -e "               [ off ] [ Default ]"
+			echo -e "                [ on ]"
+			echo -e "                [ off ] [ Default ]"
 			echo
-			echo -e "-h, --help     Show [h]elp and usage information."
+			echo -e "-p, --splash    Set the login s[p]lash screen from the next login - off skips the wait for the desktop."
 			echo
-			echo -e "'${script}'    [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
+			echo -e "                [ on ]"
+			echo -e "                [ off ] [ Default ]"
+			echo
+			echo -e "-h, --help      Show [h]elp and usage information."
+			echo
+			echo -e "'${script}'     [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
 			echo
 
 			exit
@@ -107,7 +118,7 @@ do
 
 		*)
 			echo
-			echo -e "Usage: ./${script} -s [State] | -h"
+			echo -e "Usage: ./${script} -s [State] | -p [State] | -h"
 			echo
 			echo -e "Unknown option: '${script} ${1}':"
 			echo -e "Type './${script} -h' for help and usage information."
@@ -132,15 +143,34 @@ state_desktop_on="on"
 state_desktop_off="off"
 state_desktop_default="${state_desktop_off}"
 name_service_desktop="plasma-plasmashell.service"
+state_splash_default="${state_desktop_off}"
+file_splash="/etc/xdg/ksplashrc"
+group_splash="KSplash"
+key_splash_engine="Engine"
+value_splash_off="none"
+mode_splash="644"
+list_kwriteconfig=(
+	kwriteconfig6
+	kwriteconfig5
+)
 
 # defaults ─────────────────────────────────────────────────────────────────────
 
 option_state="${option_state:-${state_desktop_default}}"
+option_splash="${option_splash:-${state_splash_default}}"
 
 if	[ "${option_state}" != "${state_desktop_on}"  ] &&
 	[ "${option_state}" != "${state_desktop_off}" ]
 then
 	frobulator.err "Unrecognized desktop state" "[ ${option_state} ]"
+
+	exit 1
+fi
+
+if	[ "${option_splash}" != "${state_desktop_on}"  ] &&
+	[ "${option_splash}" != "${state_desktop_off}" ]
+then
+	frobulator.err "Unrecognized splash state" "[ ${option_splash} ]"
 
 	exit 1
 fi
@@ -176,6 +206,39 @@ then
 		systemctl --global mask "${name_service_desktop}"
 	else
 		systemctl --global unmask "${name_service_desktop}"
+	fi
+
+	# for every user, from the next login: on drops the system value so the look and feel default applies
+
+	for name_kwriteconfig in "${list_kwriteconfig[@]}"
+	do
+		path_kwriteconfig="$(command -v "${name_kwriteconfig}")"
+
+		if [ -n "${path_kwriteconfig}" ]
+		then
+			break
+		fi
+
+	done
+
+	if [ -z "${path_kwriteconfig}" ]
+	then
+		frobulator.err "Configuration writer not found" "[ ${list_kwriteconfig[*]} ]"
+
+		exit 1
+	fi
+
+	frobulator.inf "${label_setting_up}" "[ ${file_splash}${marker_spc}${marker_hnt}${marker_spc}${option_splash} ]"
+
+	if [ "${option_splash}" = "${state_desktop_off}" ]
+	then
+		"${path_kwriteconfig}" --file "${file_splash}" --group "${group_splash}" --key "${key_splash_engine}" "${value_splash_off}"
+
+		# readable by every user: the writer keeps the superuser's restrictive mask
+
+		chmod "${mode_splash}" "${file_splash}"
+	else
+		"${path_kwriteconfig}" --file "${file_splash}" --group "${group_splash}" --key "${key_splash_engine}" --delete
 	fi
 
 	frobulator.scs 'Done'
