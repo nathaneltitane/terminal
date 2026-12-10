@@ -65,15 +65,26 @@ frobulator.script
 
 # version ──────────────────────────────────────────────────────────────────────
 
-version="2026-10-04"
+version="2026-12-10"
 
 # usage ────────────────────────────────────────────────────────────────────────
+
+# set before the help text
+
+name_option_watchdog="watchdog"
+name_option_module="module"
 
 while (( $# ))
 do
 	case "${1}"
 	in
+		-w|--watchdog)
+			option="${name_option_watchdog}"
+		;;
+
 		-m|--module)
+			option="${name_option_module}"
+
 			module="${2}"
 
 			shift
@@ -81,15 +92,17 @@ do
 
 		-h|--help)
 			echo
-			echo -e "Usage: ./${script} -m [Module] | -h"
+			echo -e "Usage: ./${script} -w | -m [Module] | -h"
 			echo
 			echo -e "Options:"
 			echo
-			echo -e "-m, --module    Blacklist specified [m]odule: do not rely on auto-detection."
+			echo -e "-w, --watchdog    Blacklist the loaded hardware [w]atchdog module, detected."
 			echo
-			echo -e "-h, --help      Show [h]elp and usage information."
+			echo -e "-m, --module      Blacklist the named kernel [m]odule."
 			echo
-			echo -e "'${script}'     [ Version // ${version} ]"
+			echo -e "-h, --help        Show [h]elp and usage information."
+			echo
+			echo -e "'${script}'       [ Version // ${version} ]"
 			echo
 
 			exit
@@ -104,7 +117,7 @@ do
 
 		*)
 			echo
-			echo -e "Usage: ./${script} -m [Module] | -h"
+			echo -e "Usage: ./${script} -w | -m [Module] | -h"
 			echo
 			echo -e "Unknown option: '${script} ${1}':"
 			echo -e "Type './${script} -h' for help and usage information."
@@ -133,6 +146,15 @@ label_rebuild="rebuild"
 
 # defaults ─────────────────────────────────────────────────────────────────────
 
+# watchdog or a named module - explicit
+
+if [ -z "${option}" ]
+then
+	frobulator.err "No option specified" "[ -w | -m [Module] ]"
+
+	exit 1
+fi
+
 # functions ────────────────────────────────────────────────────────────────────
 
 # update ───────────────────────────────────────────────────────────────────────
@@ -159,7 +181,7 @@ list=()
 
 # extract loaded watchdog module
 
-if [ -z "${module}" ]
+if [ "${option}" = "${name_option_watchdog}" ]
 then
 	mapfile -t list_modules < <(lsmod)
 
@@ -186,7 +208,7 @@ frobulator.complete
 
 if [ -z "${module}" ]
 then
-	frobulator.err "No watchdog module found."
+	frobulator.err "No module found" "[ ${option} ]"
 
 	exit 1
 fi
@@ -201,7 +223,7 @@ path_blacklist="${directory_blacklist}/${name_file_blacklist}"
 
 # display the detected module
 
-frobulator.inf "Watchdog module" "[ ${label_module} ]"
+frobulator.inf "Module" "[ ${option} // ${label_module} ]"
 
 # avoid duplicate blacklist entries
 
@@ -236,7 +258,7 @@ frobulator.complete halt "Failed to rebuild initramfs."
 
 frobulator.complete
 
-frobulator.inf "Watchdog disabled."
+frobulator.inf "Module disabled" "[ ${label_module} ]"
 
 frobulator.wrn "Change takes effect after next reboot."
 

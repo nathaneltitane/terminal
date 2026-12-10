@@ -439,7 +439,7 @@
 				<h2 class="section-title">COMMANDS // EVERY UTILITY AND OPTION</h2>
 			</header>
 
-			<p class="lead">The help of all 77 Terminal scripts, read from the scripts themselves: 262 options with their values. The marked letter is the short option. Search them, or pick a group.</p>
+			<p class="lead">The help of all 76 Terminal scripts, read from the scripts themselves: 261 options with their values. The marked letter is the short option. Search them, or pick a group.</p>
 
 			<div class="search-tools">
 				<input id="search" class="search-input" type="search" placeholder="Search commands and options" aria-label="Search commands and options">
@@ -1153,16 +1153,21 @@
 					</div>
 				</article>
 
-				<article class="command" id="command-utility-blacklist-watchdog" data-group="System">
+				<article class="command" id="command-utility-blacklist" data-group="System">
 					<div class="command-body">
-						<div class="command-head"><h3 class="command-title">utility-blacklist-watchdog</h3><span class="command-meta">System // 2026-10-04</span></div>
-						<p class="command-paragraph">Blacklists the loaded hardware watchdog kernel module, detected or named.</p>
-						<pre class="command-example"><code class="command-example-code">utility-blacklist-watchdog -m [Module] | -h</code></pre>
+						<div class="command-head"><h3 class="command-title">utility-blacklist</h3><span class="command-meta">System // 2026-12-10</span></div>
+						<p class="command-paragraph">Blacklists a kernel module: the loaded hardware watchdog, detected, or one named.</p>
+						<pre class="command-example"><code class="command-example-code">utility-blacklist -w | -m [Module] | -h</code></pre>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-w, --watchdog</code>
+						<p class="option-paragraph">Blacklist the loaded hardware <span class="marker">w</span>atchdog module, detected.</p>
 					</div>
 
 					<div class="option">
 						<code class="option-code">-m, --module <span class="argument">[Module]</span></code>
-						<p class="option-paragraph">Blacklist specified <span class="marker">m</span>odule: do not rely on auto-detection.</p>
+						<p class="option-paragraph">Blacklist the named kernel <span class="marker">m</span>odule.</p>
 					</div>
 
 					<div class="option">
@@ -1525,16 +1530,16 @@
 					</div>
 				</article>
 
-				<article class="command" id="command-utility-terminal-books" data-group="Files">
+				<article class="command" id="command-utility-books" data-group="Files">
 					<div class="command-body">
-						<div class="command-head"><h3 class="command-title">utility-terminal-books</h3><span class="command-meta">Files // 2026-10-04</span></div>
+						<div class="command-head"><h3 class="command-title">utility-books</h3><span class="command-meta">Files // 2026-12-10</span></div>
 						<p class="command-paragraph">Searches the Project Gutenberg catalog from the terminal, shows book details and formats, and downloads one book or every book of the last search.</p>
-						<pre class="command-example"><code class="command-example-code">utility-terminal-books -u | -h</code></pre>
+						<pre class="command-example"><code class="command-example-code">utility-books -u | -h</code></pre>
 					</div>
 
 					<div class="option">
 						<code class="option-code">-u, --uninstall</code>
-						<p class="option-paragraph">Run <span class="marker">u</span>ninstallation of utility-terminal-books - installed copies removed.</p>
+						<p class="option-paragraph">Run <span class="marker">u</span>ninstallation of utility-books - installed copies removed.</p>
 					</div>
 
 					<div class="option">
@@ -1627,11 +1632,11 @@
 					</div>
 				</article>
 
-				<article class="command" id="command-utility-terminal-pixels" data-group="Files">
+				<article class="command" id="command-utility-pixels" data-group="Files">
 					<div class="command-body">
-						<div class="command-head"><h3 class="command-title">utility-terminal-pixels</h3><span class="command-meta">Files // 2026-12-10</span></div>
+						<div class="command-head"><h3 class="command-title">utility-pixels</h3><span class="command-meta">Files // 2026-12-10</span></div>
 						<p class="command-paragraph">Shows images in the terminal, local, remote or piped, through the inline image protocol.</p>
-						<pre class="command-example"><code class="command-example-code">utility-terminal-pixels -f [File] -d | -n | -x [Width] -y [Height] | -s | -t [Type] | -b | -u | -h</code></pre>
+						<pre class="command-example"><code class="command-example-code">utility-pixels -f [File] -d | -n | -x [Width] -y [Height] | -s | -t [Type] | -b | -u | -h</code></pre>
 					</div>
 
 					<div class="option">
@@ -1680,7 +1685,7 @@
 
 					<div class="option">
 						<code class="option-code">-u, --uninstall</code>
-						<p class="option-paragraph">Run <span class="marker">u</span>ninstallation of utility-terminal-pixels - installed copies removed.</p>
+						<p class="option-paragraph">Run <span class="marker">u</span>ninstallation of utility-pixels - installed copies removed.</p>
 					</div>
 
 					<div class="option">
@@ -1691,9 +1696,9 @@
 
 				<article class="command" id="command-utility-ssh" data-group="Network">
 					<div class="command-body">
-						<div class="command-head"><h3 class="command-title">utility-ssh</h3><span class="command-meta">Network // 2026-11-19</span></div>
-						<p class="command-paragraph">Backs up and restores the ssh setup of this computer.</p>
-						<pre class="command-example"><code class="command-example-code">utility-ssh -b | -r [-d Directory] | -h</code></pre>
+						<div class="command-head"><h3 class="command-title">utility-ssh</h3><span class="command-meta">Network // 2026-12-10</span></div>
+						<p class="command-paragraph">Backs up and restores the ssh setup of this computer, and generates the ssh keys for every device or a single one.</p>
+						<pre class="command-example"><code class="command-example-code">utility-ssh -b | -r | -g [Device] [-d Directory] | -h</code></pre>
 					</div>
 
 					<div class="option">
@@ -1702,38 +1707,20 @@
 					</div>
 
 					<div class="option">
-						<code class="option-code">-r, --restore <span class="argument">[-d Directory]</span></code>
+						<code class="option-code">-r, --restore</code>
 						<p class="option-paragraph">Run <span class="marker">r</span>estore of the ssh setup from the directory.</p>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-g, --generate <span class="argument">[Device] [-d Directory]</span></code>
+						<p class="option-paragraph">Run key <span class="marker">g</span>eneration into the directory - every device, or one device.</p>
+						<div class="values"><span class="value">all <i class="value-note">// Default</i></span><span class="value">desktop</span><span class="value">laptop</span><span class="value">pi</span><span class="value">note</span><span class="value">notebook</span><span class="value">phone</span><span class="value">tablet</span></div>
 					</div>
 
 					<div class="option">
 						<code class="option-code">-d, --directory</code>
 						<p class="option-paragraph">Specify ssh files <span class="marker">d</span>irectory - linked into ~/.ssh on restore.</p>
 						<div class="values"><span class="value">/media/internal/.ssh <i class="value-note">// Default</i></span></div>
-					</div>
-
-					<div class="option">
-						<code class="option-code">-h, --help</code>
-						<p class="option-paragraph">Show <span class="marker">h</span>elp and usage information.</p>
-					</div>
-				</article>
-
-				<article class="command" id="command-utility-ssh-generate-key" data-group="Network">
-					<div class="command-body">
-						<div class="command-head"><h3 class="command-title">utility-ssh-generate-key</h3><span class="command-meta">Network // 2026-10-04</span></div>
-						<p class="command-paragraph">Generates ssh keys for every device or a single one.</p>
-						<pre class="command-example"><code class="command-example-code">utility-ssh-generate-key -a | -d [Device] | -h</code></pre>
-					</div>
-
-					<div class="option">
-						<code class="option-code">-a, --all</code>
-						<p class="option-paragraph">Generate keys for <span class="marker">a</span>ll devices.</p>
-					</div>
-
-					<div class="option">
-						<code class="option-code">-d, --device <span class="argument">[Device]</span></code>
-						<p class="option-paragraph">Generate key for a single <span class="marker">d</span>evice.</p>
-						<div class="values"><span class="value">desktop | laptop | pi | note | notebook | phone | tablet</span></div>
 					</div>
 
 					<div class="option">
