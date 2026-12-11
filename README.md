@@ -88,7 +88,7 @@ Dextop downloads them from this repository.
 
 **A local coding agent ↴**
 
-`ada` opens [ADA](https://github.com/nathaneltitane/ada) for chatting, `ada -c` for coding in the current folder and `ada -a` chats even when an alias adds `-c`.
+`ada` runs [ADA](https://github.com/nathaneltitane/ada) with web tools on and passes every option through: `ada -a` chats and `ada -c` codes in the current folder.
 Panels show the model, its memory split and layers on the graphics card, card memory in use, the processor and the session, with a hint when other programs crowded the card as the model loaded.
 
 **The fastest settings for your machine ↴**
@@ -108,7 +108,7 @@ The Termux packages in this repository come straight from the official Termux Gi
 
 Terminal's scripts are written for [GNU Bash](https://www.gnu.org/software/bash/).
 
-Terminal is related to [Frobulator](https://github.com/nathaneltitane/frobulator), the shell scripting function library behind every Terminal script, [Dextop](https://github.com/nathaneltitane/dextop), a Linux based workstation for Android that downloads its container images from Terminal, and [ADA](https://github.com/nathaneltitane/ada), the local autonomous development agent that keeps your code on your machine, which the `ada` shell function opens for chatting and `ada --code` for coding.
+Terminal is related to [Frobulator](https://github.com/nathaneltitane/frobulator), the shell scripting function library behind every Terminal script, [Dextop](https://github.com/nathaneltitane/dextop), a Linux based workstation for Android that downloads its container images from Terminal, and [ADA](https://github.com/nathaneltitane/ada), the local autonomous development agent that keeps your code on your machine, which the `ada` shell function runs with web tools on.
 
 ---
 
