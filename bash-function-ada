@@ -210,7 +210,7 @@ function ada () {
 	mode_code="code"
 	word_optimize_model="model"
 	word_optimize_context="context"
-	text_usage="ada [-c] [--chat] [-t] [-s] [-p prompt] [-n] [-j] [-l] [-u] [-o [model|context]] [-r [id]] [-e threads] [--setting value] [model]"
+	text_usage="ada [-a] [-c] [-t] [-s] [-p prompt] [-n] [-j] [-l] [-u] [-o [model|context]] [-r [id]] [-e threads] [--setting value] [model]"
 	pattern_session='^[0-9]{8}-[0-9]{6}-'
 
 	# general options
@@ -260,7 +260,7 @@ function ada () {
 		[shell-output-bytes]=""
 		[search-timeout]=""
 		[sandbox-mask-limit]=""
-		[sandbox-memory-megabytes]=""
+		[sandbox-memory-size]=""
 		[sandbox-processes]=""
 		[request-timeout]=""
 		[sessions-keep]=""
@@ -286,7 +286,7 @@ function ada () {
 
 			# chat again after an alias that opens the coding agent: the later option wins
 
-			--chat)
+			-a|--chat)
 				mode_run="${mode_chat}"
 			;;
 
@@ -383,7 +383,7 @@ function ada () {
 			--shell-output-bytes|			\
 			--search-timeout|				\
 			--sandbox-mask-limit|			\
-			--sandbox-memory-megabytes|		\
+			--sandbox-memory-size|			\
 			--sandbox-processes|			\
 			--request-timeout|				\
 			--sessions-keep|				\
@@ -418,9 +418,9 @@ function ada () {
 				echo
 				echo -e "Note:                              Chat with the ${name_assistant} model, else the one in memory, else the newest installed one, or the model named."
 				echo
-				echo -e "-c, --code                         Open the [c]oding agent in this folder, under the same header and with the same model."
+				echo -e "-a, --chat                         Ch[a]t instead, also after an alias that adds -c; the later option wins."
 				echo
-				echo -e "    --chat                         Chat instead, also after an alias that adds -c; the later option wins."
+				echo -e "-c, --code                         Open the [c]oding agent in this folder, under the same header and with the same model."
 				echo
 				echo -e "-t, --think                        Let the model [t]hink before it answers."
 				echo
@@ -521,7 +521,7 @@ function ada () {
 				echo
 				echo -e "    --sandbox-mask-limit           Set the most protected paths the sandbox masks."
 				echo
-				echo -e "    --sandbox-memory-megabytes     Set the memory cap for each sandboxed command in megabytes, 0 turns it off."
+				echo -e "    --sandbox-memory-size          Set the memory cap for each sandboxed command in megabytes, 0 turns it off."
 				echo
 				echo -e "    --sandbox-processes            Set the process cap for each sandboxed command, 0 turns it off."
 				echo
@@ -683,7 +683,7 @@ function ada () {
 		[shell-output-bytes]="number"
 		[search-timeout]="number"
 		[sandbox-mask-limit]="number"
-		[sandbox-memory-megabytes]="number"
+		[sandbox-memory-size]="number"
 		[sandbox-processes]="number"
 		[request-timeout]="number"
 		[sessions-keep]="number"
