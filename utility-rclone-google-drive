@@ -65,7 +65,7 @@ frobulator.script
 
 # version ──────────────────────────────────────────────────────────────────────
 
-version="2026-12-10"
+version="2026-12-11"
 
 # usage ────────────────────────────────────────────────────────────────────────
 
@@ -196,6 +196,7 @@ directory_server_local="${directory_server_local}"
 
 file_count_runs="\${HOME}"/.local/bin/rclone-google-drive-run-count
 file_lock_synchronize="\${HOME}"/.local/bin/rclone-google-drive-sync-lock
+directory_listings="\${HOME}"/.cache/rclone/bisync
 
 # folders left out of the sync
 # Books - too large - LLM - live claude state and login token - RClone - this sync's own login token
@@ -208,6 +209,12 @@ ${TAB}Git
 ${TAB}LLM
 ${TAB}Music
 ${TAB}RClone
+)
+
+# top level files left out - .discogs-token - a personal access token stays off the cloud
+
+list_files_excluded=(
+${TAB}.discogs-token
 )
 
 rclone_transfer () {
@@ -252,15 +259,9 @@ ${TAB}command_transfer+=(--exclude '.git/**')
 ${TAB}command_transfer+=(--modify-window "\${duration_window_modify}s")
 ${TAB}command_transfer+=(--multi-thread-streams "\${count_streams}")
 ${TAB}command_transfer+=(--recover)
+${TAB}# a less serious error retries on the next run instead of asking for a resync
+${TAB}command_transfer+=(--resilient)
 ${TAB}command_transfer+=(--transfers "\${count_transfers}")
-${TAB}if (( count_runs == 0 ))
-${TAB}then
-${TAB}${TAB}echo "Resync triggered - initial run"
-${TAB}${TAB}echo
-
-${TAB}${TAB}command_transfer+=(--resync)
-${TAB}${TAB}command_transfer+=(--resync-mode newer)
-${TAB}fi
 
 ${TAB}command_transfer+=(--progress)
 ${TAB}command_transfer+=(--verbose)
@@ -271,6 +272,55 @@ ${TAB}command_transfer+=("\${list_arguments_extra[@]}")
 ${TAB}# run as built - no eval - paths and patterns passed untouched
 
 ${TAB}"\${command_transfer[@]}"
+}
+
+bisync_pair () {
+
+${TAB}# use to run one pair from its own sync state - deletions on either side count, no merge of both sides
+
+${TAB}path_cloud="\${1}"
+${TAB}path_local="\${2}"
+${TAB}base_listings="\${directory_listings}/\${3}"
+
+${TAB}shift 3
+
+${TAB}list_arguments_pair=("\${@}")
+
+${TAB}# state lost - a critical error renames it lst-err - the newest earlier state goes back so the run compares against it
+
+${TAB}if [ ! -e "\${base_listings}.path1.lst" ] || [ ! -e "\${base_listings}.path2.lst" ]
+${TAB}then
+${TAB}${TAB}suffix_state=""
+
+${TAB}${TAB}for suffix_candidate in lst-err lst-old
+${TAB}${TAB}do
+${TAB}${TAB}${TAB}# both sides needed - newest pair wins
+
+${TAB}${TAB}${TAB}if [ -e "\${base_listings}.path1.\${suffix_candidate}" ] && [ -e "\${base_listings}.path2.\${suffix_candidate}" ]
+${TAB}${TAB}${TAB}then
+${TAB}${TAB}${TAB}${TAB}if [ -z "\${suffix_state}" ] || [ "\${base_listings}.path1.\${suffix_candidate}" -nt "\${base_listings}.path1.\${suffix_state}" ]
+${TAB}${TAB}${TAB}${TAB}then
+${TAB}${TAB}${TAB}${TAB}${TAB}suffix_state="\${suffix_candidate}"
+${TAB}${TAB}${TAB}${TAB}fi
+${TAB}${TAB}${TAB}fi
+${TAB}${TAB}done
+
+${TAB}${TAB}if [ -n "\${suffix_state}" ]
+${TAB}${TAB}then
+${TAB}${TAB}${TAB}echo "Sync state restored from \${suffix_state}: \${path_local}"
+
+${TAB}${TAB}${TAB}cp -p "\${base_listings}.path1.\${suffix_state}" "\${base_listings}.path1.lst"
+${TAB}${TAB}${TAB}cp -p "\${base_listings}.path2.\${suffix_state}" "\${base_listings}.path2.lst"
+${TAB}${TAB}else
+${TAB}${TAB}${TAB}# never synced - the first run merges both sides, newer file wins
+
+${TAB}${TAB}${TAB}echo "Resync triggered - new pair: \${path_local}"
+
+${TAB}${TAB}${TAB}list_arguments_pair+=(--resync --resync-mode newer)
+${TAB}${TAB}fi
+${TAB}fi
+
+${TAB}rclone_transfer bisync "\${path_cloud}" "\${path_local}" "\${list_arguments_pair[@]}"
 }
 
 # batch directory management
@@ -334,7 +384,12 @@ ${TAB}do
 ${TAB}${TAB}list_arguments_excluded+=(--exclude "/\${name_directory_excluded}/**")
 ${TAB}done
 
-${TAB}rclone_transfer bisync "\${directory_server_cloud}/" "\${directory_server_local}/" --max-depth 1 "\${list_arguments_excluded[@]}"
+${TAB}for name_file_excluded in "\${list_files_excluded[@]}"
+${TAB}do
+${TAB}${TAB}list_arguments_excluded+=(--exclude "/\${name_file_excluded}")
+${TAB}done
+
+${TAB}bisync_pair "\${directory_server_cloud}/" "\${directory_server_local}/" "drive_..media_internal" --max-depth 1 "\${list_arguments_excluded[@]}"
 
 ${TAB}# excluded names spaced for matching - independent of IFS - empty here
 
@@ -351,18 +406,9 @@ ${TAB}${TAB}then
 ${TAB}${TAB}${TAB}continue
 ${TAB}${TAB}fi
 
-${TAB}${TAB}# first sync builds folder history
+${TAB}${TAB}# each folder from its own sync state
 
-${TAB}${TAB}list_listings_folder=("\${HOME}"/.cache/rclone/bisync/*_"\${name_directory_server}".path1.lst)
-
-${TAB}${TAB}if [ -e "\${list_listings_folder[0]}" ]
-${TAB}${TAB}then
-${TAB}${TAB}${TAB}rclone_transfer bisync "\${directory_server_cloud}/\${name_directory_server}" "\${directory_server_local}/\${name_directory_server}"
-${TAB}${TAB}else
-${TAB}${TAB}${TAB}echo "Resync triggered - new folder: \${name_directory_server}"
-
-${TAB}${TAB}${TAB}rclone_transfer bisync "\${directory_server_cloud}/\${name_directory_server}" "\${directory_server_local}/\${name_directory_server}" --resync --resync-mode newer
-${TAB}${TAB}fi
+${TAB}${TAB}bisync_pair "\${directory_server_cloud}/\${name_directory_server}" "\${directory_server_local}/\${name_directory_server}" "drive_\${name_directory_server}..media_internal_\${name_directory_server}"
 
 ${TAB}${TAB}sleep 1
 ${TAB}done
