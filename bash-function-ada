@@ -210,7 +210,7 @@ function ada () {
 	mode_code="code"
 	word_optimize_model="model"
 	word_optimize_context="context"
-	text_usage="ada [-c] [-t] [-s] [-p prompt] [-n] [-j] [-l] [-u] [-o [model|context]] [-r [id]] [-e threads] [--setting value] [model]"
+	text_usage="ada [-c] [--chat] [-t] [-s] [-p prompt] [-n] [-j] [-l] [-u] [-o [model|context]] [-r [id]] [-e threads] [--setting value] [model]"
 	pattern_session='^[0-9]{8}-[0-9]{6}-'
 
 	# general options
@@ -282,6 +282,12 @@ function ada () {
 
 			-c|--code)
 				mode_run="${mode_code}"
+			;;
+
+			# chat again after an alias that opens the coding agent: the later option wins
+
+			--chat)
+				mode_run="${mode_chat}"
 			;;
 
 			-t|--think)
@@ -413,6 +419,8 @@ function ada () {
 				echo -e "Note:                              Chat with the ${name_assistant} model, else the one in memory, else the newest installed one, or the model named."
 				echo
 				echo -e "-c, --code                         Open the [c]oding agent in this folder, under the same header and with the same model."
+				echo
+				echo -e "    --chat                         Chat instead, also after an alias that adds -c; the later option wins."
 				echo
 				echo -e "-t, --think                        Let the model [t]hink before it answers."
 				echo

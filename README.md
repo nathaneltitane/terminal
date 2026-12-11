@@ -88,7 +88,7 @@ Dextop downloads them from this repository.
 
 **A local coding agent ↴**
 
-`ada` opens [ADA](https://github.com/nathaneltitane/ada) for chatting, `ada -c` for coding in the current folder.
+`ada` opens [ADA](https://github.com/nathaneltitane/ada) for chatting, `ada -c` for coding in the current folder and `ada --chat` chats even when an alias adds `-c`.
 Panels show the model, its memory split and layers on the graphics card, card memory in use, the processor and the session, with a hint when other programs crowded the card as the model loaded.
 
 **The fastest settings for your machine ↴**
