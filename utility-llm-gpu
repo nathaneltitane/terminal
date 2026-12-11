@@ -65,7 +65,7 @@ frobulator.script
 
 # version ──────────────────────────────────────────────────────────────────────
 
-version="2026-11-28"
+version="2026-12-11"
 
 # usage ────────────────────────────────────────────────────────────────────────
 
@@ -127,7 +127,7 @@ do
 			echo
 			echo -e "                       [ 35b-a3b-coding ] [ Default ]"
 			echo
-			echo -e "-l, --memory-lock      Keep the model [l]ocked in system memory - other programs' file reads cannot push it out; needs 32 GB."
+			echo -e "-l, --memory-lock      Keep the model [l]ocked in system memory - other programs' file reads cannot push it out, prompt cache limited to 2560 MiB; needs 32 GB."
 			echo
 			echo -e "                       [ on ]  [ Default ]"
 			echo -e "                       [ off ]"
@@ -230,6 +230,10 @@ name_runner="llama-server"
 # this runner reads the loading mode instead of the older mlock switch
 
 mode_load_lock="mmap+mlock"
+
+# prompt cache in system memory - one saved 32k prompt (about 2 GB) beside the locked weights, the runner default of 8192 MiB ran the desktop out of memory
+
+size_cache_prompt="2560"
 text_lock_pending="applies when a model loads"
 name_status="status"
 directory_processes="/proc"
@@ -546,10 +550,12 @@ fi
 if [ "${state_memory_lock}" = "${state_lock_on}" ]
 then
 	frobulator.inf "Locking model in memory" "[ ${service} ]"
+	frobulator.inf "Limiting prompt cache" "[ ${size_cache_prompt} MiB ]"
 
 	cat <<- FILE >> "${file_override}"
 	LimitMEMLOCK=infinity
 	Environment="LLAMA_ARG_LOAD_MODE=${mode_load_lock}"
+	Environment="LLAMA_ARG_CACHE_RAM=${size_cache_prompt}"
 	FILE
 fi
 

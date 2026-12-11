@@ -1271,7 +1271,7 @@
 
 				<article class="command" id="command-utility-llm-gpu" data-group="System">
 					<div class="command-body">
-						<div class="command-head"><h3 class="command-title">utility-llm-gpu</h3><span class="command-meta">System // 2026-11-28</span></div>
+						<div class="command-head"><h3 class="command-title">utility-llm-gpu</h3><span class="command-meta">System // 2026-12-11</span></div>
 						<p class="command-paragraph">Installs Ollama with a model on a separate models directory, running on a Vulkan GPU.</p>
 						<pre class="command-example"><code class="command-example-code">utility-llm-gpu -m [Model] -e [Version] -s [Size] -l [State] -v [Vulkan device] -d [Directory] | -h</code></pre>
 					</div>
@@ -1296,7 +1296,7 @@
 
 					<div class="option">
 						<code class="option-code">-l, --memory-lock</code>
-						<p class="option-paragraph">Keep the model <span class="marker">l</span>ocked in system memory - other programs' file reads cannot push it out; needs 32 GB.</p>
+						<p class="option-paragraph">Keep the model <span class="marker">l</span>ocked in system memory - other programs' file reads cannot push it out, prompt cache limited to 2560 MiB; needs 32 GB.</p>
 						<div class="values"><span class="value">on <i class="value-note">// Default</i></span><span class="value">off</span></div>
 					</div>
 
