@@ -49,7 +49,7 @@ function ada () {
 	local option_resume
 	local option_prompt
 	local option_no_session
-	local option_json_statistics
+	local option_statistics
 	local option_preload
 	local prefix_option
 
@@ -63,7 +63,8 @@ function ada () {
 	local state_resume
 	local state_prompt
 	local state_no_session
-	local state_json_statistics
+	local state_statistics
+	local format_statistics
 	local state_preload
 	local state_unload
 	local state_optimize
@@ -210,7 +211,7 @@ function ada () {
 	mode_code="code"
 	word_optimize_model="model"
 	word_optimize_context="context"
-	text_usage="ada [-a] [-c] [-t] [-s] [-p prompt] [-n] [-j] [-l] [-u] [-o [model|context]] [-r [id]] [-e threads] [--setting value] [model]"
+	text_usage="ada [-a] [-c] [-t] [-s] [-p prompt] [-n] [-i format] [-l] [-u] [-o [model|context]] [-r [id]] [-e threads] [--setting value] [model]"
 	pattern_session='^[0-9]{8}-[0-9]{6}-'
 
 	# general options
@@ -222,7 +223,7 @@ function ada () {
 	state_resume="false"
 	state_prompt="false"
 	state_no_session="false"
-	state_json_statistics="false"
+	state_statistics="false"
 	state_preload="false"
 	state_unload="false"
 	state_optimize="false"
@@ -309,8 +310,11 @@ function ada () {
 				state_no_session="true"
 			;;
 
-			-j|--json-statistics)
-				state_json_statistics="true"
+			-i|--statistics)
+				state_statistics="true"
+				format_statistics="${2}"
+
+				shift
 			;;
 
 			-l|--preload)
@@ -430,7 +434,7 @@ function ada () {
 				echo
 				echo -e "-n, --no-session                   Keep [n]o session record of this run."
 				echo
-				echo -e "-j, --json-statistics              Print request statistics as [j]son on exit, with --prompt."
+				echo -e "-i, --statistics [Format]          Print request stat[i]stics on exit as json or text, with --prompt."
 				echo
 				echo -e "-l, --preload                      Pre[l]oad the model and exit, as the login service does."
 				echo
@@ -591,7 +595,7 @@ function ada () {
 	option_resume="--resume"
 	option_prompt="--prompt"
 	option_no_session="--no-session"
-	option_json_statistics="--json-statistics"
+	option_statistics="--statistics"
 	option_preload="--preload"
 
 	# agent code for refused settings
@@ -793,11 +797,11 @@ function ada () {
 		return 1
 	fi
 
-	if [ "${state_json_statistics}" = "true" ] && [ "${state_prompt}" = "false" ]
+	if [ "${state_statistics}" = "true" ] && [ "${state_prompt}" = "false" ]
 	then
 		ada_space_open
 
-		frobulator.err "Statistics need a prompt" "[ ${option_json_statistics} ${option_prompt} ]"
+		frobulator.err "Statistics need a prompt" "[ ${option_statistics} ${option_prompt} ]"
 
 		return 1
 	fi
@@ -1130,9 +1134,9 @@ function ada () {
 		list_run+=("${option_no_session}")
 	fi
 
-	if [ "${state_json_statistics}" = "true" ]
+	if [ "${state_statistics}" = "true" ]
 	then
-		list_run+=("${option_json_statistics}")
+		list_run+=("${option_statistics}" "${format_statistics}")
 	fi
 
 	if [ "${state_preload}" = "true" ]
@@ -3162,7 +3166,8 @@ ada_optimize () {
 	local option_context="--context"
 	local option_prompt="--prompt"
 	local option_no_session="--no-session"
-	local option_json_statistics="--json-statistics"
+	local option_statistics="--statistics"
+	local format_statistics_trial="json"
 
 	# wrapper options for the answer
 
@@ -3903,7 +3908,7 @@ ada_optimize_trial () {
 		"${list_context_trial[@]}"													\
 		"${option_prompt}=${text_trial_prompt}"										\
 		"${option_no_session}"														\
-		"${option_json_statistics}"													\
+		"${option_statistics}" "${format_statistics_trial}"							\
 																					< "${sink}" > "${file_trial}" 2> "${file_trial_errors}"
 
 	status_trial="${?}"
