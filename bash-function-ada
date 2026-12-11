@@ -233,6 +233,10 @@ function ada () {
 
 	# profile options
 
+	# web tools on unless turned off
+
+	local state_web_default="true"
+
 	local -A list_profile=(
 		[threads]=""
 		[context]=""
@@ -265,7 +269,7 @@ function ada () {
 		[sandbox-processes]=""
 		[request-timeout]=""
 		[sessions-keep]=""
-		[web]=""
+		[web]="${state_web_default}"
 		[search-url]=""
 		[vision-model]=""
 		[diagnostics-timeout]=""
@@ -533,7 +537,7 @@ function ada () {
 				echo
 				echo -e "    --sessions-keep                Set the most saved sessions kept, the oldest go to the Trash, 0 keeps all."
 				echo
-				echo -e "    --web                          Set the web fetch and search tools, each call asks."
+				echo -e "    --web                          Set the web fetch and search tools, each call asks; on by default here."
 				echo
 				echo -e "                                   [ false ] [ Default ]"
 				echo -e "                                   [ true ]"
