@@ -1,6 +1,15 @@
 #!/usr/bin/bash
 
-separator=" // "
+# frobulator markers from the local library, when installed
+
+frobulator="${HOME}/.local/bin/frobulator"
+
+if [ -f "${frobulator}" ]
+then
+	source "${frobulator}"
+fi
+
+separator="${marker_spc}${marker_hnt}${marker_spc}"
 name_font="Monospace"
 size_font=10
 font="${name_font}:size=${size_font}"

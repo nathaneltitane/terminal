@@ -1,6 +1,15 @@
 #!/bin/bash
 
-separator=" // "
+# frobulator markers from the local library, when installed
+
+frobulator="${HOME}/.local/bin/frobulator"
+
+if [ -f "${frobulator}" ]
+then
+	source "${frobulator}"
+fi
+
+separator="${marker_spc}${marker_hnt}${marker_spc}"
 file_uevent="/sys/class/power_supply/battery/uevent"
 keyword_capacity="capacity="
 keyword_health="health="

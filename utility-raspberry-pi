@@ -762,7 +762,9 @@ then
 	# monitor - runs every 5 minutes - powers off cleanly before the ups cuts a low battery
 	# polled sparingly - frequent i2c polling is suspected to stall ups charging - geeekpi/upsplus issue 36
 
-	cat << 'MONITOR' > "${directory_mount_boot}/${directory_power_supply}/${file_monitor}"
+	path_monitor="${directory_mount_boot}/${directory_power_supply}/${file_monitor}"
+
+	cat << 'MONITOR' > "${path_monitor}"
 #!/bin/bash
 
 # geeekpi ups plus - ep-0136 - controller on i2c bus 1 address 0x17
@@ -794,6 +796,13 @@ then
 
 bus_i2c=1
 address_ups=0x17
+MONITOR
+
+	# hint separator written in as text - the raspberry pi runs the monitor without frobulator
+
+	printf "\n# hint separator\n\nseparator_hint=\"%s\"\n" "${marker_spc}${marker_hnt}${marker_spc}" >> "${path_monitor}"
+
+	cat << 'MONITOR' >> "${path_monitor}"
 
 # battery protection - the ups cuts power below it - shutdown margin above it - millivolts
 
@@ -878,7 +887,7 @@ fi
 
 if [ "${1}" = "status" ]
 then
-	echo "power ${state_power} - battery ${percent_battery} % // ${voltage_battery} mV - usb-c ${voltage_usb_c} mV - micro-usb ${voltage_usb_micro} mV"
+	echo "power ${state_power} - battery ${percent_battery} %${separator_hint}${voltage_battery} mV - usb-c ${voltage_usb_c} mV - micro-usb ${voltage_usb_micro} mV"
 fi
 
 if [ "${state_root}" != "true" ]
@@ -908,7 +917,7 @@ if [ "${state_previous}" != "${state_power}" ]
 then
 	echo "${state_power}" > "${file_state}"
 
-	logger -t ups-plus "power ${state_power} - battery ${percent_battery} % // ${voltage_battery} mV"
+	logger -t ups-plus "power ${state_power} - battery ${percent_battery} %${separator_hint}${voltage_battery} mV"
 fi
 
 # low battery on battery power - ups power cut scheduled - system powered off before it

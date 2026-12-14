@@ -5,7 +5,16 @@ script=$(basename -- "${BASH_SOURCE[0]}")
 terminal="i3-sensible-terminal"
 command_file_manager="ranger"
 
-separator=" // "
+# frobulator markers from the local library, when installed
+
+frobulator="${HOME}/.local/bin/frobulator"
+
+if [ -f "${frobulator}" ]
+then
+	source "${frobulator}"
+fi
+
+separator="${marker_spc}${marker_hnt}${marker_spc}"
 name_font="Monospace"
 size_font=10
 font="${name_font}:size=${size_font}"
