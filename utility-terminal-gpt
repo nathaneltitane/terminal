@@ -694,7 +694,7 @@ chatty_history_write () {
 
 	mkdir --parents "${directory_data}"
 
-	( umask "${umask_private}" ; printf "${format_history}" "[ ${stamp_history} // ${model_chat} ]" "${prefix_question}${text_question}" "${text_answer}" >> "${file_history}" )
+	( umask "${umask_private}" ; printf "${format_history}" "[ ${stamp_history}${marker_spc}${marker_hnt}${marker_spc}${model_chat} ]" "${prefix_question}${text_question}" "${text_answer}" >> "${file_history}" )
 }
 
 chatty_models () {
