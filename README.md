@@ -77,6 +77,11 @@ Enter alone runs the line as typed; ctrl _ undoes the fix.
 Drives labelled `internal` and `external` mount at boot, and a missing drive never blocks it.
 The old mount file is kept as a backup.
 
+**A lean Plasma taskbar ↴**
+
+`bash utility-session -w` rebuilds the KDE Plasma taskbar with memory and graphics card readouts that never cut their labels.
+Plasma uses less memory from the next login.
+
 **Container images for Dextop ↴**
 
 `utility-filesystem-build` builds Debian, Ubuntu and Fedora images, checked against their official keys.

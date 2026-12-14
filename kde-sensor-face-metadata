@@ -1,0 +1,13 @@
+{
+	"KPlugin": {
+		"Icon": "view-list-text",
+		"Id": "local.text_row",
+		"License": "LGPLv2+",
+		"Name": "Text Row",
+		"ServiceTypes": [
+			"KSysguard/SensorFace"
+		],
+		"Version": "1.0"
+	},
+	"X-KDE-ParentApp": "org.kde.plasmashell"
+}

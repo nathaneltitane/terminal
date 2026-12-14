@@ -1,0 +1,29 @@
+import QtQuick 2.15
+import QtQuick.Layouts 1.15
+import org.kde.kirigami 2.8 as Kirigami
+
+GridLayout {
+	id: list_root
+
+	property var controller
+	property var source_color
+	property bool state_vertical: false
+
+	columns: state_vertical ? 1 : Math.max(controller.highPrioritySensorIds.length, 1)
+	columnSpacing: Kirigami.Units.largeSpacing
+	rowSpacing: Kirigami.Units.smallSpacing
+
+	// one entry per sensor
+
+	Repeater {
+		model: list_root.controller.highPrioritySensorIds
+
+		SensorEntry {
+			Layout.alignment: Qt.AlignVCenter
+			id_sensor: modelData
+			text_label: list_root.controller.sensorLabels[modelData] || ""
+			color_marker: list_root.source_color.map[modelData] || Kirigami.Theme.textColor
+			rate_update: list_root.controller.updateRateLimit
+		}
+	}
+}

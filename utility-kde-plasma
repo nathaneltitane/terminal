@@ -1,0 +1,354 @@
+#!/bin/bash
+
+# dependencies ─────────────────────────────────────────────────────────────────
+
+script="$(basename -- "${BASH_SOURCE[0]}")"
+
+# script arguments for escalation
+
+self_arguments=("${@}")
+
+if [ "${frobulator_loaded}" != "true" ]
+then
+	echo
+	echo "[  >  ] Checking..."
+	echo
+
+	# root through sudo keeps using the user's frobulator
+
+	if [ -n "${SUDO_USER}" ]
+	then
+		USER="${SUDO_USER}"
+		HOME="$(getent passwd "${SUDO_USER}" | cut -d ':' -f 6)"
+	fi
+
+	frobulator="${HOME}/.local/bin/frobulator"
+	frobulator_download="$(mktemp)"
+
+	mkdir -p "${HOME}/.local/bin"
+
+	# latest release - curl or wget - local copy replaced only by a newer one
+
+	curl -s -L -o "${frobulator_download}" get.frbltr.app 2> /dev/null ||
+	wget -q -O "${frobulator_download}" get.frbltr.app 2> /dev/null
+
+	version_online="$(grep -m 1 '^update=' "${frobulator_download}")"
+	version_local="$(grep -m 1 '^update=' "${frobulator}" 2> /dev/null)"
+
+	if [[ "${version_online}" > "${version_local}" ]]
+	then
+		mv -f "${frobulator_download}" "${frobulator}"
+
+		chmod +x "${frobulator}"
+	fi
+
+	rm -f "${frobulator_download}"
+
+	if [ ! -f "${frobulator}" ]
+	then
+		echo "[  !  ] Unable to fetch frobulator ── [ get.frbltr.app ]"
+		echo
+
+		exit 1
+	fi
+
+	source "${frobulator}"
+fi
+
+# superuser ────────────────────────────────────────────────────────────────────
+
+frobulator.escalate
+
+# script ───────────────────────────────────────────────────────────────────────
+
+frobulator.script
+
+# version ──────────────────────────────────────────────────────────────────────
+
+version="2026-12-14"
+
+# usage ────────────────────────────────────────────────────────────────────────
+
+while (( $# ))
+do
+	case "${1}"
+	in
+		-h|--help)
+			echo
+			echo -e "Usage: ./${script} -h"
+			echo
+			echo -e "Options:"
+			echo
+			echo -e "Note:         Plasma must be running for the taskbar - memory settings apply from the next login."
+			echo
+			echo -e "-h, --help    Show [h]elp and usage information."
+			echo
+			echo -e "'${script}'   [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
+			echo
+
+			exit
+		;;
+
+		"")
+			# handle empty argument:
+			# use default values specified in script
+
+			:
+		;;
+
+		*)
+			echo
+			echo -e "Usage: ./${script} -h"
+			echo
+			echo -e "Unknown option: '${script} ${1}':"
+			echo -e "Type './${script} -h' for help and usage information."
+			echo
+
+			exit 1
+
+		;;
+
+		esac
+
+	shift
+
+done
+
+# variables ────────────────────────────────────────────────────────────────────
+
+label_setting_up="Setting up"
+label_taskbar_skipped="Taskbar skipped - plasma not running"
+label_taskbar_failed="Taskbar layout failed"
+pattern_desktop_kde="[kK][dD][eE]"
+pattern_number="^[0-9]+$"
+pattern_group='^\[.*\]$'
+pattern_views='^\[PlasmaViews\]\[Panel ([0-9]+)\]'
+name_environment="${XDG_CURRENT_DESKTOP}"
+name_user="${SUDO_USER:-${USER}}"
+host_download="get.trmnl.me"
+directory_runtime="/run/user"
+name_bus="bus"
+name_shell="plasmashell"
+name_service_shell="org.kde.plasmashell"
+path_object_shell="/PlasmaShell"
+name_method_script="org.kde.PlasmaShell.evaluateScript"
+directory_configuration="${HOME}/.config"
+directory_environment="${directory_configuration}/plasma-workspace/env"
+file_environment="memory.sh"
+file_shell_configuration="${directory_configuration}/plasmashellrc"
+group_views="PlasmaViews"
+prefix_panel="Panel"
+directory_face="${HOME}/.local/share/ksysguard/sensorfaces/local.text_row"
+name_download_environment="kde-plasma-environment"
+name_download_panel="kde-plasma-panel"
+mode_file="644"
+mode_readable="a+rX"
+
+list_user=()
+
+# panel view settings read at login: floating, opaque
+
+declare -A list_view=(
+	[floating]="1"
+	[panelOpacity]="1"
+)
+
+# repository files of the sensor style and their place in the package
+
+declare -A list_face=(
+	[kde-sensor-face-metadata]="metadata.json"
+	[kde-sensor-face-properties]="contents/faceproperties"
+	[kde-sensor-face-settings]="contents/config/main.xml"
+	[kde-sensor-face-configuration]="contents/ui/Config.qml"
+	[kde-sensor-face-compact]="contents/ui/CompactRepresentation.qml"
+	[kde-sensor-face-full]="contents/ui/FullRepresentation.qml"
+	[kde-sensor-face-entry]="contents/ui/SensorEntry.qml"
+	[kde-sensor-face-list]="contents/ui/SensorList.qml"
+)
+
+# defaults ─────────────────────────────────────────────────────────────────────
+
+# functions ────────────────────────────────────────────────────────────────────
+
+# use to fetch a repository file and install it as the user
+
+file_install () {
+
+	local name_download="${1}"
+	local path_target="${2}"
+	local file_download="${directory_download}/${name_download}"
+
+	frobulator.download "${host_download}" "${directory_download}" "${name_download}"
+
+	# readable for the user when run as the superuser
+
+	chmod "${mode_readable}" "${directory_download}" "${file_download}"
+
+	"${list_user[@]}" install -D --mode="${mode_file}" "${file_download}" "${path_target}"
+
+}
+
+# use to drop the saved views of removed panels
+
+views_clean () {
+
+	local id_panel="${1}"
+	local line
+	local group_current
+	local key
+	local text_groups
+	local name_group
+
+	local -a list_groups=()
+	local -a list_arguments=()
+
+	while IFS= read -r line
+	do
+		# group header
+
+		if [[ "${line}" =~ ${pattern_group} ]]
+		then
+			group_current="${line}"
+
+			continue
+		fi
+
+		# keys of other panels only
+
+		if [[ ! "${group_current}" =~ ${pattern_views} ]] ||
+		   [ "${BASH_REMATCH[1]}" = "${id_panel}" ] ||
+		   [[ "${line}" != *=* ]]
+		then
+			continue
+		fi
+
+		key="${line%%=*}"
+		text_groups="${group_current:1:-1}"
+
+		# group path as arguments
+
+		mapfile -t list_groups <<< "${text_groups//][/$'\n'}"
+
+		list_arguments=()
+
+		for name_group in "${list_groups[@]}"
+		do
+			list_arguments+=(--group "${name_group}")
+		done
+
+		"${list_user[@]}" kwriteconfig5				\
+			--file	"${file_shell_configuration}"	\
+			"${list_arguments[@]}"					\
+			--key	"${key}"						\
+													--delete
+	done < "${file_shell_configuration}"
+
+}
+
+# use to rebuild the taskbar and make it float
+
+taskbar_apply () {
+
+	local file_panel="${directory_download}/${name_download_panel}"
+	local content_panel
+	local id_panel
+	local key_view
+
+	frobulator.download "${host_download}" "${directory_download}" "${name_download_panel}"
+
+	content_panel="$(cat "${file_panel}")"
+
+	# layout script returns the new panel id
+
+	id_panel="$("${list_user[@]}" qdbus "${name_service_shell}" "${path_object_shell}" "${name_method_script}" "${content_panel}" 2> "${sink}")"
+
+	if [[ ! "${id_panel}" =~ ${pattern_number} ]]
+	then
+		frobulator.err "${label_taskbar_failed}" "[ ${name_download_panel} ]"
+
+		return 1
+	fi
+
+	# view settings from the next login
+
+	for key_view in "${!list_view[@]}"
+	do
+		"${list_user[@]}" kwriteconfig5				\
+			--file	"${file_shell_configuration}"	\
+			--group	"${group_views}"				\
+			--group	"${prefix_panel} ${id_panel}"	\
+			--key	"${key_view}"					\
+													"${list_view[${key_view}]}"
+	done
+
+	views_clean "${id_panel}"
+
+}
+
+# update ───────────────────────────────────────────────────────────────────────
+
+# frobulator.update
+
+# frobulator.upgrade
+
+# requirements ─────────────────────────────────────────────────────────────────
+
+list=(
+
+)
+
+frobulator.require ${list[@]}
+
+list=()
+
+# configuration ────────────────────────────────────────────────────────────────
+
+# user files and session bus: as the user when started as the superuser
+
+if [ "${EUID}" -eq 0 ] &&
+   [ -n "${SUDO_USER}" ]
+then
+	id_user="$(id --user "${SUDO_USER}")"
+
+	list_user=(
+		runuser
+		--user
+		"${SUDO_USER}"
+		--
+		env
+		"DBUS_SESSION_BUS_ADDRESS=unix:path=${directory_runtime}/${id_user}/${name_bus}"
+	)
+fi
+
+if [[ "${name_environment}" = ${pattern_desktop_kde} ]]
+then
+	frobulator.inf "${label_setting_up}" "[ ${script} ]"
+
+	directory_download="$(mktemp --directory)"
+
+	# session memory settings
+
+	file_install "${name_download_environment}" "${directory_environment}/${file_environment}"
+
+	# sensor style
+
+	for name_download in "${!list_face[@]}"
+	do
+		file_install "${name_download}" "${directory_face}/${list_face[${name_download}]}"
+	done
+
+	# taskbar only with plasma running
+
+	list_shell="$(pgrep --exact --uid "${name_user}" "${name_shell}")"
+
+	if [ -z "${list_shell}" ]
+	then
+		frobulator.wrn "${label_taskbar_skipped}" "[ ${name_shell} ]"
+	else
+		taskbar_apply
+	fi
+
+	frobulator.delete "${directory_download%/*}" "${directory_download##*/}"
+
+	frobulator.scs 'Done'
+fi

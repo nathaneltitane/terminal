@@ -65,7 +65,7 @@ frobulator.script
 
 # version ──────────────────────────────────────────────────────────────────────
 
-version="2026-12-10"
+version="2026-12-14"
 
 # usage ────────────────────────────────────────────────────────────────────────
 
@@ -128,6 +128,10 @@ do
 			name_utility="utility-kde-indexer"
 		;;
 
+		-w|--kde-plasma)
+			name_utility="utility-kde-plasma"
+		;;
+
 		-d|--desktop-manager)
 			name_utility="utility-desktop-manager"
 
@@ -156,7 +160,7 @@ do
 
 		-h|--help)
 			echo
-			echo -e "Usage: ./${script} -l | -p | -x | -r [Type] | -m | -f | -o | -t | -v | -k | -i | -d [State] | -e | -a | -n | -h"
+			echo -e "Usage: ./${script} -l | -p | -x | -r [Type] | -m | -f | -o | -t | -v | -k | -i | -w | -d [State] | -e | -a | -n | -h"
 			echo
 			echo -e "Options:"
 			echo
@@ -189,6 +193,8 @@ do
 			echo
 			echo -e "-i, --kde-indexer        Set up the kde file [i]ndexer to run only when the system is idle."
 			echo
+			echo -e "-w, --kde-plasma         Set up the kde plasma [w]orkspace - taskbar, sensor style and memory settings."
+			echo
 			echo -e "-d, --desktop-manager    Turn the plasma [d]esktop on or off from the next login - off keeps kwin and its windows only."
 			echo
 			echo -e "                         [ on ]"
@@ -217,7 +223,7 @@ do
 
 		*)
 			echo
-			echo -e "Usage: ./${script} -l | -p | -x | -r [Type] | -m | -f | -o | -t | -v | -k | -i | -d [State] | -e | -a | -n | -h"
+			echo -e "Usage: ./${script} -l | -p | -x | -r [Type] | -m | -f | -o | -t | -v | -k | -i | -w | -d [State] | -e | -a | -n | -h"
 			echo
 			echo -e "Unknown option: '${script} ${1}':"
 			echo -e "Type './${script} -h' for help and usage information."
@@ -252,6 +258,7 @@ list_utilities_all=(
 	utility-media
 	utility-kde-runner
 	utility-kde-indexer
+	utility-kde-plasma
 	utility-refind
 )
 

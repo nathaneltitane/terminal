@@ -1,0 +1,16 @@
+#!/bin/sh
+
+# session memory settings
+
+# malloc arena count
+
+count_malloc_arena="2"
+
+# qt quick renderer
+
+name_qt_quick_backend="software"
+
+# export settings
+
+export MALLOC_ARENA_MAX="${count_malloc_arena}"
+export QT_QUICK_BACKEND="${name_qt_quick_backend}"

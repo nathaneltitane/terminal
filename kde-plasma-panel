@@ -1,0 +1,225 @@
+// plasma taskbar layout
+
+// panel values
+
+const location_panel = 'top' ;
+const alignment_panel = 'right' ;
+const hiding_panel = 'windowscover' ;
+const height_panel = 48 ;
+const offset_panel = 32 ;
+const percent_length = 75 ;
+const shortcut_panel = 'Meta+Space' ;
+
+// widget names
+
+const name_separator = 'org.kde.plasma.marginsseparator' ;
+const name_clock = 'org.kde.plasma.digitalclock' ;
+const name_tray = 'org.kde.plasma.systemtray' ;
+const name_tasks = 'org.kde.plasma.icontasks' ;
+const name_pager = 'org.kde.plasma.pager' ;
+const name_monitor = 'org.kde.plasma.systemmonitor' ;
+const name_monitor_memory = 'org.kde.plasma.systemmonitor.memory' ;
+
+// sensor style
+
+const name_face = 'local.text_row' ;
+
+// clock settings
+
+const settings_clock = {
+
+	customDateFormat: 'MM-dd-yyyy',
+	dateDisplayFormat: 'BelowTime',
+	showSeconds: 'true'
+
+} ;
+
+// task manager settings
+
+const settings_tasks = {
+
+	launchers: '',
+	reverseMode: 'true',
+	showOnlyCurrentActivity: 'false',
+	showOnlyCurrentDesktop: 'false'
+
+} ;
+
+// tray items
+
+const items_tray = [
+
+	'org.kde.plasma.battery',
+	'org.kde.plasma.mediacontroller',
+	'org.kde.plasma.notifications',
+	'org.kde.plasma.vault',
+	'org.kde.plasma.networkmanagement',
+	'org.kde.plasma.clipboard',
+	'org.kde.kscreen',
+	'org.kde.kdeconnect',
+	'org.kde.plasma.manage-inputmethod',
+	'org.kde.plasma.devicenotifier',
+	'org.kde.plasma.keyboardlayout',
+	'org.kde.plasma.volume',
+	'org.kde.kupapplet',
+	'org.kde.plasma.bluetooth'
+
+] ;
+
+// sensor widgets
+
+const sensors_panel = [
+
+	{ plugin: name_monitor_memory, sensor: 'memory/physical/used', label: 'Used', title: 'Memory Used', color: '80,83,87' },
+	{ plugin: name_monitor_memory, sensor: 'memory/physical/free', label: 'Free', title: 'Memory Free', color: '80,87,85' },
+	{ plugin: name_monitor, sensor: 'gpu/gpu0/usedVram', label: 'VRAM', title: 'GPU Memory Used', color: '80,85,87' }
+
+] ;
+
+// use to write settings into one group
+
+function settings_write ( item, group, settings ) {
+
+	item.currentConfigGroup = group ;
+
+	for ( const key in settings ) {
+
+		item.writeConfig ( key, settings [ key ] ) ;
+
+	}
+
+}
+
+// use to add one sensor widget
+
+function sensor_add ( panel, entry ) {
+
+	const widget = panel.addWidget ( entry.plugin ) ;
+
+	const list_sensor = JSON.stringify ( [ entry.sensor ] ) ;
+
+	// preset kept so the defaults never load
+
+	settings_write ( widget, [ ], { CurrentPreset: name_monitor } ) ;
+
+	settings_write ( widget, [ 'Appearance' ], { chartFace: name_face, showTitle: 'false', title: entry.title } ) ;
+
+	settings_write ( widget, [ 'Sensors' ], { highPrioritySensorIds: list_sensor, lowPrioritySensorIds: '[]', totalSensors: '[]' } ) ;
+
+	settings_write ( widget, [ 'SensorColors' ], { [ entry.sensor ]: entry.color } ) ;
+
+	settings_write ( widget, [ 'SensorLabels' ], { [ entry.sensor ]: entry.label } ) ;
+
+}
+
+// use to remove the hidden tray containers of a panel
+
+function trays_remove ( panel ) {
+
+	for ( const id_widget of panel.widgetIds ) {
+
+		const widget = panel.widgetById ( id_widget ) ;
+
+		// trays only
+
+		if ( widget.type !== name_tray ) {
+
+			continue ;
+
+		}
+
+		widget.currentConfigGroup = [ ] ;
+
+		const tray = desktopById ( widget.readConfig ( 'SystrayContainmentId' ) ) ;
+
+		// a tray without a container
+
+		if ( ! tray ) {
+
+			continue ;
+
+		}
+
+		tray.remove ( ) ;
+
+	}
+
+}
+
+// remove existing panels with their trays
+
+for ( const panel_existing of panels ( ) ) {
+
+	trays_remove ( panel_existing ) ;
+
+	panel_existing.remove ( ) ;
+
+}
+
+// panel
+
+const panel = new Panel ( 'org.kde.panel' ) ;
+
+const width_screen = screenGeometry ( panel.screen ).width ;
+
+const length_panel = Math.round ( width_screen * percent_length / 100 ) ;
+
+panel.location = location_panel ;
+
+panel.alignment = alignment_panel ;
+
+panel.hiding = hiding_panel ;
+
+panel.height = height_panel ;
+
+panel.offset = offset_panel ;
+
+panel.minimumLength = length_panel ;
+
+panel.maximumLength = length_panel ;
+
+settings_write ( panel, [ 'Shortcuts' ], { global: shortcut_panel } ) ;
+
+// widgets in order
+
+panel.addWidget ( name_separator ) ;
+
+const widget_clock = panel.addWidget ( name_clock ) ;
+
+settings_write ( widget_clock, [ 'Appearance' ], settings_clock ) ;
+
+const widget_tray = panel.addWidget ( name_tray ) ;
+
+panel.addWidget ( name_separator ) ;
+
+const widget_tasks = panel.addWidget ( name_tasks ) ;
+
+settings_write ( widget_tasks, [ 'General' ], settings_tasks ) ;
+
+panel.addWidget ( name_separator ) ;
+
+panel.addWidget ( name_pager ) ;
+
+panel.addWidget ( name_separator ) ;
+
+for ( const entry of sensors_panel ) {
+
+	sensor_add ( panel, entry ) ;
+
+}
+
+panel.addWidget ( name_separator ) ;
+
+// tray items
+
+widget_tray.currentConfigGroup = [ ] ;
+
+const tray = desktopById ( widget_tray.readConfig ( 'SystrayContainmentId' ) ) ;
+
+const list_tray = items_tray.join ( ',' ) ;
+
+settings_write ( tray, [ 'General' ], { extraItems: list_tray, knownItems: list_tray, showAllItems: 'true' } ) ;
+
+// panel id for the caller
+
+print ( panel.id ) ;

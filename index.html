@@ -205,7 +205,7 @@
 			<p class="lead">Terminal is a collection of shell scripts, templates, dotfiles and utilities to make your Linux based system experience a breeze.</p>
 
 			<ul class="points">
-				<li class="point"><b class="point-strong">One setup, two parts.</b> <code class="point-code">bash terminal</code> runs the terminal setup, then the session setup. <code class="point-code">utility-terminal</code> sets up the shell, the command-line packages, git and passwordless sudo; <code class="point-code">utility-session</code> sets up applications, python, pipx, storage, mounts, files, home, themes, media, KRunner, the file indexer and the boot theme. Each part, and each of its modules, also runs alone.</li>
+				<li class="point"><b class="point-strong">One setup, two parts.</b> <code class="point-code">bash terminal</code> runs the terminal setup, then the session setup. <code class="point-code">utility-terminal</code> sets up the shell, the command-line packages, git and passwordless sudo; <code class="point-code">utility-session</code> sets up applications, python, pipx, storage, mounts, files, home, themes, media, KRunner, the file indexer, the <a class="section-link" href="#plasma">Plasma</a> taskbar and the boot theme. Each part, and each of its modules, also runs alone.</li>
 				<li class="point"><b class="point-strong">Service repository.</b> Other projects download their files from Terminal: Dextop takes its container images, Termux packages, shell and interface files from here.</li>
 				<li class="point"><b class="point-strong">Utilities.</b> Scripts for Android devices, backups, ssh, drives, desktops, rendering and more, each answering <code class="point-code">-h</code> with its usage and options.</li>
 				<li class="point"><b class="point-strong"><a class="section-link" href="#shell">Shell</a> everywhere.</b> Dotfiles, aliases and functions are linked into <code class="point-code">~/.local/bin</code>, for the user and for a root shell alike.</li>
@@ -255,6 +255,7 @@
 						<tr class="table-row"><td class="table-cell"><code class="table-code">bash utility-session -v</code></td><td class="table-cell">Set up media packages - audio and <span class="marker">v</span>ideo.</td></tr>
 						<tr class="table-row"><td class="table-cell"><code class="table-code">bash utility-session -k</code></td><td class="table-cell">Set up <span class="marker">k</span>de runner shortcut.</td></tr>
 						<tr class="table-row"><td class="table-cell"><code class="table-code">bash utility-session -i</code></td><td class="table-cell">Set up the kde file <span class="marker">i</span>ndexer to run only when the system is idle.</td></tr>
+						<tr class="table-row"><td class="table-cell"><code class="table-code">bash utility-session -w</code></td><td class="table-cell">Set up the kde <a class="section-link" href="#plasma">plasma</a> <span class="marker">w</span>orkspace - taskbar, sensor style and memory settings.</td></tr>
 						<tr class="table-row"><td class="table-cell"><code class="table-code">bash utility-session -d [State]</code></td><td class="table-cell">Turn the plasma <span class="marker">d</span>esktop on or off from the next login - off keeps kwin and its windows only.<div class="values"><span class="value">on</span><span class="value">off <i class="value-note">// Default</i></span></div></td></tr>
 						<tr class="table-row"><td class="table-cell"><code class="table-code">bash utility-session -e</code></td><td class="table-cell">Set up r<span class="marker">e</span>find and efi boot theme.</td></tr>
 						<tr class="table-row"><td class="table-cell"><code class="table-code">bash utility-session -a</code></td><td class="table-cell">Run <span class="marker">a</span>ll modules explicitly.</td></tr>
@@ -335,6 +336,25 @@
 				<li class="point"><b class="point-strong">By UUID.</b> Entries name each drive by UUID, and the previous entry for each drive is replaced.</li>
 				<li class="point"><b class="point-strong">Windows filesystems.</b> exFAT, FAT and NTFS drives are owned by the user.</li>
 				<li class="point"><b class="point-strong">Mount points.</b> Missing mount points are created.</li>
+			</ul>
+		</section>
+
+		<section id="plasma" class="section reveal">
+			<header class="section-head">
+				<span class="icon big logo-button-violet" aria-hidden="true"></span>
+				<h2 class="section-title">PLASMA // A LEAN TASKBAR</h2>
+			</header>
+
+			<p class="lead"><code class="section-code">utility-kde-plasma</code> rebuilds the KDE Plasma taskbar and trims the memory Plasma uses.</p>
+			<pre class="code-block"><code class="code-block-code">bash utility-session -w</code></pre>
+
+			<ul class="points">
+				<li class="point"><b class="point-strong">Taskbar.</b> One panel at the top, right aligned at 75% of the screen width: clock, tray, task manager, pager and memory readouts. It floats from the next login.</li>
+				<li class="point"><b class="point-strong">Text Row.</b> A sensor style sized to its text so labels are never cut, installed in <code class="point-code">~/.local/share/ksysguard/sensorfaces</code>.</li>
+				<li class="point"><b class="point-strong">Plasma running.</b> The taskbar needs a running Plasma. Without it the module installs the rest and skips the taskbar.</li>
+				<li class="point"><b class="point-strong">Lower memory.</b> Fewer malloc arenas and Qt Quick software rendering for the whole session from the next login.</li>
+				<li class="point"><b class="point-strong">Memory readouts.</b> Used memory, free memory and graphics card memory, each in its own widget with its label.</li>
+				<li class="point"><b class="point-strong">Clean rebuild.</b> Existing panels are removed with their hidden tray containers and saved sizes.</li>
 			</ul>
 		</section>
 
@@ -439,7 +459,7 @@
 				<h2 class="section-title">COMMANDS // EVERY UTILITY AND OPTION</h2>
 			</header>
 
-			<p class="lead">The help of all 76 Terminal scripts, read from the scripts themselves: 262 options with their values. The marked letter is the short option. Search them, or pick a group.</p>
+			<p class="lead">The help of all 77 Terminal scripts, read from the scripts themselves: 264 options with their values. The marked letter is the short option. Search them, or pick a group.</p>
 
 			<div class="search-tools">
 				<input id="search" class="search-input" type="search" placeholder="Search commands and options" aria-label="Search commands and options">
@@ -574,9 +594,9 @@
 
 				<article class="command" id="command-utility-session" data-group="Setup">
 					<div class="command-body">
-						<div class="command-head"><h3 class="command-title">utility-session</h3><span class="command-meta">Setup // 2026-12-10</span></div>
+						<div class="command-head"><h3 class="command-title">utility-session</h3><span class="command-meta">Setup // 2026-12-14</span></div>
 						<p class="command-paragraph">The session setup: applications, python, pipx, storage, mounts, files, home directories, themes, media, KRunner, the file indexer, the desktop manager and the boot theme, one or all of them, and the uninstall of its links.</p>
-						<pre class="command-example"><code class="command-example-code">utility-session -l | -p | -x | -r [Type] | -m | -f | -o | -t | -v | -k | -i | -d [State] | -e | -a | -n | -h</code></pre>
+						<pre class="command-example"><code class="command-example-code">utility-session -l | -p | -x | -r [Type] | -m | -f | -o | -t | -v | -k | -i | -w | -d [State] | -e | -a | -n | -h</code></pre>
 					</div>
 
 					<div class="option">
@@ -633,6 +653,11 @@
 					<div class="option">
 						<code class="option-code">-i, --kde-indexer</code>
 						<p class="option-paragraph">Set up the kde file <span class="marker">i</span>ndexer to run only when the system is idle.</p>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-w, --kde-plasma</code>
+						<p class="option-paragraph">Set up the kde <a class="section-link" href="#plasma">plasma</a> <span class="marker">w</span>orkspace - taskbar, sensor style and memory settings.</p>
 					</div>
 
 					<div class="option">
@@ -813,6 +838,19 @@
 						<div class="command-head"><h3 class="command-title">utility-kde-indexer</h3><span class="command-meta">Setup // 2026-12-10</span></div>
 						<p class="command-paragraph">Runs the KDE file indexer only when the system is idle, with a memory limit.</p>
 						<pre class="command-example"><code class="command-example-code">utility-kde-indexer -h</code></pre>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-h, --help</code>
+						<p class="option-paragraph">Show <span class="marker">h</span>elp and usage information.</p>
+					</div>
+				</article>
+
+				<article class="command" id="command-utility-kde-plasma" data-group="Setup">
+					<div class="command-body">
+						<div class="command-head"><h3 class="command-title">utility-kde-plasma</h3><span class="command-meta">Setup // 2026-12-14</span></div>
+						<p class="command-paragraph">Rebuilds the Plasma taskbar with memory readouts, installs the Text Row sensor style and lowers Plasma memory use.</p>
+						<pre class="command-example"><code class="command-example-code">utility-kde-plasma -h</code></pre>
 					</div>
 
 					<div class="option">
@@ -2504,6 +2542,7 @@
 					<a class="navigation-button" href="#install"><span class="icon logo-button-amber" aria-hidden="true"></span><span class="label">Install</span></a>
 					<a class="navigation-button" href="#shell"><span class="icon logo-button-yellow" aria-hidden="true"></span><span class="label">Shell</span></a>
 					<a class="navigation-button" href="#mounts"><span class="icon logo-button-green" aria-hidden="true"></span><span class="label">Mounts</span></a>
+					<a class="navigation-button" href="#plasma"><span class="icon logo-button-violet" aria-hidden="true"></span><span class="label">Plasma</span></a>
 					<a class="navigation-button" href="#images"><span class="icon logo-button-emerald" aria-hidden="true"></span><span class="label">Images</span></a>
 					<a class="navigation-button" href="#gutenberg"><span class="icon logo-button-teal" aria-hidden="true"></span><span class="label">Gutenberg</span></a>
 					<a class="navigation-button" href="#uninstall"><span class="icon logo-button-cyan" aria-hidden="true"></span><span class="label">Uninstall</span></a>

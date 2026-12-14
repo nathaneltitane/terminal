@@ -8,7 +8,7 @@ Every section of [terminal.me](https://terminal.me). `tools/terminal-site` build
 
 Terminal is a collection of shell scripts, templates, dotfiles and utilities to make your Linux based system experience a breeze.
 
-- **One setup, two parts.** `bash terminal` runs the terminal setup, then the session setup. `utility-terminal` sets up the shell, the command-line packages, git and passwordless sudo; `utility-session` sets up applications, python, pipx, storage, mounts, files, home, themes, media, KRunner, the file indexer and the boot theme. Each part, and each of its modules, also runs alone.
+- **One setup, two parts.** `bash terminal` runs the terminal setup, then the session setup. `utility-terminal` sets up the shell, the command-line packages, git and passwordless sudo; `utility-session` sets up applications, python, pipx, storage, mounts, files, home, themes, media, KRunner, the file indexer, the Plasma taskbar and the boot theme. Each part, and each of its modules, also runs alone.
 - **Shell everywhere.** Dotfiles, aliases and functions are linked into `~/.local/bin`, for the user and for a root shell alike.
 - **Functions as commands.** Every shell function is linked to `run`, so it starts from KRunner or any launcher like a real command.
 - **Utilities.** Scripts for Android devices, backups, ssh, drives, desktops, rendering and more, each answering `-h` with its usage and options.
@@ -103,6 +103,23 @@ bash utility-session -m
 - **Safe boot.** Every entry is `users` and `nofail`, so drives stay user unmountable and a missing drive never blocks the boot.
 - **Windows filesystems.** exFAT, FAT and NTFS drives are owned by the user.
 - **Checked.** The new file must pass `findmnt --verify` first, columns are aligned to the longest entry and the old file is kept as `/etc/fstab.backup`.
+
+## Plasma
+
+[//]: # (plasma | violet | PLASMA // A LEAN TASKBAR)
+
+`utility-kde-plasma` rebuilds the KDE Plasma taskbar and trims the memory Plasma uses.
+
+```
+bash utility-session -w
+```
+
+- **Taskbar.** One panel at the top, right aligned at 75% of the screen width: clock, tray, task manager, pager and memory readouts. It floats from the next login.
+- **Clean rebuild.** Existing panels are removed with their hidden tray containers and saved sizes.
+- **Memory readouts.** Used memory, free memory and graphics card memory, each in its own widget with its label.
+- **Text Row.** A sensor style sized to its text so labels are never cut, installed in `~/.local/share/ksysguard/sensorfaces`.
+- **Lower memory.** Fewer malloc arenas and Qt Quick software rendering for the whole session from the next login.
+- **Plasma running.** The taskbar needs a running Plasma. Without it the module installs the rest and skips the taskbar.
 
 ## Images
 

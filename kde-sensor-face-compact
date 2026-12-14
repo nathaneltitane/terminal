@@ -1,0 +1,24 @@
+import QtQuick 2.15
+import QtQuick.Layouts 1.15
+import org.kde.ksysguard.faces 1.0 as Faces
+
+Faces.SensorFace {
+	id: face_root
+
+	// size to the text
+
+	Layout.minimumWidth: list_sensor.implicitWidth
+	Layout.preferredWidth: list_sensor.implicitWidth
+	Layout.maximumWidth: list_sensor.implicitWidth
+	Layout.minimumHeight: list_sensor.implicitHeight
+
+	contentItem: Item {
+		SensorList {
+			id: list_sensor
+			anchors.centerIn: parent
+			controller: face_root.controller
+			source_color: face_root.colorSource
+			state_vertical: face_root.formFactor === Faces.SensorFace.Vertical
+		}
+	}
+}

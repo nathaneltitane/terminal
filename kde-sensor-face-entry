@@ -1,0 +1,48 @@
+import QtQuick 2.15
+import QtQuick.Layouts 1.15
+import QtQuick.Controls 2.15 as Controls
+import org.kde.kirigami 2.8 as Kirigami
+import org.kde.ksysguard.sensors 1.0 as Sensors
+import org.kde.ksysguard.formatter 1.0 as Formatter
+
+RowLayout {
+	id: entry_root
+
+	property string id_sensor
+	property string text_label
+	property color color_marker
+	property int rate_update
+
+	spacing: Kirigami.Units.smallSpacing
+
+	// sensor source
+
+	Sensors.Sensor {
+		id: sensor_value
+		sensorId: entry_root.id_sensor
+		updateRateLimit: entry_root.rate_update
+	}
+
+	// color marker
+
+	Rectangle {
+		Layout.preferredWidth: Kirigami.Units.smallSpacing
+		Layout.preferredHeight: label_name.implicitHeight
+		color: entry_root.color_marker
+	}
+
+	// sensor name
+
+	Controls.Label {
+		id: label_name
+		text: entry_root.text_label || sensor_value.shortName
+	}
+
+	// sensor value, fixed width
+
+	Controls.Label {
+		Layout.preferredWidth: Formatter.Formatter.maximumLength(sensor_value.unit, font)
+		horizontalAlignment: Text.AlignRight
+		text: sensor_value.formattedValue
+	}
+}

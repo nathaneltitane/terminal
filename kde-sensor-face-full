@@ -1,0 +1,37 @@
+import QtQuick 2.15
+import QtQuick.Layouts 1.15
+import org.kde.kirigami 2.8 as Kirigami
+import org.kde.ksysguard.faces 1.0 as Faces
+
+Faces.SensorFace {
+	id: face_root
+
+	// size to title and rows
+
+	Layout.minimumWidth: layout_full.implicitWidth
+	Layout.preferredWidth: layout_full.implicitWidth
+	Layout.minimumHeight: layout_full.implicitHeight
+
+	contentItem: ColumnLayout {
+		id: layout_full
+		spacing: Kirigami.Units.largeSpacing
+
+		// title
+
+		Kirigami.Heading {
+			Layout.alignment: Qt.AlignHCenter
+			level: 2
+			text: face_root.controller.title
+			visible: face_root.controller.showTitle && text.length > 0
+		}
+
+		// stacked rows
+
+		SensorList {
+			Layout.alignment: Qt.AlignHCenter
+			controller: face_root.controller
+			source_color: face_root.colorSource
+			state_vertical: true
+		}
+	}
+}
