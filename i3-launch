@@ -14,7 +14,7 @@ i3-dmenu-desktop							\
 		dmenu								\
 		-b									\
 		-i									\
-		-p '${prompt_menu}'					\
+		-p  '${prompt_menu}'				\
 		-fn '${font_menu}'					\
 		-nb '${color_background}'			\
 		-nf '${color_foreground}'			\
