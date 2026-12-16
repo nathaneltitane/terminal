@@ -2,7 +2,7 @@
 
 # variables
 
-prompt_menu="LAUNCH //"
+prompt_menu="LAUNCH > "
 font_menu="Monospace:size=10"
 color_background="#000000"
 color_foreground="#FFFFFF"
