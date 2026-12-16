@@ -22,9 +22,9 @@ color_selected_foreground="#000000"
 lines=30
 prompt="TYPE TO SEARCH - SELECT TO TERMINATE${separator}"
 
-prompt_selection="SELECTION >>> "
+prompt_selection="SELECTION${separator}"
 prompt_terminate="${separator}TERMINATE?"
-choices="NO\NYES"
+choices="NO${separator}YES"
 answer_yes="YES"
 signal_kill="-9"
 
