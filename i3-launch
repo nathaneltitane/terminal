@@ -1,20 +1,33 @@
 #!/bin/bash
 
-# variables
+script=$(basename -- "${BASH_SOURCE[0]}")
 
-prompt_menu="LAUNCH > "
+# frobulator markers from the local library, when installed
+
+frobulator="${HOME}/.local/bin/frobulator"
+
+if [ -f "${frobulator}" ]
+then
+	source "${frobulator}"
+fi
+
+separator="${marker_spc}${marker_hnt}${marker_spc}"
+name_prompt="LAUNCH"
+
 font_menu="Monospace:size=10"
 color_background="#000000"
 color_foreground="#FFFFFF"
 color_selected_background="#666666"
 color_selected_foreground="#000000"
 
+prompt="${name_prompt}${separator}"
+
 i3-dmenu-desktop							\
 	--dmenu="								\
 		dmenu								\
 		-b									\
 		-i									\
-		-p  '${prompt_menu}'				\
+		-p  '${prompt}'						\
 		-fn '${font_menu}'					\
 		-nb '${color_background}'			\
 		-nf '${color_foreground}'			\
