@@ -38,7 +38,7 @@ label_selections_terminal_visual='[ Open Visual Terminal Here ]'
 command_file_manager="ranger"
 terminal="i3-sensible-terminal"
 
-list="ls -a"
+list="env LC_ALL=C ls -a -1"
 read="cat"
 
 handler_open () {

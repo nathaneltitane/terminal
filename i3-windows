@@ -1,0 +1,48 @@
+#!/bin/bash
+
+script=$(basename -- "${BASH_SOURCE[0]}")
+
+# frobulator markers from the local library, when installed
+
+frobulator="${HOME}/.local/bin/frobulator"
+
+if [ -f "${frobulator}" ]
+then
+	source "${frobulator}"
+fi
+
+separator="${marker_spc}${marker_hnt}${marker_spc}"
+name_font="Monospace"
+size_font=10
+font="${name_font}:size=${size_font}"
+
+lines=30
+label_prompt="SEARCH WINDOWS - SELECT TO FOCUS"
+prompt="${label_prompt}${separator}"
+
+color_background="#000000"
+color_foreground="#FFFFFF"
+color_selected_background="#666666"
+color_selected_foreground="#000000"
+
+selections_parse () {
+
+	i3-msg -t get_tree | jq -r '
+		def windows($workspace):
+			(if .type == "workspace" then .name else $workspace end) as $name |
+			(if .window != null then [.id, $name, (.window_properties.class // ""), (.name // "")] | @tsv else empty end),
+			((.nodes[]?, .floating_nodes[]?) | windows($name));
+		windows("")'
+}
+
+selection_menu=$(selections_parse | dmenu -i -l "${lines}" -p "${prompt}" -fn "${font}" -nb "${color_background}" -nf "${color_foreground}" -sb "${color_selected_background}" -sf "${color_selected_foreground}") || exit 0
+
+id_container="${selection_menu%%$'\t'*}"
+
+if [[ "${id_container}" =~ ^[0-9]+$ ]]
+then
+	if selections_parse | grep -Fqx -- "${selection_menu}"
+	then
+		i3-msg "[con_id=${id_container}] focus"
+	fi
+fi
