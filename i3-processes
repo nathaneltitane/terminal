@@ -10,6 +10,7 @@ then
 fi
 
 separator="${marker_spc}${marker_hnt}${marker_spc}"
+separator_options="${NLN}"
 name_font="Monospace"
 size_font=10
 font="${name_font}:size=${size_font}"
@@ -24,7 +25,7 @@ prompt="TYPE TO SEARCH - SELECT TO TERMINATE${separator}"
 
 prompt_selection="SELECTION${separator}"
 prompt_terminate="${separator}TERMINATE?"
-choices="NO${separator}YES"
+choices="NO${separator_options}YES"
 answer_yes="YES"
 signal_kill="-9"
 
