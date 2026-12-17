@@ -43,19 +43,13 @@ set $execute exec --no-startup-id
 
 set $browser konqueror
 
-set $file_manager ranger
-
 set $image "${HOME}"/.dextop/dextop-grey.svg
 
-set $launcher i3-dmenu-desktop
+set $launcher i3-launch --applications
 
-set $lookup dmenu_run
+set $lookup i3-launch --commands
 
 set $status i3-status
-
-set $editor i3-sensible-editor
-
-set $pager i3-sensible-pager
 
 set $terminal i3-sensible-terminal
 
@@ -161,11 +155,11 @@ smart_gaps inverse_outer
 
 # launch
 
-bindsym $modifier+space $execute i3-launch --applications
+bindsym $modifier+space $execute $launcher
 
 # lookup
 
-bindsym $modifier+l $execute i3-launch --commands
+bindsym $modifier+l $execute $lookup
 
 # shortcuts
 
@@ -562,7 +556,7 @@ bindsym $modifier+Shift+e $execute i3-exit
 # bar ──────────────────────────────────────────────────────────────────────────
 
 bar {
-	status_command i3-status
+	status_command $status
 
 	font pango:$font_name $font_size
 

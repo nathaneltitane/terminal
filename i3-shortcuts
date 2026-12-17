@@ -8,9 +8,9 @@ shortcuts='
 [ Bar ]                 Show bar                                                Modifier
                         Status menu - show / hide blocks                        Right Click On Bar
 
-[ Launch ]              Open launcher                                           @$execute i3-launch --applications
+[ Launch ]              Open launcher                                           @$execute $launcher
 
-[ Lookup ]              Open command [l]ookup                                   @$execute i3-launch --commands
+[ Lookup ]              Open command [l]ookup                                   @$execute $lookup
 
 [ Shortcuts ]           Show shortcuts [i]nformation                            @$execute i3-shortcuts
 
