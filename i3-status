@@ -94,6 +94,7 @@ list_blocks=(
 	network_information
 	wifi
 	volume
+	media
 	bluetooth
 )
 
@@ -156,6 +157,7 @@ label_gateway="GATEWAY"
 label_address="IP"
 label_disconnected="Network: Disconnected"
 label_volume="VOLUME"
+label_media="MEDIA"
 label_muted="MUTED"
 label_wifi="WIFI"
 label_bluetooth="BLUETOOTH"
@@ -705,6 +707,36 @@ status_wifi () {
 
 }
 
+status_media () {
+
+	# use to show the playing or paused track of the picked player
+
+	local name_player
+	local text_media
+
+	local -a list_arguments_player
+
+	if [ -z "${path_playerctl}" ]
+	then
+		return
+	fi
+
+	name_player="$(player_picked_read)"
+
+	if [ -n "${name_player}" ]
+	then
+		list_arguments_player=( "--player=${name_player}" )
+	fi
+
+	text_media="$(media_playing_format "${list_arguments_player[@]}")"
+
+	if [ -n "${text_media}" ]
+	then
+		status+="${label_media} ${text_media}${separator}"
+	fi
+
+}
+
 status_bluetooth () {
 
 	# use to show connected devices
@@ -899,6 +931,7 @@ status_feed () {
 path_pactl="$(command -v pactl)"
 path_nmcli="$(command -v nmcli)"
 path_bluetoothctl="$(command -v bluetoothctl)"
+path_playerctl="$(command -v "${name_playerctl}")"
 
 # main
 

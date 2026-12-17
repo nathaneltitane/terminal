@@ -44,6 +44,9 @@ shortcuts='
                         Raise / lower volume                                    Volume Keys
                         Toggle mute                                             Mute Key
 
+[ Media ]               Media [p]layer - actions and players                    @$execute i3-media --menu
+                        Play / pause, next, previous, stop                      Media Keys
+
 [ Screenshots ]         Capture screen - menu                                   @$execute i3-screenshot
                         Capture focused window                                  @$execute i3-screenshot --window
                         Capture selected area                                   @$execute i3-screenshot --area
@@ -271,6 +274,10 @@ shortcuts_parse () {
 }
 
 # main
+
+# the full list uses the whole screen height
+
+menu_lines_calculate "${percentage_menu_height_full}"
 
 bindings_read
 

@@ -113,6 +113,10 @@ prefix_title_konsole="tabtitle="
 
 percentage_menu_height=50
 
+# long reference lists take the whole screen height
+
+percentage_menu_height_full=100
+
 # dmenu row height in pixels for the theme font size, measure again when size_font changes
 
 height_menu_row_pixels=22
@@ -145,6 +149,18 @@ option_tabs_run="--run"
 format_menu_line='%s\n'
 
 list_command_tab=()
+
+# media player picked in the media menu, shared by the media keys and the status line
+
+name_playerctl="playerctl"
+file_player_picked="${HOME}/.local/state/i3/media-player"
+status_player_playing="Playing"
+status_player_paused="Paused"
+marker_media_playing="▶"
+marker_media_paused="⏸"
+joiner_media=" - "
+length_media_maximum_characters=40
+marker_media_cut="…"
 
 # functions
 
@@ -347,6 +363,88 @@ menu_show () {
 
 }
 
+player_picked_read () {
+
+	# use to print the picked player while it still runs, nothing otherwise
+
+	local name_player
+	local item_player
+
+	if [ ! -f "${file_player_picked}" ]
+	then
+		return
+	fi
+
+	read -r name_player < "${file_player_picked}"
+
+	while read -r item_player
+	do
+		if [ "${item_player}" = "${name_player}" ]
+		then
+			printf '%s' "${name_player}"
+
+			return
+		fi
+	done < <("${name_playerctl}" --list-all 2> "${sink}")
+
+}
+
+player_picked_write () {
+
+	# use to keep the picked player for later menus, media keys and the status line
+
+	mkdir --parents "${file_player_picked%/*}"
+
+	printf '%s\n' "${1}" > "${file_player_picked}"
+
+}
+
+media_playing_format () {
+
+	# use to print the playing or paused track with its marker, nothing without a player, arguments go to playerctl
+
+	local status_player
+	local marker_media
+	local text_artist
+	local text_title
+	local text_media
+
+	status_player="$("${name_playerctl}" "${@}" status 2> "${sink}")"
+
+	if [ "${status_player}" = "${status_player_playing}" ]
+	then
+		marker_media="${marker_media_playing}"
+
+	elif [ "${status_player}" = "${status_player_paused}" ]
+	then
+		marker_media="${marker_media_paused}"
+	else
+		return
+	fi
+
+	text_artist="$("${name_playerctl}" "${@}" metadata artist 2> "${sink}")"
+	text_title="$("${name_playerctl}" "${@}" metadata title 2> "${sink}")"
+
+	text_media="${text_title}"
+
+	if [ -n "${text_artist}" ] && [ -n "${text_title}" ]
+	then
+		text_media="${text_artist}${joiner_media}${text_title}"
+
+	elif [ -n "${text_artist}" ]
+	then
+		text_media="${text_artist}"
+	fi
+
+	if [ "${#text_media}" -gt "${length_media_maximum_characters}" ]
+	then
+		text_media="${text_media:0:$(( length_media_maximum_characters - 1 ))}${marker_media_cut}"
+	fi
+
+	printf '%s' "${marker_media}${text_media:+ ${text_media}}"
+
+}
+
 signal_bars () {
 
 	# use to draw signal strength
@@ -380,8 +478,9 @@ signal_bars () {
 
 menu_lines_calculate () {
 
-	# use to set the menu rows that fit the share of the focused screen, rounded down to the step
+	# use to set the menu rows that fit the share of the focused screen, rounded down to the step, the share defaults to the menu height
 
+	local percentage_screen="${1:-${percentage_menu_height}}"
 	local height_screen_pixels
 	local count_lines
 
@@ -398,7 +497,7 @@ menu_lines_calculate () {
 
 	# one row is the prompt
 
-	count_lines=$(( height_screen_pixels * percentage_menu_height / 100 / height_menu_row_pixels - 1 ))
+	count_lines=$(( height_screen_pixels * percentage_screen / 100 / height_menu_row_pixels - 1 ))
 	count_lines=$(( count_lines / increment_menu_lines * increment_menu_lines ))
 
 	if [ "${count_lines}" -lt "${increment_menu_lines}" ]

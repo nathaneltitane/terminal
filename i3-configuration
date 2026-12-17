@@ -245,6 +245,15 @@ bindsym XF86AudioRaiseVolume $execute i3-audio --raise
 bindsym XF86AudioLowerVolume $execute i3-audio --lower
 bindsym XF86AudioMute        $execute i3-audio --mute
 
+# media - [p]layer menu, media keys to the picked player
+
+bindsym $modifier+Shift+p    $execute i3-media --menu
+bindsym XF86AudioPlay        $execute i3-media --action play-pause
+bindsym XF86AudioPause       $execute i3-media --action play-pause
+bindsym XF86AudioNext        $execute i3-media --action next
+bindsym XF86AudioPrev        $execute i3-media --action previous
+bindsym XF86AudioStop        $execute i3-media --action stop
+
 # screenshots - menu / window / area
 
 bindsym Print                $execute i3-screenshot

@@ -1,0 +1,295 @@
+#!/bin/bash
+
+script=$(basename -- "${BASH_SOURCE[0]}")
+
+# shared theme
+
+directory_script="$(dirname -- "${BASH_SOURCE[0]}")"
+file_theme="${directory_script}/i3-theme"
+
+if [ -f "${file_theme}" ]
+then
+	source "${file_theme}"
+fi
+
+# version
+
+version="2026-12-17"
+
+# defaults
+
+option="menu"
+
+# media action registry, each name is a playerctl command, labels fall back to the name in capitals
+
+list_actions_media=(
+	play-pause
+	next
+	previous
+	stop
+)
+
+declare -A labels_action_media=(
+	[play-pause]="PLAY / PAUSE"
+	[next]="NEXT"
+	[previous]="PREVIOUS"
+	[stop]="STOP"
+)
+
+# usage
+
+while (( $# ))
+do
+	case "${1}"
+	in
+		-m|--menu)
+			option="menu"
+		;;
+
+		-a|--action)
+			option="action"
+			action_media="${2}"
+
+			shift
+		;;
+
+		-p|--player)
+			name_player_requested="${2}"
+
+			shift
+		;;
+
+		-h|--help)
+			echo
+			echo -e "Usage: ./${script} -m | -a [Action] | -p [Player] | -h"
+			echo
+			echo -e "Options:"
+			echo
+			echo -e "Note:            Without an option, the media menu opens."
+			echo
+			echo -e "-m, --menu       Open the [m]edia menu with actions and players."
+			echo
+			echo -e "-a, --action     Send an [a]ction to the player: ${list_actions_media[*]}"
+			echo
+			echo -e "-p, --player     Use this [p]layer instead of the picked one."
+			echo
+			echo -e "-h, --help       Show [h]elp and usage information."
+			echo
+			echo -e "'${script}'       [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
+			echo
+
+			exit
+		;;
+
+		"")
+			# handle empty argument:
+			# use default values specified in script
+
+			:
+		;;
+
+		*)
+			echo
+			echo -e "Usage: ./${script} -m | -a [Action] | -p [Player] | -h"
+			echo
+			echo -e "Unknown option: '${script} ${1}':"
+			echo -e "Type './${script} -h' for help and usage information."
+			echo
+
+			exit 1
+
+		;;
+
+		esac
+
+	shift
+
+done
+
+# action check against the registry
+
+if [ "${option}" = "action" ]
+then
+	state_action_known=0
+
+	for item_action in "${list_actions_media[@]}"
+	do
+		if [ "${item_action}" = "${action_media}" ]
+		then
+			state_action_known=1
+		fi
+	done
+
+	if [ "${state_action_known}" -eq 0 ]
+	then
+		echo
+		echo -e "Usage: ./${script} -a [${list_actions_media[*]}]"
+		echo
+		echo -e "Unknown media action: '${action_media}':"
+		echo -e "Type './${script} -h' for help and usage information."
+		echo
+
+		exit 1
+	fi
+fi
+
+# variables
+
+label_prompt="MEDIA"
+label_no_player="NO PLAYER"
+marker_player_picked="●"
+format_line='%s\n'
+format_row_player="%s %s"
+
+# functions
+
+action_label_format () {
+
+	# use to turn an action name into its menu label
+
+	local label="${labels_action_media[${1}]}"
+
+	if [ -z "${label}" ]
+	then
+		label="${1//-/ }"
+		label="${label^^}"
+	fi
+
+	printf '%s' "${label}"
+
+}
+
+player_arguments_set () {
+
+	# use to aim playerctl at the requested or picked player, none leaves the choice to playerctl
+
+	local name_player="${name_player_requested:-$(player_picked_read)}"
+
+	list_arguments_player=()
+
+	if [ -n "${name_player}" ]
+	then
+		list_arguments_player=( "--player=${name_player}" )
+	fi
+
+}
+
+action_send () {
+
+	# use to send one action, quiet without a player
+
+	player_arguments_set
+
+	"${name_playerctl}" "${list_arguments_player[@]}" "${1}" > "${sink}" 2>&1
+
+}
+
+media_menu_show () {
+
+	# use to pick an action, or a player when several run
+
+	local item_action
+	local item_player
+	local name_picked
+	local marker_row
+	local text_row
+	local text_playing
+	local selection
+	local index_row
+	local state_player_picked
+
+	local -a list_players
+	local -a list_rows_player
+
+	while :
+	do
+		mapfile -t list_players < <("${name_playerctl}" --list-all 2> "${sink}")
+
+		player_arguments_set
+
+		text_playing="$(media_playing_format "${list_arguments_player[@]}")"
+
+		prompt="${label_prompt}${separator}${text_playing:-${label_no_player}}${separator}"
+
+		name_picked="${list_arguments_player[0]#--player=}"
+
+		list_rows_player=()
+
+		if [ "${#list_players[@]}" -gt 1 ]
+		then
+			for item_player in "${list_players[@]}"
+			do
+				marker_row=" "
+
+				if [ "${item_player}" = "${name_picked}" ]
+				then
+					marker_row="${marker_player_picked}"
+				fi
+
+				printf -v text_row "${format_row_player}" "${marker_row}" "${item_player}"
+
+				list_rows_player+=( "${text_row}" )
+			done
+		fi
+
+		selection="$(
+			{
+				if [ "${#list_players[@]}" -gt 0 ]
+				then
+					for item_action in "${list_actions_media[@]}"
+					do
+						printf "${format_line}" "$(action_label_format "${item_action}")"
+					done
+				fi
+
+				options_show "${list_rows_player[@]}"
+			} | menu_show
+		)"
+
+		if [ -z "${selection}" ]
+		then
+			return
+		fi
+
+		for item_action in "${list_actions_media[@]}"
+		do
+			if [ "${selection}" = "$(action_label_format "${item_action}")" ]
+			then
+				action_send "${item_action}"
+
+				return
+			fi
+		done
+
+		# a player row keeps the pick for menus and media keys, then shows the menu again, other text closes it
+
+		state_player_picked=0
+
+		for index_row in "${!list_rows_player[@]}"
+		do
+			if [ "${selection}" = "${list_rows_player[index_row]}" ]
+			then
+				player_picked_write "${list_players[index_row]}"
+
+				unset name_player_requested
+
+				state_player_picked=1
+			fi
+		done
+
+		if [ "${state_player_picked}" -eq 0 ]
+		then
+			return
+		fi
+	done
+
+}
+
+# main
+
+if [ "${option}" = "action" ]
+then
+	action_send "${action_media}"
+else
+	media_menu_show
+fi

@@ -188,6 +188,10 @@ list_utilities_screenshot=(
 	maim
 )
 
+list_utilities_media=(
+	playerctl
+)
+
 list_utilities_x11=(
 	x11-utils
 	x11-xserver-utils
@@ -280,6 +284,7 @@ list=(
 	"${list_utilities_archives[@]}"
 	"${list_utilities_clipboard[@]}"
 	"${list_utilities_screenshot[@]}"
+	"${list_utilities_media[@]}"
 	"${list_utilities_x11[@]}"
 	"${list_menus[@]}"
 	"${list_notifications[@]}"
