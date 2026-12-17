@@ -149,39 +149,71 @@ format_line='%s\n'
 
 # requirements ─────────────────────────────────────────────────────────────────
 
-list_i3+=(
-	bc
+list_window_manager_i3=(
 	i3
+)
+
+list_tools_i3=(
+	bc
 	jq
 )
 
-list_addons_i3+=(
-	bluez
+list_menus_i3=(
 	dmenu
-	dunst
-	feh
-	i3lock
-	konsole
-	libnotify-bin
-	maim
-	network-manager
-	picom
-	pulseaudio-utils
-	ranger
 	rofi
-	stterm
-	surf
-	qiv
-	x11-utils
-	x11-xserver-utils
-	xdg-utils
-	xsel
+)
+
+list_notifications_i3=(
+	dunst
+	libnotify-bin
+)
+
+list_session_i3=(
+	i3lock
+	picom
 	xss-lock
 )
 
-list_install+=(
-	"${list_i3[@]}"
-	"${list_addons_i3[@]}"
+list_devices_i3=(
+	bluez
+	network-manager
+	pulseaudio-utils
+	x11-xserver-utils
+)
+
+list_terminals_i3=(
+	konsole
+	stterm
+)
+
+list_files_i3=(
+	ranger
+	xdg-utils
+)
+
+list_viewers_i3=(
+	feh
+	qiv
+	surf
+)
+
+list_utilities_i3=(
+	maim
+	x11-utils
+	xsel
+)
+
+list_install=(
+	"${list_window_manager_i3[@]}"
+	"${list_tools_i3[@]}"
+	"${list_menus_i3[@]}"
+	"${list_notifications_i3[@]}"
+	"${list_session_i3[@]}"
+	"${list_devices_i3[@]}"
+	"${list_terminals_i3[@]}"
+	"${list_files_i3[@]}"
+	"${list_viewers_i3[@]}"
+	"${list_utilities_i3[@]}"
 )
 
 frobulator.install "${list_install[@]}"
@@ -190,27 +222,47 @@ list_install=()
 
 # kde applications without plasma or kwin
 
-list_kde+=(
+list_applications_kde=(
 	ark
-	breeze-cursor-theme
-	breeze-icon-theme
 	dolphin
-	ffmpegthumbs
 	gwenview
 	kate
 	kcalc
-	kde-cli-tools
 	kdeconnect
-	kdegraphics-thumbnailers
-	kio-extras
 	okular
-	p7zip-full
+	systemsettings
+)
+
+list_integration_kde=(
+	kde-cli-tools
+	kio-extras
 	plasma-integration
 	polkit-kde-agent-1
-	systemsettings
-	unzip
 	xdg-desktop-portal-kde
+)
+
+list_themes_kde=(
+	breeze-cursor-theme
+	breeze-icon-theme
+)
+
+list_thumbnails_kde=(
+	ffmpegthumbs
+	kdegraphics-thumbnailers
+)
+
+list_archives_kde=(
+	p7zip-full
+	unzip
 	zip
+)
+
+list_install=(
+	"${list_applications_kde[@]}"
+	"${list_integration_kde[@]}"
+	"${list_themes_kde[@]}"
+	"${list_thumbnails_kde[@]}"
+	"${list_archives_kde[@]}"
 )
 
 # recommended packages left out for the kde list only
@@ -223,11 +275,11 @@ frobulator.ownership "${directory_state}"
 
 export APT_CONFIG="${file_apt_configuration}"
 
-frobulator.install "${list_kde[@]}"
+frobulator.install "${list_install[@]}"
 
 unset APT_CONFIG
 
-list_kde=()
+list_install=()
 
 # configuration ────────────────────────────────────────────────────────────────
 
