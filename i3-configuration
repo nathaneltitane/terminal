@@ -169,17 +169,17 @@ bindsym $modifier+Shift+i $execute i3-shortcuts
 
 bindsym $modifier+g $execute i3-backgrounds
 
-# files - folder menu
+# files - menu with places, folders and files
 
 bindsym $modifier+m $execute i3-file-manager --menu
 
 # open [f]ile
 
-bindsym $modifier+Shift+f $execute i3-file
+bindsym $modifier+Shift+f $execute i3-file-manager --list files
 
 # open [d]irectory
 
-bindsym $modifier+d $execute i3-directory
+bindsym $modifier+d $execute i3-file-manager --list directories
 
 # manuals
 

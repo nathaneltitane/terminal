@@ -16,9 +16,9 @@ shortcuts='
 
 [ Backgrounds ]         Change back[g]round image                               @$execute i3-backgrounds
 
-[ Files ]               Open file manager - folder menu                         @$execute i3-file-manager --menu
-                        Open [f]ile                                             @$execute i3-file
-                        Open [d]irectory                                        @$execute i3-directory
+[ Files ]               Open file manager - places, folders, files              @$execute i3-file-manager --menu
+                        Open [f]ile                                             @$execute i3-file-manager --list files
+                        Open [d]irectory                                        @$execute i3-file-manager --list directories
 
 [ Manuals ]             System manuals [q]uery                                  @$execute i3-manual
 
