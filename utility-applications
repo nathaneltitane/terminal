@@ -242,9 +242,21 @@ list_pip=(
 	scdl
 )
 
-frobulator.purge ${list_purge[@]}
+list=(
+	"${list_purge[@]}"
+)
 
-frobulator.install ${list_install[@]}
+frobulator.purge ${list[@]}
+
+list=()
+
+list=(
+	"${list_install[@]}"
+)
+
+frobulator.install ${list[@]}
+
+list=()
 
 # local packages
 

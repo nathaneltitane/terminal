@@ -182,8 +182,8 @@ list_utilities_x11=(
 )
 
 list_menus=(
-	dmenu
 	rofi
+	suckless-tools
 )
 
 list_notifications=(
@@ -253,7 +253,17 @@ list_kde_themes=(
 	breeze-icon-theme
 )
 
-list_install=(
+# recommended packages left out so kde brings no plasma or kwin
+
+mkdir -p "${directory_state}"
+
+printf "${format_line}" "${text_apt_configuration}" > "${file_apt_configuration}"
+
+frobulator.ownership "${directory_state}"
+
+export APT_CONFIG="${file_apt_configuration}"
+
+list=(
 	"${list_window_manager[@]}"
 	"${list_utilities_calculator[@]}"
 	"${list_utilities_json[@]}"
@@ -274,21 +284,11 @@ list_install=(
 	"${list_kde_themes[@]}"
 )
 
-# recommended packages left out so kde brings no plasma or kwin
-
-mkdir -p "${directory_state}"
-
-printf "${format_line}" "${text_apt_configuration}" > "${file_apt_configuration}"
-
-frobulator.ownership "${directory_state}"
-
-export APT_CONFIG="${file_apt_configuration}"
-
-frobulator.install "${list_install[@]}"
+frobulator.assess "${list[@]}"
 
 unset APT_CONFIG
 
-list_install=()
+list=()
 
 # configuration ────────────────────────────────────────────────────────────────
 
