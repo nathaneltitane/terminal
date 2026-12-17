@@ -49,6 +49,8 @@ shortcuts='
 
 [ Clipboard ]           Open [c]lipboard history                                @$execute i3-clipboard
 
+[ Calculator ]          Open calculator - picking a result copies it            @$execute i3-calculator
+
 [ Notifications ]       Open notif[i]cations menu                               @$execute i3-notifications --menu
                         Show last notification again                            @$execute i3-notifications --last
                         Close all notifications                                 @$execute i3-notifications --close

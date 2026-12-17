@@ -194,13 +194,11 @@ list_notifications=(
 list_session=(
 	i3lock
 	picom
-	polkit-kde-agent-1
 	xss-lock
 )
 
 list_devices=(
 	bluez
-	kdeconnect
 	network-manager
 	pulseaudio-utils
 	wireless-regdb
@@ -208,45 +206,49 @@ list_devices=(
 )
 
 list_terminals=(
-	konsole
 	stterm
 )
 
 list_files=(
-	ark
-	dolphin
 	file
-	kio-extras
 	less
 	ranger
 )
 
 list_viewers=(
 	feh
-	gwenview
-	okular
 	qiv
 	surf
 )
 
-list_thumbnails=(
+# kde
+
+list_kde_applications=(
+	ark
+	dolphin
+	gwenview
+	kate
+	kcalc
+	kdeconnect
+	konsole
+	okular
+	systemsettings
+)
+
+list_kde_integration=(
+	kde-cli-tools
+	kio-extras
+	plasma-integration
+	polkit-kde-agent-1
+	xdg-desktop-portal-kde
+)
+
+list_kde_thumbnails=(
 	ffmpegthumbs
 	kdegraphics-thumbnailers
 )
 
-list_applications=(
-	kate
-	kcalc
-	systemsettings
-)
-
-list_integration=(
-	kde-cli-tools
-	plasma-integration
-	xdg-desktop-portal-kde
-)
-
-list_themes=(
+list_kde_themes=(
 	breeze-cursor-theme
 	breeze-icon-theme
 )
@@ -266,10 +268,10 @@ list_install=(
 	"${list_terminals[@]}"
 	"${list_files[@]}"
 	"${list_viewers[@]}"
-	"${list_thumbnails[@]}"
-	"${list_applications[@]}"
-	"${list_integration[@]}"
-	"${list_themes[@]}"
+	"${list_kde_applications[@]}"
+	"${list_kde_integration[@]}"
+	"${list_kde_thumbnails[@]}"
+	"${list_kde_themes[@]}"
 )
 
 # recommended packages left out so kde brings no plasma or kwin
@@ -375,5 +377,3 @@ do
 done
 
 frobulator.ownership "${list_owned[@]}"
-
-

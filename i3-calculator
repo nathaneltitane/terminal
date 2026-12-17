@@ -91,16 +91,17 @@ label_invalid="Invalid expression"
 prompt="${label_prompt}${separator}"
 format_line='%s\n'
 format_row="%s = %s"
-format_answer="pi=4*a(1);ans=%s;%s"
+format_program="scale=%s;pi=4*a(1);ans=%s;r=(%s);d=%s;if (r < 0) r -= 5/10^(d+1) else r += 5/10^(d+1);scale=d;r/1"
 pattern_allowed='^[0-9a-z.,+*/^() -]+$'
 pattern_name='[a-z]+'
 pattern_trailing_zeros='^(-?[0-9]*\.[0-9]*[1-9])0+$'
 pattern_whole='^(-?[0-9]*)\.0*$'
+scale_working=20
 scale_digits=10
 seconds_limit=5
 result_last="0"
 
-# names bc accepts here: math library functions, square root, last result and pi
+# names bc accepts here are math library functions, square root, last result and pi
 
 list_names_allowed=(
 	a
@@ -148,12 +149,12 @@ expression_evaluate () {
 		text_rest="${text_rest#*"${item_name}"}"
 	done
 
-	printf -v text_input "${format_answer}" "${result_last}" "${expression}"
+	printf -v text_input "${format_program}" "${scale_working}" "${result_last}" "${expression}" "${scale_digits}"
 
-	# no line wrapping and a time limit for runaway powers
+	# worked out at more digits then rounded, no line wrapping, time limit for runaway powers
 
 	text_result="$(
-		BC_LINE_LENGTH=0 timeout "${seconds_limit}" bc --mathlib <<< "scale=${scale_digits};${text_input}" 2>&1
+		BC_LINE_LENGTH=0 timeout "${seconds_limit}" bc --mathlib <<< "${text_input}" 2>&1
 	)"
 
 	text_error="$(grep -v '^-\?[0-9]*\.\?[0-9]*$' <<< "${text_result}")"

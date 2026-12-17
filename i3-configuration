@@ -251,6 +251,11 @@ bindsym --release Shift+Print $execute i3-screenshot --area
 
 bindsym $modifier+Shift+c $execute i3-clipboard
 
+# calculator
+
+bindsym $modifier+equal  $execute i3-calculator
+bindsym XF86Calculator   $execute i3-calculator
+
 # [l]ock screen
 
 bindsym $modifier+Shift+l $execute i3-lock
