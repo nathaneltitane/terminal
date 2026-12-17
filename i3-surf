@@ -117,6 +117,7 @@ pattern_scheme='^[a-z][a-z0-9+.-]*:'
 pattern_host='^[^[:space:]/]+\.[^[:space:]/]+(/.*)?$'
 pattern_local='^localhost(:[0-9]+)?(/.*)?$'
 count_history=50
+label_clear="[ Clear History ]"
 
 # functions
 
@@ -146,6 +147,17 @@ address_resolve () {
 		text_encoded="$(jq --raw-input --raw-output '@uri' <<< "${text}")"
 
 		printf "${format_search}${format_line}" "${text_encoded}"
+	fi
+
+}
+
+history_clear () {
+
+	# use to empty the address history
+
+	if [ -f "${file_history}" ]
+	then
+		: > "${file_history}"
 	fi
 
 }
@@ -200,18 +212,39 @@ browser_open () {
 
 address_menu () {
 
-	# use to pick a recent address or type a new one
+	# use to pick a recent address, type a new one or run an option
 
 	local selection
 
+	local -a list_options=()
+
+	# options only when they have something to act on
+
+	if [ -s "${file_history}" ]
+	then
+		list_options+=( "${label_clear}" )
+	fi
+
 	selection="$(
-		if [ -f "${file_history}" ]
-		then
-			cat "${file_history}"
-		fi | menu_show
+		{
+			if [ -f "${file_history}" ]
+			then
+				cat "${file_history}"
+			fi
+
+			if [ "${#list_options[@]}" -gt 0 ]
+			then
+				printf "${format_line}" "${list_options[@]}"
+			fi
+		} | menu_show
 	)"
 
-	browser_open "${selection}"
+	if [ "${selection}" = "${label_clear}" ]
+	then
+		history_clear
+	else
+		browser_open "${selection}"
+	fi
 
 }
 
@@ -219,10 +252,7 @@ address_menu () {
 
 if [ "${option}" = "clear" ]
 then
-	if [ -f "${file_history}" ]
-	then
-		: > "${file_history}"
-	fi
+	history_clear
 
 elif [ "${option}" = "open" ]
 then
