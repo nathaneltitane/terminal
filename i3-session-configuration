@@ -137,13 +137,18 @@ list_rules_surf=(
 file_apt_configuration="${directory_state}/${name_file_apt_configuration}"
 text_apt_configuration='APT::Install-Recommends "false";'
 directory_sessions="/usr/share/xsessions"
-name_file_session="i3-kde.desktop"
-name_file_session_grey="i3-kde-grey.desktop"
-name_session="i3 KDE"
-name_session_grey="i3 KDE Grey"
-comment_session="i3 with KDE applications and the i3 theme"
-comment_session_grey="i3 with KDE applications and the grey i3 theme"
-option_color_grey="--color grey"
+prefix_file_session="i3-kde-"
+extension_session=".desktop"
+prefix_name_session="i3 KDE "
+format_comment_session="i3 with KDE applications and the %s i3 theme"
+option_color="--color"
+
+# session colours, one login entry each, named after the i3-session --color value
+
+list_colors_session=(
+	black
+	grey
+)
 path_session="${directory_binaries}/i3-session"
 format_line='%s\n'
 
@@ -366,33 +371,25 @@ frobulator.download "${host_download}" "${directory_binaries}" "${list_downloads
 
 frobulator.link "${directory_binaries}" "${directory_i3}" "${file_i3_configuration}" "${file_type_link}"
 
-# login entries for the black and grey sessions
+# login entries, one per session colour
 
-text_session="$(
-	printf "${format_line}"				\
-		"[Desktop Entry]"				\
-		"Name=${name_session}"			\
-		"Comment=${comment_session}"	\
-		"Exec=${path_session}"			\
-		"TryExec=${path_session}"		\
-		"Type=Application"				\
-		"DesktopNames=i3"
-)"
+for item_color in "${list_colors_session[@]}"
+do
+	printf -v comment_session "${format_comment_session}" "${item_color}"
 
-text_session_grey="$(
-	printf "${format_line}"								\
-		"[Desktop Entry]"								\
-		"Name=${name_session_grey}"						\
-		"Comment=${comment_session_grey}"				\
-		"Exec=${path_session} ${option_color_grey}"		\
-		"TryExec=${path_session}"						\
-		"Type=Application"								\
-		"DesktopNames=i3"
-)"
+	text_session="$(
+		printf "${format_line}"										\
+			"[Desktop Entry]"										\
+			"Name=${prefix_name_session}${item_color^}"				\
+			"Comment=${comment_session}"							\
+			"Exec=${path_session} ${option_color} ${item_color}"	\
+			"TryExec=${path_session}"								\
+			"Type=Application"										\
+			"DesktopNames=i3"
+	)"
 
-frobulator.write write "${text_session}" "${directory_sessions}" "${name_file_session}"
-
-frobulator.write write "${text_session_grey}" "${directory_sessions}" "${name_file_session_grey}"
+	frobulator.write write "${text_session}" "${directory_sessions}" "${prefix_file_session}${item_color}${extension_session}"
+done
 
 # files back to the user when installed as root
 
