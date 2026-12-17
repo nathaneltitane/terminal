@@ -35,9 +35,9 @@ set $font_name	Monospace
 
 set $font_size	10
 
-set $modifier	Mod1
+# main modifier is the windows key, alt stays free for applications
 
-set $windows	Mod4
+set $modifier	Mod4
 
 set $execute exec --no-startup-id
 
@@ -169,9 +169,9 @@ bindsym $modifier+Shift+i $execute i3-shortcuts
 
 bindsym $modifier+g $execute i3-backgrounds
 
-# files
+# files - folder menu
 
-bindsym $modifier+m $execute i3-file-manager
+bindsym $modifier+m $execute i3-file-manager --menu
 
 # open [f]ile
 
@@ -261,9 +261,9 @@ bindsym $modifier+Shift+s $execute i3-surf
 bindsym $modifier+equal  $execute i3-calculator
 bindsym XF86Calculator   $execute i3-calculator
 
-# [l]ock screen
+# [l]ock screen - lock menu, idle and sleep lock directly through xss-lock
 
-bindsym $modifier+Shift+l $execute i3-lock
+bindsym $modifier+Shift+l $execute i3-lock --menu
 
 # bindings - windows ───────────────────────────────────────────────────────────
 

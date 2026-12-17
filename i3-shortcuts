@@ -3,7 +3,7 @@
 script=$(basename -- "${BASH_SOURCE[0]}")
 
 shortcuts='
-[ Modifier ]            Modifier                                                Alt-Left Key
+[ Modifier ]            Modifier                                                Windows Key
 
 [ Bar ]                 Show bar                                                Modifier
                         Status menu - show / hide blocks                        Right Click On Bar
@@ -16,7 +16,7 @@ shortcuts='
 
 [ Backgrounds ]         Change back[g]round image                               @$execute i3-backgrounds
 
-[ Files ]               Open file manager                                       @$execute i3-file-manager
+[ Files ]               Open file manager - folder menu                         @$execute i3-file-manager --menu
                         Open [f]ile                                             @$execute i3-file
                         Open [d]irectory                                        @$execute i3-directory
 
@@ -59,7 +59,7 @@ shortcuts='
                         Show last notification again                            @$execute i3-notifications --last
                         Close all notifications                                 @$execute i3-notifications --close
 
-[ Lock ]                [L]ock screen                                           @$execute i3-lock
+[ Lock ]                [L]ock screen - lock menu                               @$execute i3-lock --menu
 
 [ Window Focus ]        Change focus [up]                                       @focus up
                         Change focus [left]                                     @focus left
