@@ -144,6 +144,10 @@ format_comment_session="i3 with KDE applications and the %s i3 theme"
 option_color="--color"
 option_list_schemes="--list"
 path_session="${directory_binaries}/i3-session"
+
+# login screen checks tryexec as its own user, which cannot enter a private home, so it tests the window manager
+
+name_window_manager="i3"
 format_line='%s\n'
 
 # defaults ─────────────────────────────────────────────────────────────────────
@@ -388,7 +392,7 @@ do
 			"Name=${prefix_name_session}${item_color^}"				\
 			"Comment=${comment_session}"							\
 			"Exec=${path_session} ${option_color} ${item_color}"	\
-			"TryExec=${path_session}"								\
+			"TryExec=${name_window_manager}"						\
 			"Type=Application"										\
 			"DesktopNames=i3"
 	)"
