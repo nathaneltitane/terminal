@@ -16,7 +16,7 @@ fi
 
 version="2026-12-17"
 
-# list registry, the first one is the menu default, each name has a prompt and a list_<name> function
+# list registry, the first one is the menu default, each name has a prompt and a <name>_list function
 
 list_types=(
 	all
@@ -134,17 +134,17 @@ fi
 
 prompt="${list_prompts[${type_list}]}${separator}"
 command_file_manager="ranger"
-option_select="--selectfile="
+option_ranger_select="--selectfile="
 directory_state="${HOME}/.local/state/i3"
 file_history="${directory_state}/history-file-manager"
 format_line='%s\n'
 format_name='%f\n'
-format_directory='%f/\n'
+format_name_directory='%f/\n'
 suffix_directory="/"
 depth_search=1
 count_history=15
 label_clear="[ Clear History ]"
-list_common_places=(
+list_places_common=(
 	"${HOME}"
 	/media
 )
@@ -196,26 +196,26 @@ manager_open () {
 
 	local path_target="${1}"
 
-	local -a list_target=()
+	local -a list_arguments_target=()
 
 	if [ -d "${path_target}" ]
 	then
-		list_target=( "${path_target}" )
+		list_arguments_target=( "${path_target}" )
 
 	elif [ -f "${path_target}" ]
 	then
-		list_target=( "${option_select}${path_target}" )
+		list_arguments_target=( "${option_ranger_select}${path_target}" )
 	fi
 
-	"${list_tab[@]}"					\
+	"${list_command_tab[@]}"					\
 	"${terminal}"						\
 		"${list_terminal_execute[@]}"	\
 		"${command_file_manager}"		\
-		"${list_target[@]}"
+		"${list_arguments_target[@]}"
 
 }
 
-list_places () {
+places_list () {
 
 	# use to list recent folders first, then common places not listed yet
 
@@ -237,7 +237,7 @@ list_places () {
 		fi
 	done
 
-	for item_place in "${list_common_places[@]}"
+	for item_place in "${list_places_common[@]}"
 	do
 		for item_history in "${list_history[@]}"
 		do
@@ -255,7 +255,7 @@ list_places () {
 
 }
 
-list_directories () {
+directories_list () {
 
 	# use to list home folders, marked with a trailing slash
 
@@ -263,11 +263,11 @@ list_directories () {
 		-mindepth "${depth_search}"		\
 		-maxdepth "${depth_search}"		\
 		-type d							\
-		-printf "${format_directory}" | sort
+		-printf "${format_name_directory}" | sort
 
 }
 
-list_files () {
+files_list () {
 
 	# use to list home files
 
@@ -279,19 +279,19 @@ list_files () {
 
 }
 
-list_all () {
+all_list () {
 
 	# use to list places, then home folders and files
 
-	list_places
+	places_list
 
-	list_directories
+	directories_list
 
-	list_files
+	files_list
 
 }
 
-selection_path () {
+selection_path_resolve () {
 
 	# use to turn a pick into a path, home names relative to home
 
@@ -315,7 +315,7 @@ selection_path () {
 
 }
 
-manager_menu () {
+manager_menu_show () {
 
 	# use to pick or type a folder or file, or run an option
 
@@ -324,7 +324,7 @@ manager_menu () {
 
 	local -a list_options=()
 
-	tab_entry
+	tab_entry_add
 
 	# clear entry only with something to clear
 
@@ -335,7 +335,7 @@ manager_menu () {
 
 	selection="$(
 		{
-			"list_${type_list}"
+			"${type_list}_list"
 
 			options_show "${list_options[@]}"
 		} | menu_show
@@ -345,7 +345,7 @@ manager_menu () {
 	then
 		tab_choose
 
-		manager_menu
+		manager_menu_show
 
 	elif [ "${selection}" = "${label_clear}" ]
 	then
@@ -358,7 +358,7 @@ manager_menu () {
 	then
 		return
 	else
-		path_target="$(selection_path "${selection}")"
+		path_target="$(selection_path_resolve "${selection}")"
 
 		if [ -d "${path_target}" ]
 		then
@@ -380,7 +380,7 @@ manager_menu () {
 
 if [ "${option}" = "menu" ]
 then
-	manager_menu
+	manager_menu_show
 
 elif [ "${option}" = "clear" ]
 then

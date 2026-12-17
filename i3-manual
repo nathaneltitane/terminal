@@ -54,7 +54,7 @@ manual_pick () {
 
 	local -a list_options=()
 
-	tab_entry
+	tab_entry_add
 
 	{
 		"${command_manual}" --apropos "${pattern_manual}" | manual_format
@@ -87,7 +87,7 @@ section_manual="${section_manual%"${character_section_close}"}"
 if [ -n "${name_manual}" ] &&
    [ -n "${section_manual}" ]
 then
-	"${list_tab[@]}"					\
+	"${list_command_tab[@]}"					\
 	"${terminal}"						\
 		"${list_terminal_execute[@]}"	\
 		"${command_manual}"				\

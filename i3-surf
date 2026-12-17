@@ -205,7 +205,7 @@ browser_open () {
 
 	history_add "${address}"
 
-	exec "${list_tab[@]}" "${name_browser}" "${list_arguments_browser[@]}" "${address}"
+	exec "${list_command_tab[@]}" "${name_browser}" "${list_arguments_browser[@]}" "${address}"
 
 }
 
@@ -217,7 +217,7 @@ address_menu () {
 
 	local -a list_options=()
 
-	tab_entry
+	tab_entry_add
 
 	# clear entry only with something to clear
 

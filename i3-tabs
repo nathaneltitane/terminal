@@ -98,7 +98,7 @@ done
 label_prompt="TABS"
 prompt="${label_prompt}${separator}"
 format_line='%s\n'
-command_group="split vertical, layout tabbed"
+command_tab_group="split vertical, layout tabbed"
 command_layout_tabbed="layout tabbed"
 command_layout_split="layout toggle split"
 list_layouts_grouped=(
@@ -111,7 +111,7 @@ label_split="SPLIT LAYOUT"
 
 # functions
 
-layout_focused () {
+layout_focused_read () {
 
 	# use to read the layout around the focused tiled window, nothing without one
 
@@ -121,14 +121,14 @@ layout_focused () {
 
 }
 
-tab_group () {
+tab_group_prepare () {
 
 	# use to wrap the focused window in a tab group unless it already sits in one
 
 	local layout_current
 	local item_layout
 
-	layout_current="$(layout_focused)"
+	layout_current="$(layout_focused_read)"
 
 	# empty workspace or floating window keeps the plain launch
 
@@ -145,7 +145,7 @@ tab_group () {
 		fi
 	done
 
-	i3-msg "${command_group}" > "${sink}"
+	i3-msg "${command_tab_group}" > "${sink}"
 
 }
 
@@ -165,13 +165,13 @@ tab_run () {
 		exit 1
 	fi
 
-	tab_group
+	tab_group_prepare
 
 	exec "${list_command[@]}"
 
 }
 
-tab_menu () {
+tab_menu_show () {
 
 	# use to pick a tab action
 
@@ -183,7 +183,7 @@ tab_menu () {
 
 	if [ "${selection}" = "${label_next}" ]
 	then
-		tab_group
+		tab_group_prepare
 
 	elif [ "${selection}" = "${label_tabbed}" ]
 	then
@@ -204,8 +204,8 @@ then
 
 elif [ "${option}" = "next" ]
 then
-	tab_group
+	tab_group_prepare
 
 else
-	tab_menu
+	tab_menu_show
 fi

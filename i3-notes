@@ -120,7 +120,7 @@ note_open () {
 
 	title_options "${title_window}"
 
-	"${list_tab[@]}"					\
+	"${list_command_tab[@]}"					\
 	"${terminal}"						\
 		"${list_title[@]}"				\
 		"${list_terminal_execute[@]}"	\
@@ -136,7 +136,7 @@ note_pick () {
 
 	local -a list_options=()
 
-	tab_entry
+	tab_entry_add
 
 	{
 		note_list | sort

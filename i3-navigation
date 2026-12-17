@@ -56,7 +56,7 @@ handler_open () {
 
 	# use to open with the default application
 
-	"${list_tab[@]}" xdg-open "${@}"
+	"${list_command_tab[@]}" xdg-open "${@}"
 
 	tab_reset
 
@@ -66,7 +66,7 @@ terminal_open () {
 
 	# use to open a terminal in a directory
 
-	"${list_tab[@]}"	\
+	"${list_command_tab[@]}"	\
 	env					\
 		--chdir="${1}"	\
 		"${terminal}"
@@ -79,7 +79,7 @@ terminal_open_visual () {
 
 	# use to open the file manager in a directory
 
-	"${list_tab[@]}"					\
+	"${list_command_tab[@]}"					\
 	"${terminal}"						\
 		-e "${command_file_manager}"	\
 		"${1}"
@@ -130,7 +130,7 @@ selections_parse () {
 
 	local -a list_options=()
 
-	tab_entry
+	tab_entry_add
 
 	directory_working="${selection_navigation}"
 

@@ -110,17 +110,17 @@ done
 
 # input mode check against the registry
 
-state_mode_known=0
+state_mode_input_known=0
 
 for item_mode in "${list_modes_input[@]}"
 do
 	if [ "${item_mode}" = "${mode_input}" ]
 	then
-		state_mode_known=1
+		state_mode_input_known=1
 	fi
 done
 
-if [ "${state_mode_known}" -eq 0 ]
+if [ "${state_mode_input_known}" -eq 0 ]
 then
 	echo
 	echo -e "Usage: ./${script} -i [${list_modes_input[*]}]"
@@ -136,7 +136,7 @@ fi
 
 prompt="${label_prompt}"
 mode_input_shown="shown"
-suffix_mode_input=" INPUT"
+suffix_label_mode_input=" INPUT"
 name_terminal_prompt="stterm"
 title_window="i3-prompt"
 directory_runtime="${XDG_RUNTIME_DIR:-/tmp}"
@@ -298,7 +298,7 @@ input_open () {
 
 }
 
-input_menu () {
+input_menu_show () {
 
 	# use to pick how typed text shows before the input window opens
 
@@ -308,13 +308,13 @@ input_menu () {
 	selection="$(
 		for item_mode in "${list_modes_input[@]}"
 		do
-			printf '%s\n' "${item_mode^^}${suffix_mode_input}"
+			printf '%s\n' "${item_mode^^}${suffix_label_mode_input}"
 		done | menu_show
 	)"
 
 	for item_mode in "${list_modes_input[@]}"
 	do
-		if [ "${selection}" = "${item_mode^^}${suffix_mode_input}" ]
+		if [ "${selection}" = "${item_mode^^}${suffix_label_mode_input}" ]
 		then
 			mode_input="${item_mode}"
 
@@ -334,7 +334,7 @@ then
 
 elif [ "${option}" = "menu" ]
 then
-	input_menu
+	input_menu_show
 else
 	input_open
 fi

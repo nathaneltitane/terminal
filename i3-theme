@@ -36,12 +36,12 @@ prefix_title_konsole="tabtitle="
 
 # menu height from the focused screen, short menus still shrink to their rows
 
-lines_menu_percentage=50
+percentage_menu_height=50
 
 # dmenu row height in pixels for the theme font size, measure again when size_font changes
 
-lines_menu_row_height=22
-lines_menu_step=5
+height_menu_row_pixels=22
+increment_menu_lines=5
 lines_menu_fallback=15
 
 level_signal_full=75
@@ -65,11 +65,11 @@ rule_menu="${rule_menu// /${character_rule}}"
 
 label_tab="[ Open Tab ]"
 label_prompt_tab="TAB"
-name_tabs="i3-tabs"
+name_script_tabs="i3-tabs"
 option_tabs_run="--run"
-format_option_line='%s\n'
+format_menu_line='%s\n'
 
-list_tab=()
+list_command_tab=()
 
 # functions
 
@@ -86,18 +86,18 @@ options_show () {
 
 	if [ "${lines:-0}" -gt 0 ]
 	then
-		printf "${format_option_line}" "${rule_menu}"
+		printf "${format_menu_line}" "${rule_menu}"
 	fi
 
-	printf "${format_option_line}" "${@}"
+	printf "${format_menu_line}" "${@}"
 
 }
 
-tab_entry () {
+tab_entry_add () {
 
 	# use to add the tab entry to the caller options until a tab is chosen
 
-	if [ "${#list_tab[@]}" -eq 0 ]
+	if [ "${#list_command_tab[@]}" -eq 0 ]
 	then
 		list_options+=( "${label_tab}" )
 	fi
@@ -108,12 +108,12 @@ tab_choose () {
 
 	# use to open the next pick as a tab of the focused window
 
-	list_tab=(
-		"${directory_script}/${name_tabs}"
+	list_command_tab=(
+		"${directory_script}/${name_script_tabs}"
 		"${option_tabs_run}"
 	)
 
-	prompt_untabbed="${prompt}"
+	prompt_saved="${prompt}"
 	prompt="${label_prompt_tab}${separator}"
 
 }
@@ -122,10 +122,10 @@ tab_reset () {
 
 	# use to return to plain opening after a tab was opened
 
-	if [ "${#list_tab[@]}" -gt 0 ]
+	if [ "${#list_command_tab[@]}" -gt 0 ]
 	then
-		list_tab=()
-		prompt="${prompt_untabbed}"
+		list_command_tab=()
+		prompt="${prompt_saved}"
 	fi
 
 }
@@ -258,18 +258,18 @@ signal_bars () {
 
 }
 
-lines_menu_fit () {
+menu_lines_calculate () {
 
 	# use to set the menu rows that fit the share of the focused screen, rounded down to the step
 
-	local height_screen
-	local count_rows
+	local height_screen_pixels
+	local count_lines
 
-	height_screen="$(i3-msg -t get_workspaces 2> "${sink}" | jq -r '.[] | select(.focused) | .rect.height' 2> "${sink}")"
+	height_screen_pixels="$(i3-msg -t get_workspaces 2> "${sink}" | jq -r '.[] | select(.focused) | .rect.height' 2> "${sink}")"
 
 	# no i3 or no reading keeps the fallback
 
-	if [[ ! "${height_screen}" =~ ^[0-9]+$ ]]
+	if [[ ! "${height_screen_pixels}" =~ ^[0-9]+$ ]]
 	then
 		lines="${lines_menu_fallback}"
 
@@ -278,15 +278,15 @@ lines_menu_fit () {
 
 	# one row is the prompt
 
-	count_rows=$(( height_screen * lines_menu_percentage / 100 / lines_menu_row_height - 1 ))
-	count_rows=$(( count_rows / lines_menu_step * lines_menu_step ))
+	count_lines=$(( height_screen_pixels * percentage_menu_height / 100 / height_menu_row_pixels - 1 ))
+	count_lines=$(( count_lines / increment_menu_lines * increment_menu_lines ))
 
-	if [ "${count_rows}" -lt "${lines_menu_step}" ]
+	if [ "${count_lines}" -lt "${increment_menu_lines}" ]
 	then
-		count_rows="${lines_menu_step}"
+		count_lines="${increment_menu_lines}"
 	fi
 
-	lines="${count_rows}"
+	lines="${count_lines}"
 
 }
 
@@ -294,4 +294,4 @@ lines_menu_fit () {
 
 terminal_find
 
-lines_menu_fit
+menu_lines_calculate

@@ -99,13 +99,13 @@ list_blocks=(
 
 label_prompt="STATUS BLOCKS"
 prompt="${label_prompt}${separator}"
-prefix_block="status_"
+prefix_function_block="status_"
 directory_state="${HOME}/.local/state/i3"
-file_hidden="${directory_state}/status-hidden"
-marker_shown="●"
-marker_hidden="○"
-format_block="%s %s\n"
-format_name='%s\n'
+file_blocks_hidden="${directory_state}/status-hidden"
+marker_block_shown="●"
+marker_block_hidden="○"
+format_block_row="%s %s\n"
+format_line='%s\n'
 
 joiner=" > "
 
@@ -738,22 +738,22 @@ blocks_hidden_read () {
 
 	# use to load the hidden block names, read again every refresh
 
-	list_hidden=()
+	list_blocks_hidden=()
 
-	if [ -f "${file_hidden}" ]
+	if [ -f "${file_blocks_hidden}" ]
 	then
-		mapfile -t list_hidden < "${file_hidden}"
+		mapfile -t list_blocks_hidden < "${file_blocks_hidden}"
 	fi
 
 }
 
-block_hidden () {
+block_hidden_check () {
 
 	# use to test a block name against the hidden list
 
 	local item_hidden
 
-	for item_hidden in "${list_hidden[@]}"
+	for item_hidden in "${list_blocks_hidden[@]}"
 	do
 		if [ "${item_hidden}" = "${1}" ]
 		then
@@ -765,7 +765,7 @@ block_hidden () {
 
 }
 
-block_label () {
+block_label_format () {
 
 	# use to turn a block name into its menu label
 
@@ -786,7 +786,7 @@ block_toggle () {
 
 	blocks_hidden_read
 
-	for item_hidden in "${list_hidden[@]}"
+	for item_hidden in "${list_blocks_hidden[@]}"
 	do
 		if [ -n "${item_hidden}" ] &&
 		   [ "${item_hidden}" != "${name_block}" ]
@@ -795,7 +795,7 @@ block_toggle () {
 		fi
 	done
 
-	if ! block_hidden "${name_block}"
+	if ! block_hidden_check "${name_block}"
 	then
 		list_kept+=( "${name_block}" )
 	fi
@@ -804,21 +804,21 @@ block_toggle () {
 
 	if [ "${#list_kept[@]}" -gt 0 ]
 	then
-		printf "${format_name}" "${list_kept[@]}" > "${file_hidden}"
+		printf "${format_line}" "${list_kept[@]}" > "${file_blocks_hidden}"
 	else
-		: > "${file_hidden}"
+		: > "${file_blocks_hidden}"
 	fi
 
 }
 
-block_menu () {
+block_menu_show () {
 
 	# use to show or hide bar blocks until the menu is closed
 
 	local item_block
 	local selection
 	local marker_block
-	local name_selected
+	local name_block_selected
 
 	while :
 	do
@@ -827,14 +827,14 @@ block_menu () {
 		selection="$(
 			for item_block in "${list_blocks[@]}"
 			do
-				marker_block="${marker_shown}"
+				marker_block="${marker_block_shown}"
 
-				if block_hidden "${item_block}"
+				if block_hidden_check "${item_block}"
 				then
-					marker_block="${marker_hidden}"
+					marker_block="${marker_block_hidden}"
 				fi
 
-				printf "${format_block}" "${marker_block}" "$(block_label "${item_block}")"
+				printf "${format_block_row}" "${marker_block}" "$(block_label_format "${item_block}")"
 			done | menu_show
 		)"
 
@@ -845,19 +845,19 @@ block_menu () {
 
 		# picked row back to its block name
 
-		name_selected=""
+		name_block_selected=""
 
 		for item_block in "${list_blocks[@]}"
 		do
-			if [ "${selection#* }" = "$(block_label "${item_block}")" ]
+			if [ "${selection#* }" = "$(block_label_format "${item_block}")" ]
 			then
-				name_selected="${item_block}"
+				name_block_selected="${item_block}"
 			fi
 		done
 
-		if [ -n "${name_selected}" ]
+		if [ -n "${name_block_selected}" ]
 		then
-			block_toggle "${name_selected}"
+			block_toggle "${name_block_selected}"
 		fi
 	done
 
@@ -875,9 +875,9 @@ status_feed () {
 
 		for item_block in "${list_blocks[@]}"
 		do
-			if ! block_hidden "${item_block}"
+			if ! block_hidden_check "${item_block}"
 			then
-				"${prefix_block}${item_block}"
+				"${prefix_function_block}${item_block}"
 			fi
 		done
 
@@ -900,7 +900,7 @@ path_bluetoothctl="$(command -v bluetoothctl)"
 
 if [ "${option}" = "menu" ]
 then
-	block_menu
+	block_menu_show
 else
 	status_feed
 fi

@@ -96,7 +96,7 @@ type_applications="applications"
 type_commands="commands"
 path_script="${directory_script}/${script}"
 format_line='%s\n'
-option_bottom="-b"
+option_menu_bottom="-b"
 
 # launcher bar keeps a single row
 
@@ -133,23 +133,23 @@ list_filter () {
 
 	text_entries="$(cat)"
 
-	tab_entry
+	tab_entry_add
 
 	selection="$(
 		{
 			printf "${format_line}" "${text_entries}"
 
 			options_show "${list_options[@]}"
-		} | menu_show "${option_bottom}"
+		} | menu_show "${option_menu_bottom}"
 	)"
 
 	if [ "${selection}" = "${label_tab}" ]
 	then
-		"${directory_script}/${name_tabs}" --next
+		"${directory_script}/${name_script_tabs}" --next
 
 		tab_choose
 
-		selection="$(printf "${format_line}" "${text_entries}" | menu_show "${option_bottom}")"
+		selection="$(printf "${format_line}" "${text_entries}" | menu_show "${option_menu_bottom}")"
 	fi
 
 	# nothing picked passes the cancel on to the launcher

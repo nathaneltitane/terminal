@@ -89,18 +89,18 @@ color_lock="${color_background#\#}"
 command_power="systemctl"
 action_suspend="suspend"
 command_screen="xset"
-list_screen_off=(
+list_arguments_screen_off=(
 	dpms
 	force
 	off
 )
 label_lock="LOCK"
 label_suspend="LOCK AND SUSPEND"
-label_screen="LOCK AND TURN SCREEN OFF"
+label_screen_off="LOCK AND TURN SCREEN OFF"
 
 # functions
 
-locker_running () {
+locker_running_check () {
 
 	# use to test for a lock already shown
 
@@ -112,7 +112,7 @@ lock_wait () {
 
 	# use to hand the process over to the locker, no fork lets xss-lock hold sleep until locked
 
-	if locker_running
+	if locker_running_check
 	then
 		exit 0
 	fi
@@ -127,7 +127,7 @@ lock_start () {
 
 	# use to lock and return once the lock is shown
 
-	if locker_running
+	if locker_running_check
 	then
 		return
 	fi
@@ -137,14 +137,14 @@ lock_start () {
 
 }
 
-lock_menu () {
+lock_menu_show () {
 
 	# use to pick a lock action
 
 	local selection
 
 	selection="$(
-		printf "${format_line}" "${label_lock}" "${label_suspend}" "${label_screen}" | menu_show
+		printf "${format_line}" "${label_lock}" "${label_suspend}" "${label_screen_off}" | menu_show
 	)"
 
 	if [ "${selection}" = "${label_lock}" ]
@@ -157,11 +157,11 @@ lock_menu () {
 
 		"${command_power}" "${action_suspend}"
 
-	elif [ "${selection}" = "${label_screen}" ]
+	elif [ "${selection}" = "${label_screen_off}" ]
 	then
 		lock_start
 
-		"${command_screen}" "${list_screen_off[@]}"
+		"${command_screen}" "${list_arguments_screen_off[@]}"
 	fi
 
 }
@@ -170,7 +170,7 @@ lock_menu () {
 
 if [ "${option}" = "menu" ]
 then
-	lock_menu
+	lock_menu_show
 else
 	lock_wait
 fi
