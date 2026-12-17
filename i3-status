@@ -1,5 +1,7 @@
 #!/bin/bash
 
+script=$(basename -- "${BASH_SOURCE[0]}")
+
 indent="	"
 
 # shared theme
@@ -11,6 +13,100 @@ if [ -f "${file_theme}" ]
 then
 	source "${file_theme}"
 fi
+
+# version
+
+version="2026-12-17"
+
+# defaults
+
+option="feed"
+
+# usage
+
+while (( $# ))
+do
+	case "${1}"
+	in
+		-f|--feed)
+			option="feed"
+		;;
+
+		-m|--menu)
+			option="menu"
+		;;
+
+		-h|--help)
+			echo
+			echo -e "Usage: ./${script} -f | -m | -h"
+			echo
+			echo -e "Options:"
+			echo
+			echo -e "Note:             Without an option, the status line is fed to the bar."
+			echo -e "                  Hidden blocks are kept across sessions."
+			echo
+			echo -e "-f, --feed        [F]eed the status line to the bar."
+			echo
+			echo -e "-m, --menu        Open the block [m]enu to show or hide bar blocks."
+			echo
+			echo -e "-h, --help        Show [h]elp and usage information."
+			echo
+			echo -e "'${script}'       [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
+			echo
+
+			exit
+		;;
+
+		"")
+			# handle empty argument:
+			# use default values specified in script
+
+			:
+		;;
+
+		*)
+			echo
+			echo -e "Usage: ./${script} -f | -m | -h"
+			echo
+			echo -e "Unknown option: '${script} ${1}':"
+			echo -e "Type './${script} -h' for help and usage information."
+			echo
+
+			exit 1
+
+		;;
+
+		esac
+
+	shift
+
+done
+
+# block registry in bar order, each name runs status_<name>
+
+list_blocks=(
+	host
+	time
+	date
+	battery
+	cpu_temperature
+	memory_information
+	network_information
+	wifi
+	volume
+	bluetooth
+)
+
+lines=15
+label_prompt="STATUS BLOCKS"
+prompt="${label_prompt}${separator}"
+prefix_block="status_"
+directory_state="${HOME}/.local/state/i3"
+file_hidden="${directory_state}/status-hidden"
+marker_shown="●"
+marker_hidden="○"
+format_block="%s %s\n"
+format_name='%s\n'
 
 joiner=" > "
 
@@ -639,31 +735,152 @@ status_bluetooth () {
 
 }
 
+blocks_hidden_read () {
+
+	# use to load the hidden block names, read again every refresh
+
+	list_hidden=()
+
+	if [ -f "${file_hidden}" ]
+	then
+		mapfile -t list_hidden < "${file_hidden}"
+	fi
+
+}
+
+block_hidden () {
+
+	# use to test a block name against the hidden list
+
+	local item_hidden
+
+	for item_hidden in "${list_hidden[@]}"
+	do
+		if [ "${item_hidden}" = "${1}" ]
+		then
+			return 0
+		fi
+	done
+
+	return 1
+
+}
+
+block_label () {
+
+	# use to turn a block name into its menu label
+
+	local label="${1//_/ }"
+
+	printf '%s' "${label^^}"
+
+}
+
+block_toggle () {
+
+	# use to flip one block between shown and hidden
+
+	local name_block="${1}"
+	local item_hidden
+
+	local -a list_kept=()
+
+	blocks_hidden_read
+
+	for item_hidden in "${list_hidden[@]}"
+	do
+		if [ -n "${item_hidden}" ] &&
+		   [ "${item_hidden}" != "${name_block}" ]
+		then
+			list_kept+=( "${item_hidden}" )
+		fi
+	done
+
+	if ! block_hidden "${name_block}"
+	then
+		list_kept+=( "${name_block}" )
+	fi
+
+	mkdir -p "${directory_state}"
+
+	if [ "${#list_kept[@]}" -gt 0 ]
+	then
+		printf "${format_name}" "${list_kept[@]}" > "${file_hidden}"
+	else
+		: > "${file_hidden}"
+	fi
+
+}
+
+block_menu () {
+
+	# use to show or hide bar blocks until the menu is closed
+
+	local item_block
+	local selection
+	local marker_block
+	local name_selected
+
+	while :
+	do
+		blocks_hidden_read
+
+		selection="$(
+			for item_block in "${list_blocks[@]}"
+			do
+				marker_block="${marker_shown}"
+
+				if block_hidden "${item_block}"
+				then
+					marker_block="${marker_hidden}"
+				fi
+
+				printf "${format_block}" "${marker_block}" "$(block_label "${item_block}")"
+			done | menu_show
+		)"
+
+		if [ -z "${selection}" ]
+		then
+			return
+		fi
+
+		# picked row back to its block name
+
+		name_selected=""
+
+		for item_block in "${list_blocks[@]}"
+		do
+			if [ "${selection#* }" = "$(block_label "${item_block}")" ]
+			then
+				name_selected="${item_block}"
+			fi
+		done
+
+		if [ -n "${name_selected}" ]
+		then
+			block_toggle "${name_selected}"
+		fi
+	done
+
+}
+
 status_feed () {
 
 	# use to print the status line
 
+	local item_block
+
 	while :
 	do
-		status_host
+		blocks_hidden_read
 
-		status_time
-
-		status_date
-
-		status_battery
-
-		status_cpu_temperature
-
-		status_memory_information
-
-		status_network_information
-
-		status_wifi
-
-		status_volume
-
-		status_bluetooth
+		for item_block in "${list_blocks[@]}"
+		do
+			if ! block_hidden "${item_block}"
+			then
+				"${prefix_block}${item_block}"
+			fi
+		done
 
 		echo -e "${status}${indent}"
 
@@ -680,4 +897,11 @@ path_pactl="$(command -v pactl)"
 path_nmcli="$(command -v nmcli)"
 path_bluetoothctl="$(command -v bluetoothctl)"
 
-status_feed
+# main
+
+if [ "${option}" = "menu" ]
+then
+	block_menu
+else
+	status_feed
+fi

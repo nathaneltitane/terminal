@@ -1,5 +1,7 @@
 #!/bin/bash
 
+script=$(basename -- "${BASH_SOURCE[0]}")
+
 # shared theme
 
 directory_script="$(dirname -- "${BASH_SOURCE[0]}")"
@@ -10,6 +12,269 @@ then
 	source "${file_theme}"
 fi
 
-command_file_manager="ranger"
+# version
 
-"${terminal}" "${list_terminal_execute[@]}" "${command_file_manager}"
+version="2026-12-17"
+
+# defaults
+
+option="open"
+directory_option=""
+
+# usage
+
+while (( $# ))
+do
+	case "${1}"
+	in
+		-o|--open)
+			option="open"
+			directory_option="${2}"
+
+			shift
+		;;
+
+		-m|--menu)
+			option="menu"
+		;;
+
+		-c|--clear)
+			option="clear"
+		;;
+
+		-h|--help)
+			echo
+			echo -e "Usage: ./${script} -o [Directory] | -m | -c | -h"
+			echo
+			echo -e "Options:"
+			echo
+			echo -e "Note:                    Without an option, the file manager opens."
+			echo
+			echo -e "-o, --open [Directory]   [O]pen the file manager, in a directory when given."
+			echo
+			echo -e "-m, --menu               Open the directory [m]enu with recent and common places."
+			echo
+			echo -e "-c, --clear              [C]lear the directory history."
+			echo
+			echo -e "-h, --help               Show [h]elp and usage information."
+			echo
+			echo -e "'${script}'              [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
+			echo
+
+			exit
+		;;
+
+		"")
+			# handle empty argument:
+			# use default values specified in script
+
+			:
+		;;
+
+		*)
+			echo
+			echo -e "Usage: ./${script} -o [Directory] | -m | -c | -h"
+			echo
+			echo -e "Unknown option: '${script} ${1}':"
+			echo -e "Type './${script} -h' for help and usage information."
+			echo
+
+			exit 1
+
+		;;
+
+		esac
+
+	shift
+
+done
+
+# variables
+
+lines=15
+label_prompt="FILE MANAGER"
+prompt="${label_prompt}${separator}"
+command_file_manager="ranger"
+directory_state="${HOME}/.local/state/i3"
+file_history="${directory_state}/history-file-manager"
+format_line='%s\n'
+count_history=15
+label_clear="[ Clear History ]"
+list_places=(
+	"${HOME}"
+	/media
+)
+
+# functions
+
+history_clear () {
+
+	# use to empty the directory history
+
+	if [ -f "${file_history}" ]
+	then
+		: > "${file_history}"
+	fi
+
+}
+
+history_add () {
+
+	# use to keep a directory once, newest first, latest entries only
+
+	local directory="${1}"
+	local item_directory
+
+	local -a list_kept=( "${directory}" )
+
+	mkdir -p "${directory_state}"
+
+	if [ -f "${file_history}" ]
+	then
+		while IFS= read -r item_directory
+		do
+			if [ -n "${item_directory}" ] &&
+			   [ "${item_directory}" != "${directory}" ] &&
+			   [ "${#list_kept[@]}" -lt "${count_history}" ]
+			then
+				list_kept+=( "${item_directory}" )
+			fi
+		done < "${file_history}"
+	fi
+
+	printf "${format_line}" "${list_kept[@]}" > "${file_history}"
+
+}
+
+manager_open () {
+
+	# use to open the file manager in a terminal, in a directory when given
+
+	local directory="${1}"
+
+	local -a list_directory=()
+
+	if [ -n "${directory}" ]
+	then
+		list_directory=( "${directory}" )
+	fi
+
+	"${list_tab[@]}"					\
+	"${terminal}"						\
+		"${list_terminal_execute[@]}"	\
+		"${command_file_manager}"		\
+		"${list_directory[@]}"
+
+}
+
+places_list () {
+
+	# use to list recent directories first, then common places not listed yet
+
+	local item_place
+	local item_history
+
+	local -a list_history=()
+
+	if [ -f "${file_history}" ]
+	then
+		mapfile -t list_history < "${file_history}"
+	fi
+
+	for item_history in "${list_history[@]}"
+	do
+		if [ -n "${item_history}" ]
+		then
+			printf "${format_line}" "${item_history}"
+		fi
+	done
+
+	for item_place in "${list_places[@]}"
+	do
+		for item_history in "${list_history[@]}"
+		do
+			if [ "${item_history}" = "${item_place}" ]
+			then
+				continue 2
+			fi
+		done
+
+		if [ -d "${item_place}" ]
+		then
+			printf "${format_line}" "${item_place}"
+		fi
+	done
+
+}
+
+directory_menu () {
+
+	# use to pick or type a directory, or run an option
+
+	local selection
+	local directory
+
+	local -a list_options=()
+
+	tab_entry
+
+	# clear entry only with something to clear
+
+	if [ -s "${file_history}" ]
+	then
+		list_options+=( "${label_clear}" )
+	fi
+
+	selection="$(
+		{
+			places_list
+
+			options_show "${list_options[@]}"
+		} | menu_show
+	)"
+
+	if [ "${selection}" = "${label_tab}" ]
+	then
+		tab_choose
+
+		directory_menu
+
+	elif [ "${selection}" = "${label_clear}" ]
+	then
+		history_clear
+
+	# rule is a divider only
+
+	elif [ -z "${selection}" ] ||
+	     [ "${selection}" = "${rule_menu}" ]
+	then
+		return
+	else
+		directory="${selection/#\~/${HOME}}"
+
+		# typed text that is no directory opens nothing
+
+		if [ ! -d "${directory}" ]
+		then
+			return
+		fi
+
+		history_add "${directory}"
+
+		manager_open "${directory}"
+	fi
+
+}
+
+# main
+
+if [ "${option}" = "menu" ]
+then
+	directory_menu
+
+elif [ "${option}" = "clear" ]
+then
+	history_clear
+else
+	manager_open "${directory_option}"
+fi

@@ -51,7 +51,74 @@ printf -v rule_menu "%*s" "${length_rule}" ""
 
 rule_menu="${rule_menu// /${character_rule}}"
 
+# tab entry of the window opening menus
+
+label_tab="[ Open Tab ]"
+label_prompt_tab="TAB"
+name_tabs="i3-tabs"
+option_tabs_run="--run"
+format_option_line='%s\n'
+
+list_tab=()
+
 # functions
+
+options_show () {
+
+	# use to list option entries under the rule, nothing without entries
+
+	if [ "${#}" -eq 0 ]
+	then
+		return
+	fi
+
+	# rule in vertical lists only, a single row menu would scroll it
+
+	if [ "${lines:-0}" -gt 0 ]
+	then
+		printf "${format_option_line}" "${rule_menu}"
+	fi
+
+	printf "${format_option_line}" "${@}"
+
+}
+
+tab_entry () {
+
+	# use to add the tab entry to the caller options until a tab is chosen
+
+	if [ "${#list_tab[@]}" -eq 0 ]
+	then
+		list_options+=( "${label_tab}" )
+	fi
+
+}
+
+tab_choose () {
+
+	# use to open the next pick as a tab of the focused window
+
+	list_tab=(
+		"${directory_script}/${name_tabs}"
+		"${option_tabs_run}"
+	)
+
+	prompt_untabbed="${prompt}"
+	prompt="${label_prompt_tab}${separator}"
+
+}
+
+tab_reset () {
+
+	# use to return to plain opening after a tab was opened
+
+	if [ "${#list_tab[@]}" -gt 0 ]
+	then
+		list_tab=()
+		prompt="${prompt_untabbed}"
+	fi
+
+}
 
 terminal_find () {
 

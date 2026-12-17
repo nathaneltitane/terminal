@@ -323,6 +323,10 @@ bindsym $modifier+s layout toggle split
 bindsym $modifier+k layout stacking
 bindsym $modifier+b layout tabbed
 
+# open next window as [t]ab of the focused window
+
+bindsym $modifier+Shift+t $execute i3-tabs --next
+
 # split container - [v]ertical divider
 
 bindsym $modifier+v split h
@@ -574,6 +578,10 @@ bar {
 
 	tray_output primary
 	tray_padding 0
+
+	# status menu on right click
+
+	bindsym button3 $execute i3-status --menu
 
 	workspace_buttons yes
 	workspace_min_width 20

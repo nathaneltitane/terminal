@@ -14,12 +14,21 @@ fi
 
 # version
 
-version="2026-12-16"
+version="2026-12-17"
 
 # defaults
 
 option="open"
 label_prompt="INPUT${separator}"
+
+# input mode registry, the first one is the default
+
+list_modes_input=(
+	hidden
+	shown
+)
+
+mode_input="${list_modes_input[0]}"
 
 # usage
 
@@ -33,6 +42,16 @@ do
 			shift
 		;;
 
+		-i|--input)
+			mode_input="${2}"
+
+			shift
+		;;
+
+		-m|--menu)
+			option="menu"
+		;;
+
 		-r|--read)
 			option="read"
 			path_channel="${2}"
@@ -42,13 +61,17 @@ do
 
 		-h|--help)
 			echo
-			echo -e "Usage: ./${script} -p [Prompt] | -r [Channel] | -h"
+			echo -e "Usage: ./${script} -p [Prompt] | -i [Mode] | -m | -r [Channel] | -h"
 			echo
 			echo -e "Options:"
 			echo
-			echo -e "Note:             Typed text is masked and printed to standard output."
+			echo -e "Note:             Typed text is printed to standard output, masked by default."
 			echo
 			echo -e "-p, --prompt      Show the [p]rompt text in the input window."
+			echo
+			echo -e "-i, --input       Show typed [i]nput as: ${list_modes_input[*]}"
+			echo
+			echo -e "-m, --menu        Open the input [m]enu to pick how typed text shows."
 			echo
 			echo -e "-r, --read        [R]ead keys inside the input window - internal."
 			echo
@@ -69,7 +92,7 @@ do
 
 		*)
 			echo
-			echo -e "Usage: ./${script} -p [Prompt] | -r [Channel] | -h"
+			echo -e "Usage: ./${script} -p [Prompt] | -i [Mode] | -m | -r [Channel] | -h"
 			echo
 			echo -e "Unknown option: '${script} ${1}':"
 			echo -e "Type './${script} -h' for help and usage information."
@@ -85,8 +108,36 @@ do
 
 done
 
+# input mode check against the registry
+
+state_mode_known=0
+
+for item_mode in "${list_modes_input[@]}"
+do
+	if [ "${item_mode}" = "${mode_input}" ]
+	then
+		state_mode_known=1
+	fi
+done
+
+if [ "${state_mode_known}" -eq 0 ]
+then
+	echo
+	echo -e "Usage: ./${script} -i [${list_modes_input[*]}]"
+	echo
+	echo -e "Unknown input mode: '${mode_input}':"
+	echo -e "Type './${script} -h' for help and usage information."
+	echo
+
+	exit 1
+fi
+
 # variables
 
+lines=15
+prompt="${label_prompt}"
+mode_input_shown="shown"
+suffix_mode_input=" INPUT"
 name_terminal_prompt="stterm"
 title_window="i3-prompt"
 directory_runtime="${XDG_RUNTIME_DIR:-/tmp}"
@@ -149,7 +200,12 @@ input_read () {
 		else
 			text_input+="${character}"
 
-			printf '%s' "${marker_mask}"
+			if [ "${mode_input}" = "${mode_input_shown}" ]
+			then
+				printf '%s' "${character}"
+			else
+				printf '%s' "${marker_mask}"
+			fi
 		fi
 	done
 
@@ -203,6 +259,7 @@ input_open () {
 		"${list_terminal_execute[@]}"	\
 		"${path_script}"				\
 		--read "${path_channel_open}"	\
+		--input "${mode_input}"			\
 		--prompt "${label_prompt}" &
 
 	id_terminal=$!
@@ -242,11 +299,43 @@ input_open () {
 
 }
 
+input_menu () {
+
+	# use to pick how typed text shows before the input window opens
+
+	local item_mode
+	local selection
+
+	selection="$(
+		for item_mode in "${list_modes_input[@]}"
+		do
+			printf '%s\n' "${item_mode^^}${suffix_mode_input}"
+		done | menu_show
+	)"
+
+	for item_mode in "${list_modes_input[@]}"
+	do
+		if [ "${selection}" = "${item_mode^^}${suffix_mode_input}" ]
+		then
+			mode_input="${item_mode}"
+
+			input_open
+
+			return
+		fi
+	done
+
+}
+
 # main
 
 if [ "${option}" = "read" ]
 then
 	input_read
+
+elif [ "${option}" = "menu" ]
+then
+	input_menu
 else
 	input_open
 fi

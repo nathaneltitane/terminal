@@ -57,7 +57,9 @@ handler_open () {
 
 	# use to open with the default application
 
-	xdg-open "${@}"
+	"${list_tab[@]}" xdg-open "${@}"
+
+	tab_reset
 
 }
 
@@ -65,9 +67,12 @@ terminal_open () {
 
 	# use to open a terminal in a directory
 
+	"${list_tab[@]}"	\
 	env					\
 		--chdir="${1}"	\
 		"${terminal}"
+
+	tab_reset
 
 }
 
@@ -75,9 +80,12 @@ terminal_open_visual () {
 
 	# use to open the file manager in a directory
 
+	"${list_tab[@]}"					\
 	"${terminal}"						\
 		-e "${command_file_manager}"	\
 		"${1}"
+
+	tab_reset
 
 }
 
@@ -121,6 +129,10 @@ selections_parse () {
 
 	# use to list the menu entries
 
+	local -a list_options=()
+
+	tab_entry
+
 	directory_working="${selection_navigation}"
 
 	label_selections_working_directory="DIRECTORY${separator}${directory_working}"
@@ -130,6 +142,7 @@ selections_parse () {
 		"${label_selections_empty}"
 		"${label_selections_terminal}"
 		"${label_selections_terminal_visual}"
+		"${list_options[@]}"
 		"${label_selections_empty}"
 		"$(${list} "${selection_navigation}")"
 		"${label_selections_empty}"
@@ -157,7 +170,13 @@ do
 		exit 1
 	fi
 
-	if [ "${selection}" = "${label_selections_terminal}" ]
+	if [ "${selection}" = "${label_tab}" ]
+	then
+		tab_choose
+
+		continue
+
+	elif [ "${selection}" = "${label_selections_terminal}" ]
 	then
 		terminal_open "${selection_navigation}"
 

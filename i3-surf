@@ -206,7 +206,7 @@ browser_open () {
 
 	history_add "${address}"
 
-	exec "${name_browser}" "${list_arguments_browser[@]}" "${address}"
+	exec "${list_tab[@]}" "${name_browser}" "${list_arguments_browser[@]}" "${address}"
 
 }
 
@@ -218,7 +218,9 @@ address_menu () {
 
 	local -a list_options=()
 
-	# options only when they have something to act on
+	tab_entry
+
+	# clear entry only with something to clear
 
 	if [ -s "${file_history}" ]
 	then
@@ -232,14 +234,17 @@ address_menu () {
 				cat "${file_history}"
 			fi
 
-			if [ "${#list_options[@]}" -gt 0 ]
-			then
-				printf "${format_line}" "${rule_menu}" "${list_options[@]}"
-			fi
+			options_show "${list_options[@]}"
 		} | menu_show
 	)"
 
-	if [ "${selection}" = "${label_clear}" ]
+	if [ "${selection}" = "${label_tab}" ]
+	then
+		tab_choose
+
+		address_menu
+
+	elif [ "${selection}" = "${label_clear}" ]
 	then
 		history_clear
 

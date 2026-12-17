@@ -49,9 +49,32 @@ manual_format () {
 
 }
 
+manual_pick () {
+
+	# use to list manuals with the option entries
+
+	local -a list_options=()
+
+	tab_entry
+
+	{
+		"${command_manual}" --apropos "${pattern_manual}" | manual_format
+
+		options_show "${list_options[@]}"
+	} | menu_show
+
+}
+
 # main
 
-selection="$("${command_manual}" --apropos "${pattern_manual}" | manual_format | menu_show)"
+selection="$(manual_pick)"
+
+if [ "${selection}" = "${label_tab}" ]
+then
+	tab_choose
+
+	selection="$(manual_pick)"
+fi
 
 # manual name and section
 
@@ -65,6 +88,7 @@ section_manual="${section_manual%"${character_section_close}"}"
 if [ -n "${name_manual}" ] &&
    [ -n "${section_manual}" ]
 then
+	"${list_tab[@]}"					\
 	"${terminal}"						\
 		"${list_terminal_execute[@]}"	\
 		"${command_manual}"				\

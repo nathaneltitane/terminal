@@ -1,0 +1,212 @@
+#!/bin/bash
+
+script=$(basename -- "${BASH_SOURCE[0]}")
+
+# shared theme
+
+directory_script="$(dirname -- "${BASH_SOURCE[0]}")"
+file_theme="${directory_script}/i3-theme"
+
+if [ -f "${file_theme}" ]
+then
+	source "${file_theme}"
+fi
+
+# version
+
+version="2026-12-17"
+
+# defaults
+
+option="menu"
+list_command=()
+
+# usage
+
+while (( $# ))
+do
+	case "${1}"
+	in
+		-m|--menu)
+			option="menu"
+		;;
+
+		-r|--run)
+			option="run"
+
+			shift
+
+			list_command=( "${@}" )
+
+			break
+		;;
+
+		-n|--next)
+			option="next"
+		;;
+
+		-h|--help)
+			echo
+			echo -e "Usage: ./${script} -m | -r <command> [arguments] | -n | -h"
+			echo
+			echo -e "Options:"
+			echo
+			echo -e "Note:                  Without an option, the tab menu opens."
+			echo -e "                       Tabs are i3 tabbed containers around the focused window."
+			echo
+			echo -e "-m, --menu             Open the tab [m]enu."
+			echo
+			echo -e "-r, --run <command>    [R]un a command as a tab of the focused window."
+			echo
+			echo -e "-n, --next             Open the [n]ext window as a tab of the focused window."
+			echo
+			echo -e "-h, --help             Show [h]elp and usage information."
+			echo
+			echo -e "'${script}' [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
+			echo
+
+			exit
+		;;
+
+		"")
+			# handle empty argument:
+			# use default values specified in script
+
+			:
+		;;
+
+		*)
+			echo
+			echo -e "Usage: ./${script} -m | -r <command> [arguments] | -n | -h"
+			echo
+			echo -e "Unknown option: '${script} ${1}':"
+			echo -e "Type './${script} -h' for help and usage information."
+			echo
+
+			exit 1
+
+		;;
+
+		esac
+
+	shift
+
+done
+
+# variables
+
+lines=15
+label_prompt="TABS"
+prompt="${label_prompt}${separator}"
+format_line='%s\n'
+command_group="split vertical, layout tabbed"
+command_layout_tabbed="layout tabbed"
+command_layout_split="layout toggle split"
+list_layouts_grouped=(
+	tabbed
+	stacked
+)
+label_next="NEXT WINDOW AS TAB"
+label_tabbed="TAB LAYOUT"
+label_split="SPLIT LAYOUT"
+
+# functions
+
+layout_focused () {
+
+	# use to read the layout around the focused tiled window, nothing without one
+
+	i3-msg -t get_tree | jq -r '
+		[.. | objects | select(any((.nodes // [])[]; .focused and .window != null)) | .layout]
+		| first // empty'
+
+}
+
+tab_group () {
+
+	# use to wrap the focused window in a tab group unless it already sits in one
+
+	local layout_current
+	local item_layout
+
+	layout_current="$(layout_focused)"
+
+	# empty workspace or floating window keeps the plain launch
+
+	if [ -z "${layout_current}" ]
+	then
+		return
+	fi
+
+	for item_layout in "${list_layouts_grouped[@]}"
+	do
+		if [ "${layout_current}" = "${item_layout}" ]
+		then
+			return
+		fi
+	done
+
+	i3-msg "${command_group}" > "${sink}"
+
+}
+
+tab_run () {
+
+	# use to hand the process over to the command inside the tab group
+
+	if [ "${#list_command[@]}" -eq 0 ]
+	then
+		echo
+		echo -e "Usage: ./${script} -r <command> [arguments]"
+		echo
+		echo -e "Missing command: '${script} --run':"
+		echo -e "Type './${script} -h' for help and usage information."
+		echo
+
+		exit 1
+	fi
+
+	tab_group
+
+	exec "${list_command[@]}"
+
+}
+
+tab_menu () {
+
+	# use to pick a tab action
+
+	local selection
+
+	selection="$(
+		printf "${format_line}" "${label_next}" "${label_tabbed}" "${label_split}" | menu_show
+	)"
+
+	if [ "${selection}" = "${label_next}" ]
+	then
+		tab_group
+
+	elif [ "${selection}" = "${label_tabbed}" ]
+	then
+		i3-msg "${command_layout_tabbed}" > "${sink}"
+
+	elif [ "${selection}" = "${label_split}" ]
+	then
+		i3-msg "${command_layout_split}" > "${sink}"
+	fi
+
+}
+
+# main
+
+if [ "${option}" = "run" ]
+then
+	tab_run
+
+elif [ "${option}" = "next" ]
+then
+	tab_group
+
+else
+	tab_menu
+fi

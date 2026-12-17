@@ -36,16 +36,41 @@ directory_list () {
 
 }
 
+directory_pick () {
+
+	# use to list home directories with the option entries
+
+	local -a list_options=()
+
+	tab_entry
+
+	{
+		directory_list
+
+		options_show "${list_options[@]}"
+	} | menu_show
+
+}
+
 # main
 
-selection="$(directory_list | menu_show)"
+selection="$(directory_pick)"
 
-# open the selected directory
+if [ "${selection}" = "${label_tab}" ]
+then
+	tab_choose
 
-if [ -n "${selection}" ]
+	selection="$(directory_pick)"
+fi
+
+# open the selected directory, rule is a divider only
+
+if [ -n "${selection}" ] &&
+   [ "${selection}" != "${rule_menu}" ]
 then
 	path_selection="${HOME}/${selection}"
 
+	"${list_tab[@]}"					\
 	"${terminal}"						\
 		"${list_terminal_execute[@]}"	\
 		"${command_file_manager}"		\

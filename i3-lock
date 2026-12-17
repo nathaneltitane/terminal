@@ -1,5 +1,7 @@
 #!/bin/bash
 
+script=$(basename -- "${BASH_SOURCE[0]}")
+
 # shared theme
 
 directory_script="$(dirname -- "${BASH_SOURCE[0]}")"
@@ -10,22 +12,166 @@ then
 	source "${file_theme}"
 fi
 
+# version
+
+version="2026-12-17"
+
+# defaults
+
+option="lock"
+
+# usage
+
+while (( $# ))
+do
+	case "${1}"
+	in
+		-l|--lock)
+			option="lock"
+		;;
+
+		-m|--menu)
+			option="menu"
+		;;
+
+		-h|--help)
+			echo
+			echo -e "Usage: ./${script} -l | -m | -h"
+			echo
+			echo -e "Options:"
+			echo
+			echo -e "Note:             Without an option, the screen locks."
+			echo
+			echo -e "-l, --lock        [L]ock the screen and wait until it is unlocked."
+			echo
+			echo -e "-m, --menu        Open the lock [m]enu to lock and suspend or turn the screen off."
+			echo
+			echo -e "-h, --help        Show [h]elp and usage information."
+			echo
+			echo -e "'${script}'       [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
+			echo
+
+			exit
+		;;
+
+		"")
+			# handle empty argument:
+			# use default values specified in script
+
+			:
+		;;
+
+		*)
+			echo
+			echo -e "Usage: ./${script} -l | -m | -h"
+			echo
+			echo -e "Unknown option: '${script} ${1}':"
+			echo -e "Type './${script} -h' for help and usage information."
+			echo
+
+			exit 1
+
+		;;
+
+		esac
+
+	shift
+
+done
+
 # variables
 
+lines=15
+label_prompt="LOCK"
+prompt="${label_prompt}${separator}"
+format_line='%s\n'
 name_locker="i3lock"
 color_lock="${color_background#\#}"
+command_power="systemctl"
+action_suspend="suspend"
+command_screen="xset"
+list_screen_off=(
+	dpms
+	force
+	off
+)
+label_lock="LOCK"
+label_suspend="LOCK AND SUSPEND"
+label_screen="LOCK AND TURN SCREEN OFF"
 
-# one lock at a time
+# functions
 
-id_locker="$(pgrep -x -u "${USER}" "${name_locker}")"
+locker_running () {
 
-if [ -n "${id_locker}" ]
+	# use to test for a lock already shown
+
+	pgrep -x -u "${USER}" "${name_locker}" > "${sink}"
+
+}
+
+lock_wait () {
+
+	# use to hand the process over to the locker, no fork lets xss-lock hold sleep until locked
+
+	if locker_running
+	then
+		exit 0
+	fi
+
+	exec "${name_locker}"	\
+		--nofork			\
+		--color "${color_lock}"
+
+}
+
+lock_start () {
+
+	# use to lock and return once the lock is shown
+
+	if locker_running
+	then
+		return
+	fi
+
+	"${name_locker}"	\
+		--color "${color_lock}"
+
+}
+
+lock_menu () {
+
+	# use to pick a lock action
+
+	local selection
+
+	selection="$(
+		printf "${format_line}" "${label_lock}" "${label_suspend}" "${label_screen}" | menu_show
+	)"
+
+	if [ "${selection}" = "${label_lock}" ]
+	then
+		lock_wait
+
+	elif [ "${selection}" = "${label_suspend}" ]
+	then
+		lock_start
+
+		"${command_power}" "${action_suspend}"
+
+	elif [ "${selection}" = "${label_screen}" ]
+	then
+		lock_start
+
+		"${command_screen}" "${list_screen_off[@]}"
+	fi
+
+}
+
+# main
+
+if [ "${option}" = "menu" ]
 then
-	exit 0
+	lock_menu
+else
+	lock_wait
 fi
-
-# no fork lets xss-lock hold sleep until locked
-
-exec "${name_locker}"	\
-	--nofork			\
-	--color "${color_lock}"

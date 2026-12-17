@@ -121,6 +121,7 @@ note_open () {
 
 	title_options "${title_window}"
 
+	"${list_tab[@]}"					\
 	"${terminal}"						\
 		"${list_title[@]}"				\
 		"${list_terminal_execute[@]}"	\
@@ -130,13 +131,37 @@ note_open () {
 
 }
 
+note_pick () {
+
+	# use to list notes with the option entries
+
+	local -a list_options=()
+
+	tab_entry
+
+	{
+		note_list | sort
+
+		options_show "${list_options[@]}"
+	} | menu_show
+
+}
+
 # main
 
-list="$(note_list | sort)"
+selection="$(note_pick)"
 
-selection="$(printf "${format_line}" "${list}" | menu_show)"
+if [ "${selection}" = "${label_tab}" ]
+then
+	tab_choose
 
-if [ -n "${selection}" ]
+	selection="$(note_pick)"
+fi
+
+# rule is a divider only
+
+if [ -n "${selection}" ] &&
+   [ "${selection}" != "${rule_menu}" ]
 then
 	note_open
 fi

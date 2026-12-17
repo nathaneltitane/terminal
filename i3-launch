@@ -34,9 +34,16 @@ do
 			option="commands"
 		;;
 
+		-f|--filter)
+			option="filter"
+			type_filter="${2}"
+
+			shift
+		;;
+
 		-h|--help)
 			echo
-			echo -e "Usage: ./${script} -a | -c | -h"
+			echo -e "Usage: ./${script} -a | -c | -f <type> | -h"
 			echo
 			echo -e "Options:"
 			echo
@@ -45,6 +52,8 @@ do
 			echo -e "-a, --applications    Launch installed [a]pplications."
 			echo
 			echo -e "-c, --commands        Run [c]ommands found in the path."
+			echo
+			echo -e "-f, --filter <type>   [F]ilter a launcher list through the menu - internal."
 			echo
 			echo -e "-h, --help            Show [h]elp and usage information."
 			echo
@@ -63,7 +72,7 @@ do
 
 		*)
 			echo
-			echo -e "Usage: ./${script} -a | -c | -h"
+			echo -e "Usage: ./${script} -a | -c | -f <type> | -h"
 			echo
 			echo -e "Unknown option: '${script} ${1}':"
 			echo -e "Type './${script} -h' for help and usage information."
@@ -83,27 +92,78 @@ done
 
 name_prompt_applications="LAUNCH"
 name_prompt_commands="LOOKUP"
+type_applications="applications"
+type_commands="commands"
+path_script="${directory_script}/${script}"
+format_line='%s\n'
+option_bottom="-b"
 
 # functions
+
+list_filter () {
+
+	# use to pick from a launcher list with the option entries, the tab entry tabs the next window
+
+	local text_entries
+	local selection
+
+	local -a list_options=()
+
+	if [ "${type_filter}" = "${type_commands}" ]
+	then
+		prompt="${name_prompt_commands}${separator}"
+
+	elif [ "${type_filter}" = "${type_applications}" ]
+	then
+		prompt="${name_prompt_applications}${separator}"
+	else
+		echo
+		echo -e "Usage: ./${script} -f <${type_applications}|${type_commands}>"
+		echo
+		echo -e "Unknown filter type: '${type_filter}':"
+		echo -e "Type './${script} -h' for help and usage information."
+		echo
+
+		exit 1
+	fi
+
+	text_entries="$(cat)"
+
+	tab_entry
+
+	selection="$(
+		{
+			printf "${format_line}" "${text_entries}"
+
+			options_show "${list_options[@]}"
+		} | menu_show "${option_bottom}"
+	)"
+
+	if [ "${selection}" = "${label_tab}" ]
+	then
+		"${directory_script}/${name_tabs}" --next
+
+		tab_choose
+
+		selection="$(printf "${format_line}" "${text_entries}" | menu_show "${option_bottom}")"
+	fi
+
+	# nothing picked passes the cancel on to the launcher
+
+	if [ -z "${selection}" ]
+	then
+		exit 1
+	fi
+
+	printf "${format_line}" "${selection}"
+
+}
 
 applications_launch () {
 
 	# use to launch installed applications
 
-	local prompt="${name_prompt_applications}${separator}"
-
-	i3-dmenu-desktop							\
-		--dmenu="								\
-			dmenu								\
-			-b									\
-			-i									\
-			-p '${prompt}'						\
-			-fn '${font}'						\
-			-nb '${color_background}'			\
-			-nf '${color_foreground}'			\
-			-sb '${color_selected_background}'	\
-			-sf '${color_selected_foreground}'	\
-			"
+	i3-dmenu-desktop --dmenu="'${path_script}' --filter ${type_applications}"
 
 }
 
@@ -111,23 +171,17 @@ commands_run () {
 
 	# use to run commands from the path
 
-	local prompt="${name_prompt_commands}${separator}"
-
-	dmenu_run								\
-		-b									\
-		-i									\
-		-p "${prompt}"						\
-		-fn "${font}"						\
-		-nb "${color_background}"			\
-		-nf "${color_foreground}"			\
-		-sb "${color_selected_background}"	\
-		-sf "${color_selected_foreground}"
+	dmenu_path | "${path_script}" --filter "${type_commands}" | "${SHELL:-/bin/sh}" &
 
 }
 
 # main
 
-if [ "${option}" = "commands" ]
+if [ "${option}" = "filter" ]
+then
+	list_filter
+
+elif [ "${option}" = "commands" ]
 then
 	commands_run
 else

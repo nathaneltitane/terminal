@@ -6,6 +6,7 @@ shortcuts='
 [ Modifier ]            Modifier                                                Alt-Left Key
 
 [ Bar ]                 Show bar                                                Modifier
+                        Status menu - show / hide blocks                        Right Click On Bar
 
 [ Launch ]              Open launcher                                           @$execute i3-launch --applications
 
@@ -85,6 +86,7 @@ shortcuts='
 [ Container Layout ]    Change container layout  - [s]plit                      @layout toggle split
                         Change container layout  - stac[k]                      @layout stacking
                         Change container layout  - ta[b]                        @layout tabbed
+                        Open next window as [t]ab                               @$execute i3-tabs --next
 
                         Split container - [h]orizontal divider                  @split v
                         Split container - [v]ertical divider                    @split h
