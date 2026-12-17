@@ -1,0 +1,233 @@
+#!/bin/bash
+
+script=$(basename -- "${BASH_SOURCE[0]}")
+
+# shared theme
+
+directory_script="$(dirname -- "${BASH_SOURCE[0]}")"
+file_theme="${directory_script}/i3-theme"
+
+if [ -f "${file_theme}" ]
+then
+	source "${file_theme}"
+fi
+
+# version
+
+version="2026-12-17"
+
+# defaults
+
+option="menu"
+address_option=""
+list_arguments_browser=()
+
+# usage
+
+while (( $# ))
+do
+	case "${1}"
+	in
+		-m|--menu)
+			option="menu"
+		;;
+
+		-o|--open)
+			option="open"
+			address_option="${2}"
+
+			shift
+		;;
+
+		-c|--clear)
+			option="clear"
+		;;
+
+		-h|--help)
+			echo
+			echo -e "Usage: ./${script} -m | -o <address> | -c | -h [ -- <surf arguments> ]"
+			echo
+			echo -e "Options:"
+			echo
+			echo -e "Note:                  Without an option, the address menu opens."
+			echo -e "                       Text that is not an address is searched for."
+			echo -e "                       Arguments after '--' are passed to surf."
+			echo
+			echo -e "-m, --menu             Open the address [m]enu with recent addresses."
+			echo
+			echo -e "-o, --open <address>   [O]pen an address or search text directly."
+			echo
+			echo -e "-c, --clear            [C]lear the address history."
+			echo
+			echo -e "-h, --help             Show [h]elp and usage information."
+			echo
+			echo -e "'${script}' [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
+			echo
+
+			exit
+		;;
+
+		--)
+			shift
+
+			list_arguments_browser=( "${@}" )
+
+			break
+		;;
+
+		"")
+			# handle empty argument:
+			# use default values specified in script
+
+			:
+		;;
+
+		*)
+			echo
+			echo -e "Usage: ./${script} -m | -o <address> | -c | -h [ -- <surf arguments> ]"
+			echo
+			echo -e "Unknown option: '${script} ${1}':"
+			echo -e "Type './${script} -h' for help and usage information."
+			echo
+
+			exit 1
+
+		;;
+
+		esac
+
+	shift
+
+done
+
+# variables
+
+lines=15
+label_prompt="SURF"
+prompt="${label_prompt}${separator}"
+name_browser="surf"
+directory_state="${HOME}/.local/state/i3"
+file_history="${directory_state}/history-surf"
+format_line='%s\n'
+format_search="https://duckduckgo.com/?q=%s"
+prefix_secure="https://"
+prefix_local="http://"
+prefix_file="file://"
+pattern_scheme='^[a-z][a-z0-9+.-]*:'
+pattern_host='^[^[:space:]/]+\.[^[:space:]/]+(/.*)?$'
+pattern_local='^localhost(:[0-9]+)?(/.*)?$'
+count_history=50
+
+# functions
+
+address_resolve () {
+
+	# use to turn typed text into an address or a search
+
+	local text="${1}"
+	local text_encoded
+
+	if [[ "${text}" =~ ${pattern_local} ]]
+	then
+		printf "${format_line}" "${prefix_local}${text}"
+
+	elif [[ "${text}" =~ ${pattern_scheme} ]]
+	then
+		printf "${format_line}" "${text}"
+
+	elif [[ "${text}" == /* ]]
+	then
+		printf "${format_line}" "${prefix_file}${text}"
+
+	elif [[ "${text}" =~ ${pattern_host} ]]
+	then
+		printf "${format_line}" "${prefix_secure}${text}"
+	else
+		text_encoded="$(jq --raw-input --raw-output '@uri' <<< "${text}")"
+
+		printf "${format_search}${format_line}" "${text_encoded}"
+	fi
+
+}
+
+history_add () {
+
+	# use to keep an address once, newest first, latest entries only
+
+	local address="${1}"
+	local item_address
+
+	local -a list_kept=( "${address}" )
+
+	mkdir -p "${directory_state}"
+
+	if [ -f "${file_history}" ]
+	then
+		while IFS= read -r item_address
+		do
+			if [ -n "${item_address}" ] &&
+			   [ "${item_address}" != "${address}" ] &&
+			   [ "${#list_kept[@]}" -lt "${count_history}" ]
+			then
+				list_kept+=( "${item_address}" )
+			fi
+		done < "${file_history}"
+	fi
+
+	printf "${format_line}" "${list_kept[@]}" > "${file_history}"
+
+}
+
+browser_open () {
+
+	# use to hand the process over to the browser
+
+	local text="${1}"
+	local address
+
+	if [ -z "${text}" ]
+	then
+		return
+	fi
+
+	address="$(address_resolve "${text}")"
+
+	history_add "${address}"
+
+	exec "${name_browser}" "${list_arguments_browser[@]}" "${address}"
+
+}
+
+address_menu () {
+
+	# use to pick a recent address or type a new one
+
+	local selection
+
+	selection="$(
+		if [ -f "${file_history}" ]
+		then
+			cat "${file_history}"
+		fi | menu_show
+	)"
+
+	browser_open "${selection}"
+
+}
+
+# main
+
+if [ "${option}" = "clear" ]
+then
+	if [ -f "${file_history}" ]
+	then
+		: > "${file_history}"
+	fi
+
+elif [ "${option}" = "open" ]
+then
+	browser_open "${address_option}"
+
+else
+	address_menu
+fi

@@ -124,11 +124,21 @@ file_i3_configuration="i3-configuration"
 file_i3_library="i3-theme"
 file_type_link="config"
 directory_state="${HOME}/.local/state/i3"
-file_apt_configuration="${directory_state}/apt-configuration"
+name_file_apt_configuration="apt-configuration"
+name_profile_surf="usr.bin.surf"
+directory_profiles="/etc/apparmor.d"
+directory_profiles_local="${directory_profiles}/local"
+file_profile_surf="${directory_profiles}/${name_profile_surf}"
+comment_profile_surf="# egl vendor lookup needed by webkit2gtk 4.1 for rendering"
+list_rules_surf=(
+	"/{usr/share,etc}/glvnd/egl_vendor.d/ r,"
+	"/{usr/share,etc}/glvnd/egl_vendor.d/*.json r,"
+)
+file_apt_configuration="${directory_state}/${name_file_apt_configuration}"
 text_apt_configuration='APT::Install-Recommends "false";'
 directory_sessions="/usr/share/xsessions"
-file_session="${directory_sessions}/i3-kde.desktop"
-file_session_grey="${directory_sessions}/i3-kde-grey.desktop"
+name_file_session="i3-kde.desktop"
+name_file_session_grey="i3-kde-grey.desktop"
 name_session="i3 KDE"
 name_session_grey="i3 KDE Grey"
 comment_session="i3 with KDE applications and the i3 theme"
@@ -230,6 +240,7 @@ list_kde_applications=(
 	kate
 	kcalc
 	kdeconnect
+	konqueror
 	konsole
 	okular
 	systemsettings
@@ -255,11 +266,7 @@ list_kde_themes=(
 
 # recommended packages left out so kde brings no plasma or kwin
 
-mkdir -p "${directory_state}"
-
-printf "${format_line}" "${text_apt_configuration}" > "${file_apt_configuration}"
-
-frobulator.ownership "${directory_state}"
+frobulator.write write "${text_apt_configuration}" "${directory_state}" "${name_file_apt_configuration}"
 
 export APT_CONFIG="${file_apt_configuration}"
 
@@ -284,11 +291,26 @@ list=(
 	"${list_kde_themes[@]}"
 )
 
-frobulator.assess "${list[@]}"
+frobulator.install "${list[@]}"
 
 unset APT_CONFIG
 
 list=()
+
+# surf apparmor profile predates the egl vendor lookup of webkit2gtk 4.1 and crashes without it
+
+if [ -f "${file_profile_surf}" ]
+then
+	text_profile_surf="$(
+		printf "${format_line}"			\
+			"${comment_profile_surf}"	\
+			"${list_rules_surf[@]}"
+	)"
+
+	frobulator.write write "${text_profile_surf}" "${directory_profiles_local}" "${name_profile_surf}"
+
+	apparmor_parser --replace "${file_profile_surf}"
+fi
 
 # configuration ────────────────────────────────────────────────────────────────
 
@@ -346,23 +368,31 @@ frobulator.link "${directory_binaries}" "${directory_i3}" "${file_i3_configurati
 
 # login entries for the black and grey sessions
 
-printf "${format_line}"				\
-	"[Desktop Entry]"				\
-	"Name=${name_session}"			\
-	"Comment=${comment_session}"	\
-	"Exec=${path_session}"			\
-	"TryExec=${path_session}"		\
-	"Type=Application"				\
-	"DesktopNames=i3" > "${file_session}"
+text_session="$(
+	printf "${format_line}"				\
+		"[Desktop Entry]"				\
+		"Name=${name_session}"			\
+		"Comment=${comment_session}"	\
+		"Exec=${path_session}"			\
+		"TryExec=${path_session}"		\
+		"Type=Application"				\
+		"DesktopNames=i3"
+)"
 
-printf "${format_line}"								\
-	"[Desktop Entry]"								\
-	"Name=${name_session_grey}"						\
-	"Comment=${comment_session_grey}"				\
-	"Exec=${path_session} ${option_color_grey}"		\
-	"TryExec=${path_session}"						\
-	"Type=Application"								\
-	"DesktopNames=i3" > "${file_session_grey}"
+text_session_grey="$(
+	printf "${format_line}"								\
+		"[Desktop Entry]"								\
+		"Name=${name_session_grey}"						\
+		"Comment=${comment_session_grey}"				\
+		"Exec=${path_session} ${option_color_grey}"		\
+		"TryExec=${path_session}"						\
+		"Type=Application"								\
+		"DesktopNames=i3"
+)"
+
+frobulator.write write "${text_session}" "${directory_sessions}" "${name_file_session}"
+
+frobulator.write write "${text_session_grey}" "${directory_sessions}" "${name_file_session_grey}"
 
 # files back to the user when installed as root
 

@@ -41,6 +41,8 @@ set $windows	Mod4
 
 set $execute exec --no-startup-id
 
+set $browser konqueror
+
 set $file_manager ranger
 
 set $image "${HOME}"/.dextop/dextop-grey.svg
@@ -250,6 +252,15 @@ bindsym --release Shift+Print $execute i3-screenshot --area
 # [c]lipboard history
 
 bindsym $modifier+Shift+c $execute i3-clipboard
+
+# web br[o]wser
+
+bindsym $modifier+Shift+o $execute $browser
+bindsym XF86WWW          $execute $browser
+
+# [s]urf address menu
+
+bindsym $modifier+Shift+s $execute i3-surf
 
 # calculator
 

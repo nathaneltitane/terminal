@@ -49,6 +49,9 @@ shortcuts='
 
 [ Clipboard ]           Open [c]lipboard history                                @$execute i3-clipboard
 
+[ Browser ]             Open web br[o]wser                                      @$execute $browser
+                        Open [s]urf address menu                                @$execute i3-surf
+
 [ Calculator ]          Open calculator - picking a result copies it            @$execute i3-calculator
 
 [ Notifications ]       Open notif[i]cations menu                               @$execute i3-notifications --menu

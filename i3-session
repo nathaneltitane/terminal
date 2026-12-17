@@ -109,6 +109,7 @@ name_window_manager="i3"
 name_scheme="i3"
 name_style="Fusion"
 name_icons="breeze-dark"
+name_browser="org.kde.konqueror.desktop"
 name_cursor="breeze_cursors"
 name_theme_gtk="Adwaita:dark"
 name_platform_theme="kde"
@@ -342,7 +343,8 @@ kdeglobals_write () {
 		"menuFont=${format_font}"				\
 		"smallestReadableFont=${format_font}"	\
 		"toolBarFont=${format_font}"			\
-		"shadeSortColumn=false"
+		"shadeSortColumn=false"					\
+		"BrowserApplication=${name_browser}"
 
 	group_write KDE						\
 		"widgetStyle=${name_style}"		\
