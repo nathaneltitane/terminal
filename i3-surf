@@ -109,7 +109,7 @@ name_browser="surf"
 directory_state="${HOME}/.local/state/i3"
 file_history="${directory_state}/history-surf"
 format_line='%s\n'
-format_search="https://duckduckgo.com/?q=%s"
+format_search="https://www.google.com/search?q=%s"
 prefix_secure="https://"
 prefix_local="http://"
 prefix_file="file://"
