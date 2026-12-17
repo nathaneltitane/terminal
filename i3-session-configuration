@@ -121,6 +121,7 @@ name_installer="i3-session-configuration"
 directory_binaries="${HOME}/.local/bin"
 directory_i3="${HOME}/.config/i3"
 file_i3_configuration="i3-configuration"
+file_i3_library="i3-theme"
 file_type_link="config"
 directory_state="${HOME}/.local/state/i3"
 file_apt_configuration="${directory_state}/apt-configuration"
@@ -232,7 +233,21 @@ list_kde=()
 
 # load interface files
 
-# every i3 file in the repository except this installer
+# downloads by role
+
+list_configuration_i3=(
+	"${file_i3_configuration}"
+)
+
+list_library_i3=(
+	"${file_i3_library}"
+)
+
+list_functions_shell=(
+	bash-function-terminal-default
+)
+
+# menu scripts are every other i3 file in the repository
 
 frobulator.repository "${name_repository}" "${prefix_interface}"
 
@@ -243,32 +258,26 @@ then
 	exit 1
 fi
 
-list_interface_i3=()
+list_scripts_i3=()
 
 for item_file in "${frobulator_return[@]}"
 do
-	if [ "${item_file}" != "${name_installer}" ]
+	if [ "${item_file}" != "${name_installer}" ] &&
+	   [ "${item_file}" != "${file_i3_configuration}" ] &&
+	   [ "${item_file}" != "${file_i3_library}" ]
 	then
-		list_interface_i3+=( "${item_file}" )
+		list_scripts_i3+=( "${item_file}" )
 	fi
 done
 
-# shell functions the i3 files rely on
-
-list_interface_functions=(
-	bash-function-terminal-default
+list_downloads=(
+	"${list_configuration_i3[@]}"
+	"${list_library_i3[@]}"
+	"${list_scripts_i3[@]}"
+	"${list_functions_shell[@]}"
 )
 
-list_interface=(
-	"${list_interface_i3[@]}"
-	"${list_interface_functions[@]}"
-)
-
-frobulator.download "${host_download}" "${directory_binaries}" "${list_interface[@]}"
-
-list_files_i3=( "${list_interface[@]}" )
-
-list_interface=()
+frobulator.download "${host_download}" "${directory_binaries}" "${list_downloads[@]}"
 
 # link configuration files
 
@@ -301,7 +310,7 @@ list_owned=(
 	"${directory_state}"
 )
 
-for item_file in "${list_files_i3[@]}"
+for item_file in "${list_downloads[@]}"
 do
 	list_owned+=( "${directory_binaries}/${item_file}" )
 done
