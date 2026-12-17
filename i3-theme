@@ -22,7 +22,7 @@ font="${name_font}:size=${size_font}"
 color_black="#000000"
 color_white="#FFFFFF"
 color_grey="#666666"
-color_grey_dark="#333333"
+color_grey_dark="#222222"
 color_red="#FF0000"
 color_purple="#815FA3"
 
