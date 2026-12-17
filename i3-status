@@ -881,6 +881,10 @@ status_feed () {
 			fi
 		done
 
+		# every block ends with a separator, the last one is dropped
+
+		status="${status%"${separator}"}"
+
 		echo -e "${status}${indent}"
 
 		unset status
