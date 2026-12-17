@@ -1,4 +1,4 @@
-#!/usr/bin/bash
+#!/bin/bash
 
 # frobulator markers from the local library, when installed
 
@@ -10,7 +10,6 @@ then
 fi
 
 separator="${marker_spc}${marker_hnt}${marker_spc}"
-separator_options="${NLN}"
 name_font="Monospace"
 size_font=10
 font="${name_font}:size=${size_font}"
@@ -25,30 +24,60 @@ prompt="TYPE TO SEARCH - SELECT TO TERMINATE${separator}"
 
 prompt_selection="SELECTION${separator}"
 prompt_terminate="${separator}TERMINATE?"
-choices="NO${separator_options}YES"
+format_line='%s\n'
+answer_no="NO"
 answer_yes="YES"
 signal_kill="-9"
+pattern_number="^[0-9]+$"
+
+# process and command columns of ps all
+
+index_column_process=2
+index_column_command=12
+
+# functions
+
+menu_show () {
+
+	# use to show a menu from standard input
+
+	dmenu									\
+		-i									\
+		-l "${lines}"						\
+		-p "${prompt}"						\
+		-fn "${font}"						\
+		-nb "${color_background}"			\
+		-nf "${color_foreground}"			\
+		-sb "${color_selected_background}"	\
+		-sf "${color_selected_foreground}"
+
+}
+
+# main
 
 # selected process line
 
-line_process="$(ps all | dmenu -i -l "${lines}" -p "${prompt}" -fn "${font}" -nb "${color_background}" -nf "${color_foreground}" -sb "${color_selected_background}" -sf "${color_selected_foreground}")"
+line_process="$(ps all | menu_show)"
 
-# first and fourth columns
+# process number and command columns
 
-read -r column_first column_second column_third column_fourth column_rest <<< "${line_process}"
+read -r -a list_columns <<< "${line_process}"
 
-selection="${column_first} ${column_fourth}"
+id_process="${list_columns[index_column_process]}"
+name_command="${list_columns[index_column_command]}"
 
-if [ -n "${selection}" ]
+# skip the header and empty lines
+
+if [[ "${id_process}" =~ ${pattern_number} ]]
 then
+	selection="${id_process} ${name_command}"
+
 	prompt="${prompt_selection}${selection}${prompt_terminate}"
 
-	answer="$(echo -e "${choices}" | dmenu -i -l "${lines}" -p "${prompt}" -fn "${font}" -nb "${color_background}" -nf "${color_foreground}" -sb "${color_selected_background}" -sf "${color_selected_foreground}")"
+	answer="$(printf "${format_line}" "${answer_no}" "${answer_yes}" | menu_show)"
 
 	if [ "${answer}" = "${answer_yes}" ]
 	then
-		read -r id_process_selection column_remaining <<< "${selection}"
-
-		kill "${signal_kill}" "${id_process_selection}"
+		kill "${signal_kill}" "${id_process}"
 	fi
 fi

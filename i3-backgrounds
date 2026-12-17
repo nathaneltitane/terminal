@@ -18,10 +18,10 @@ name_font="Monospace"
 size_font=10
 font="${name_font}:size=${size_font}"
 
-color_background_normal='#000000'
-color_foreground_normal='#FFFFFF'
-color_background_selected='#666666'
-color_foreground_selected='#000000'
+color_background="#000000"
+color_foreground="#FFFFFF"
+color_selected_background="#666666"
+color_selected_foreground="#000000"
 
 depth_search=2
 pattern_jpg="*.jpg"
@@ -31,20 +31,11 @@ pattern_exclude_cache="*.cache*"
 pattern_exclude_config="*.config*"
 pattern_exclude_thumbnails="*thumbnails*"
 prefix_method="--bg-"
+format_line='%s\n'
 
 lines=60
 prompt="CHANGE BACKGROUND IMAGE${separator}"
-
-images="$(find "${HOME}"					\
-	-maxdepth "${depth_search}"				\
-	-type f									\
-	-iname "${pattern_jpg}"					\
-	-o -iname "${pattern_png}"				\
-	-o -iname "${pattern_svg}"				\
-	-not -path "${pattern_exclude_cache}"	\
-	-not -path "${pattern_exclude_config}"	\
-	-not -path "${pattern_exclude_thumbnails}" | sort
-)"
+prompt_display="SELECT DISPLAY METHOD${separator}"
 
 list_options_display=(
 	center
@@ -54,11 +45,75 @@ list_options_display=(
 	zoom
 )
 
-selection="$(echo "${images}" | dmenu -i -l "${lines}" -p "${prompt}" -fn "${font}" -nb "${color_background_normal}" -nf "${color_foreground_normal}" -sb "${color_background_selected}" -sf "${color_foreground_selected}")"
+# functions
+
+image_list () {
+
+	# use to list home images
+
+	find "${HOME}"									\
+		-maxdepth "${depth_search}"					\
+		-type f										\
+		-not -path "${pattern_exclude_cache}"		\
+		-not -path "${pattern_exclude_config}"		\
+		-not -path "${pattern_exclude_thumbnails}"	\
+		\(											\
+		-iname "${pattern_jpg}"						\
+		-o											\
+		-iname "${pattern_png}"						\
+		-o											\
+		-iname "${pattern_svg}"						\
+		\)
+
+}
+
+menu_show () {
+
+	# use to show a menu from standard input
+
+	dmenu									\
+		-i									\
+		-l "${lines}"						\
+		-p "${prompt}"						\
+		-fn "${font}"						\
+		-nb "${color_background}"			\
+		-nf "${color_foreground}"			\
+		-sb "${color_selected_background}"	\
+		-sf "${color_selected_foreground}"
+
+}
+
+# main
+
+images="$(image_list | sort)"
+
+selection="$(printf "${format_line}" "${images}" | menu_show)"
+
+# stop without an image
+
+if [ ! -f "${selection}" ]
+then
+	exit 0
+fi
 
 lines=${#list_options_display[@]}
-prompt="SELECT DISPLAY METHOD${separator}"
+prompt="${prompt_display}"
 
-display="$(printf '%s\n' "${list_options_display[@]}" | dmenu -i -l "${lines}" -p "${prompt}" -fn "${font}" -nb "${color_background_normal}" -nf "${color_foreground_normal}" -sb "${color_background_selected}" -sf "${color_foreground_selected}")"
+display="$(printf "${format_line}" "${list_options_display[@]}" | menu_show)"
 
-feh --no-fehbg "${prefix_method}${display}" "${selection}"
+# accept listed methods only
+
+for option_display in "${list_options_display[@]}"
+do
+	if [ "${option_display}" = "${display}" ]
+	then
+		state_match=1
+	fi
+done
+
+# set and keep the background
+
+if [ "${state_match}" = 1 ]
+then
+	feh "${prefix_method}${display}" "${selection}"
+fi

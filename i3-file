@@ -24,9 +24,51 @@ prompt="OPEN FILE${separator}"
 depth_search=1
 type_search="f"
 format_name="%f\n"
-color_background_normal='#000000'
-color_foreground_normal='#FFFFFF'
-color_background_selected='#666666'
-color_foreground_selected='#000000'
+color_background='#000000'
+color_foreground='#FFFFFF'
+color_selected_background='#666666'
+color_selected_foreground='#000000'
 
-find "${HOME}" -maxdepth "${depth_search}" -type "${type_search}" -printf "${format_name}" | dmenu -i -l "${lines}" -p "${prompt}" -fn "${font}" -nb "${color_background_normal}" -nf "${color_foreground_normal}" -sb "${color_background_selected}" -sf "${color_foreground_selected}" | xargs -r "${terminal}" -e "${command_file_manager}" --selectfile
+# functions
+
+file_list () {
+
+	# use to list home files
+
+	find "${HOME}"						\
+		-maxdepth "${depth_search}"		\
+		-type "${type_search}"			\
+		-printf "${format_name}"
+
+}
+
+menu_show () {
+
+	# use to show a menu from standard input
+
+	dmenu									\
+		-i									\
+		-l "${lines}"						\
+		-p "${prompt}"						\
+		-fn "${font}"						\
+		-nb "${color_background}"			\
+		-nf "${color_foreground}"			\
+		-sb "${color_selected_background}"	\
+		-sf "${color_selected_foreground}"
+
+}
+
+# main
+
+selection="$(file_list | menu_show)"
+
+# open the selected file
+
+if [ -n "${selection}" ]
+then
+	path_selection="${HOME}/${selection}"
+
+	"${terminal}"						\
+		-e "${command_file_manager}"	\
+		--selectfile="${path_selection}"
+fi

@@ -79,9 +79,9 @@ set $mode_gaps_right      Right Gaps:      + | - | 0 [local] / Shift + + | - | 0
 
 # startup ──────────────────────────────────────────────────────────────────────
 
-# background
+# background - last pick or default
 
-$execute feh --no-fehbg --bg-center $image
+$execute test -x "${HOME}/.fehbg" && "${HOME}/.fehbg" || feh --no-fehbg --bg-center $image
 
 # lock screen
 
@@ -114,7 +114,7 @@ font pango:$font_name $font_size
 
 # window border
 
-new_window normal 0
+default_border normal 0
 
 # window title alignment - left | center | right
 
@@ -161,6 +161,14 @@ bindsym $modifier+g $execute i3-backgrounds
 
 bindsym $modifier+m $execute i3-file-manager
 
+# open [f]ile
+
+bindsym $modifier+Shift+f $execute i3-file
+
+# open [d]irectory
+
+bindsym $modifier+d $execute i3-directory
+
 # manuals
 
 bindsym $modifier+q $execute i3-manual
@@ -187,7 +195,7 @@ bindsym $modifier+x kill
 
 # kill
 
-bindsym $modifier+Shift+x xkill
+bindsym --release $modifier+Shift+x $execute xkill
 
 # bindings - windows ───────────────────────────────────────────────────────────
 
@@ -204,6 +212,22 @@ bindsym $modifier+Shift+Up    move up
 bindsym $modifier+Shift+Left  move left
 bindsym $modifier+Shift+Down  move down
 bindsym $modifier+Shift+Right move right
+
+# search windows - focus
+
+bindsym $modifier+j $execute i3-windows
+
+# search windows - summon
+
+bindsym $modifier+y $execute i3-summon
+
+# search scratchpad windows - show
+
+bindsym $modifier+minus $execute i3-scratchpad
+
+# move focused window to scratchpad
+
+bindsym $modifier+Shift+minus move scratchpad
 
 # toggle [f]ullscreen
 
@@ -225,11 +249,11 @@ bindsym $modifier+s layout toggle split
 bindsym $modifier+k layout stacking
 bindsym $modifier+b layout tabbed
 
-# split container - [h]orizontal layout
+# split container - [v]ertical divider
 
 bindsym $modifier+v split h
 
-# split container - [v]ertical layout
+# split container - [h]orizontal divider
 
 bindsym $modifier+h split v
 
@@ -309,130 +333,138 @@ bindsym $modifier+Shift+6 move container to workspace number $workspace6
 bindsym $modifier+Shift+7 move container to workspace number $workspace7
 bindsym $modifier+Shift+8 move container to workspace number $workspace8
 
+# search workspaces
+
+bindsym $modifier+u $execute i3-workspaces
+
+# move workspace to [o]utput
+
+bindsym $modifier+o $execute i3-outputs
+
 # bindings - gaps ──────────────────────────────────────────────────────────────
 
 # gaps management:
-# bindings are activated when entering resize mode
+# bindings are activated when entering gaps mode
 # mouse can also be used
 
 bindsym $modifier+Shift+g mode "$mode_gaps"
 
 mode "$mode_gaps" {
-        bindsym o      mode "$mode_gaps_outer"
-        bindsym i      mode "$mode_gaps_inner"
-        bindsym h      mode "$mode_gaps_horizontal"
-        bindsym v      mode "$mode_gaps_vertical"
-        bindsym t      mode "$mode_gaps_top"
-        bindsym l      mode "$mode_gaps_left"
-        bindsym b      mode "$mode_gaps_bottom"
-        bindsym r      mode "$mode_gaps_right"
+	bindsym o      mode "$mode_gaps_outer"
+	bindsym i      mode "$mode_gaps_inner"
+	bindsym h      mode "$mode_gaps_horizontal"
+	bindsym v      mode "$mode_gaps_vertical"
+	bindsym t      mode "$mode_gaps_top"
+	bindsym l      mode "$mode_gaps_left"
+	bindsym b      mode "$mode_gaps_bottom"
+	bindsym r      mode "$mode_gaps_right"
 
-        bindsym Return mode "$mode_gaps"
-        bindsym Escape mode "default"
+	bindsym Return mode "$mode_gaps"
+	bindsym Escape mode "default"
 }
 
 mode "$mode_gaps_outer" {
-        bindsym plus        gaps outer current plus 5
-        bindsym minus       gaps outer current minus 5
-        bindsym 0           gaps outer current set 0
+	bindsym plus        gaps outer current plus 5
+	bindsym minus       gaps outer current minus 5
+	bindsym 0           gaps outer current set 0
 
-        bindsym Shift+plus  gaps outer all plus 5
-        bindsym Shift+minus gaps outer all minus 5
-        bindsym Shift+0     gaps outer all set 0
+	bindsym Shift+plus  gaps outer all plus 5
+	bindsym Shift+minus gaps outer all minus 5
+	bindsym Shift+0     gaps outer all set 0
 
-        bindsym Return      mode "$mode_gaps"
-        bindsym Escape      mode "default"
+	bindsym Return      mode "$mode_gaps"
+	bindsym Escape      mode "default"
 }
 
 mode "$mode_gaps_inner" {
-        bindsym plus        gaps inner current plus 5
-        bindsym minus       gaps inner current minus 5
-        bindsym 0           gaps inner current set 0
+	bindsym plus        gaps inner current plus 5
+	bindsym minus       gaps inner current minus 5
+	bindsym 0           gaps inner current set 0
 
-        bindsym Shift+plus  gaps inner all plus 5
-        bindsym Shift+minus gaps inner all minus 5
-        bindsym Shift+0     gaps inner all set 0
+	bindsym Shift+plus  gaps inner all plus 5
+	bindsym Shift+minus gaps inner all minus 5
+	bindsym Shift+0     gaps inner all set 0
 
-        bindsym Return      mode "$mode_gaps"
-        bindsym Escape      mode "default"
+	bindsym Return      mode "$mode_gaps"
+	bindsym Escape      mode "default"
 }
 
 mode "$mode_gaps_horizontal" {
-        bindsym plus        gaps horizontal current plus 5
-        bindsym minus       gaps horizontal current minus 5
-        bindsym 0           gaps horizontal current set 0
+	bindsym plus        gaps horizontal current plus 5
+	bindsym minus       gaps horizontal current minus 5
+	bindsym 0           gaps horizontal current set 0
 
-        bindsym Shift+plus  gaps horizontal all plus 5
-        bindsym Shift+minus gaps horizontal all minus 5
-        bindsym Shift+0     gaps horizontal all set 0
+	bindsym Shift+plus  gaps horizontal all plus 5
+	bindsym Shift+minus gaps horizontal all minus 5
+	bindsym Shift+0     gaps horizontal all set 0
 
-        bindsym Return      mode "$mode_gaps"
-        bindsym Escape      mode "default"
+	bindsym Return      mode "$mode_gaps"
+	bindsym Escape      mode "default"
 }
 
 mode "$mode_gaps_vertical" {
-        bindsym plus        gaps vertical current plus 5
-        bindsym minus       gaps vertical current minus 5
-        bindsym 0           gaps vertical current set 0
+	bindsym plus        gaps vertical current plus 5
+	bindsym minus       gaps vertical current minus 5
+	bindsym 0           gaps vertical current set 0
 
-        bindsym Shift+plus  gaps vertical all plus 5
-        bindsym Shift+minus gaps vertical all minus 5
-        bindsym Shift+0     gaps vertical all set 0
+	bindsym Shift+plus  gaps vertical all plus 5
+	bindsym Shift+minus gaps vertical all minus 5
+	bindsym Shift+0     gaps vertical all set 0
 
-        bindsym Return      mode "$mode_gaps"
-        bindsym Escape      mode "default"
+	bindsym Return      mode "$mode_gaps"
+	bindsym Escape      mode "default"
 }
 
 mode "$mode_gaps_top" {
-        bindsym plus        gaps top current plus 5
-        bindsym minus       gaps top current minus 5
-        bindsym 0           gaps top current set 0
+	bindsym plus        gaps top current plus 5
+	bindsym minus       gaps top current minus 5
+	bindsym 0           gaps top current set 0
 
-        bindsym Shift+plus  gaps top all plus 5
-        bindsym Shift+minus gaps top all minus 5
-        bindsym Shift+0     gaps top all set 0
+	bindsym Shift+plus  gaps top all plus 5
+	bindsym Shift+minus gaps top all minus 5
+	bindsym Shift+0     gaps top all set 0
 
-        bindsym Return      mode "$mode_gaps"
-        bindsym Escape      mode "default"
+	bindsym Return      mode "$mode_gaps"
+	bindsym Escape      mode "default"
 }
 
 mode "$mode_gaps_left" {
-        bindsym plus        gaps left current plus 5
-        bindsym minus       gaps left current minus 5
-        bindsym 0           gaps left current set 0
+	bindsym plus        gaps left current plus 5
+	bindsym minus       gaps left current minus 5
+	bindsym 0           gaps left current set 0
 
-        bindsym Shift+plus  gaps left all plus 5
-        bindsym Shift+minus gaps left all minus 5
-        bindsym Shift+0     gaps left all set 0
+	bindsym Shift+plus  gaps left all plus 5
+	bindsym Shift+minus gaps left all minus 5
+	bindsym Shift+0     gaps left all set 0
 
-        bindsym Return      mode "$mode_gaps"
-        bindsym Escape      mode "default"
+	bindsym Return      mode "$mode_gaps"
+	bindsym Escape      mode "default"
 }
 
 mode "$mode_gaps_bottom" {
-        bindsym plus        gaps bottom current plus 5
-        bindsym minus       gaps bottom current minus 5
-        bindsym 0           gaps bottom current set 0
+	bindsym plus        gaps bottom current plus 5
+	bindsym minus       gaps bottom current minus 5
+	bindsym 0           gaps bottom current set 0
 
-        bindsym Shift+plus  gaps bottom all plus 5
-        bindsym Shift+minus gaps bottom all minus 5
-        bindsym Shift+0     gaps bottom all set 0
+	bindsym Shift+plus  gaps bottom all plus 5
+	bindsym Shift+minus gaps bottom all minus 5
+	bindsym Shift+0     gaps bottom all set 0
 
-        bindsym Return      mode "$mode_gaps"
-        bindsym Escape      mode "default"
+	bindsym Return      mode "$mode_gaps"
+	bindsym Escape      mode "default"
 }
 
 mode "$mode_gaps_right" {
-        bindsym plus        gaps right current plus 5
-        bindsym minus       gaps right current minus 5
-        bindsym 0           gaps right current set 0
+	bindsym plus        gaps right current plus 5
+	bindsym minus       gaps right current minus 5
+	bindsym 0           gaps right current set 0
 
-        bindsym Shift+plus  gaps right all plus 5
-        bindsym Shift+minus gaps right all minus 5
-        bindsym Shift+0     gaps right all set 0
+	bindsym Shift+plus  gaps right all plus 5
+	bindsym Shift+minus gaps right all minus 5
+	bindsym Shift+0     gaps right all set 0
 
-        bindsym Return      mode "$mode_gaps"
-        bindsym Escape      mode "default"
+	bindsym Return      mode "$mode_gaps"
+	bindsym Escape      mode "default"
 }
 
 # bindings - session ───────────────────────────────────────────────────────────
@@ -476,20 +508,20 @@ bar {
 	strip_workspace_numbers no
 
 	colors {
-        # A - border
-        # B - background
-        # C - text
+		# A - border
+		# B - background
+		# C - text
 
-        # color class                                    [  A  ] [  B  ] [  C  ]
+		# color class                                    [  A  ] [  B  ] [  C  ]
 
-        background                                               #000000
-        statusline                                               #FFFFFF
-        separator                                                #666666
+		background                                               #000000
+		statusline                                               #FFFFFF
+		separator                                                #666666
 
-        focused_workspace                                #000000 #000000 #FFFFFF
-        active_workspace                                 #666666 #FFFFFF #FFFFFF
-        inactive_workspace                               #000000 #000000 #666666
-        urgent_workspace                                 #000000 #000000 #FF0000
-        binding_mode                                     #000000 #000000 #666666
+		focused_workspace                                #000000 #000000 #FFFFFF
+		active_workspace                                 #666666 #FFFFFF #FFFFFF
+		inactive_workspace                               #000000 #000000 #666666
+		urgent_workspace                                 #000000 #000000 #FF0000
+		binding_mode                                     #000000 #000000 #666666
 	}
 }

@@ -9,13 +9,15 @@ shortcuts='
 
 [ Launch ]              Open launcher                                           Modifier + Space
 
-[ Lookup ]              Open file [l]ookup                                      Modifier + L
+[ Lookup ]              Open command [l]ookup                                   Modifier + L
 
 [ Shortcuts ]           Show shortcuts [i]nformation                            Modifier + Shift + I
 
 [ Backgrounds ]         Change back[g]round image                               Modifier + G
 
 [ Files ]               Open file manager                                       Modifier + M
+                        Open [f]ile                                             Modifier + Shift + F
+                        Open [d]irectory                                        Modifier + D
 
 [ Manuals ]             System manuals [q]uery                                  Modifier + Q
 
@@ -36,10 +38,16 @@ shortcuts='
                         Change focus [down]                                     Modifier + Down
                         Change focus [right]                                    Modifier + Right
 
-[ Window Move]          Move focused window [up]                                Modifier + Shift + Up
+[ Window Move ]         Move focused window [up]                                Modifier + Shift + Up
                         Move focused window [left]                              Modifier + Shift + Left
                         Move focused window [down]                              Modifier + Shift + Down
                         Move focused window [right]                             Modifier + Shift + Right
+
+[ Windows ]             Search windows - focus                                  Modifier + J
+                        Search windows - summon                                 Modifier + Y
+
+[ Scratchpad ]          Search scratchpad windows - show                        Modifier + Minus
+                        Move focused window to scratchpad                       Modifier + Shift + Minus
 
 [ Window Layout ]       Move floating window                                    Modifier + Mouse
 
@@ -51,8 +59,8 @@ shortcuts='
                         Change container layout  - stac[k]                      Modifier + K
                         Change container layout  - ta[b]                        Modifier + B
 
-                        Split container - [h]orizontal layout                   Modifier + H
-                        Split container - [v]ertical layout                     Modifier + V
+                        Split container - [h]orizontal divider                  Modifier + H
+                        Split container - [v]ertical divider                    Modifier + V
 
                         Focus [p]arent container                                Modifier + P
                         Focus [c]hild container                                 Modifier + C
@@ -78,6 +86,9 @@ shortcuts='
                         Move container to workspace [7]                         Modifier + Shift + 7
                         Move container to workspace [8]                         Modifier + Shift + 8
 
+                        Search workspaces                                       Modifier + U
+                        Move workspace to [o]utput                              Modifier + O
+
 [ Gaps ]                Enter [g]aps management mode                            Modifier + Shift + G
 
 [ Resize Mode ]         Enter tile resi[z]e mode                                Modifier + Z
@@ -91,7 +102,7 @@ shortcuts='
 
 [ Session ]             [R]eload i3 configuration                               Modifier + R
                         [R]estart i3                                            Modifier + Shift + R
-                        [E]xit i3                                               Modifier + Shift + E
+                        [E]xit i3 - logout / poweroff / reboot                  Modifier + Shift + E
 
 '
 
@@ -111,10 +122,10 @@ name_font="Monospace"
 size_font=10
 font="${name_font}:size=${size_font}"
 
-color_background_normal='#000000'
-color_foreground_normal='#FFFFFF'
-color_background_selected='#666666'
-color_foreground_selected='#000000'
+color_background="#000000"
+color_foreground="#FFFFFF"
+color_selected_background="#666666"
+color_selected_foreground="#000000"
 
 lines="$(echo "${shortcuts}" | wc --lines)"
 prompt="SHORTCUTS${separator}"
@@ -130,7 +141,7 @@ shortcuts_parse () {
 
 	local line
 
-	while read line
+	while read -r line
 	do
 		if [[ ! "${line}" =~ ${pattern_heading} ]]
 		then
@@ -138,11 +149,26 @@ shortcuts_parse () {
 		fi
 
 		echo "${line}"
-
 	done <<< "${shortcuts}"
+
+}
+
+menu_show () {
+
+	# use to show a menu from standard input
+
+	dmenu									\
+		-i									\
+		-l "${lines}"						\
+		-p "${prompt}"						\
+		-fn "${font}"						\
+		-nb "${color_background}"			\
+		-nf "${color_foreground}"			\
+		-sb "${color_selected_background}"	\
+		-sf "${color_selected_foreground}"
 
 }
 
 # main
 
-shortcuts_parse | dmenu -i -l "${lines}" -p "${prompt}" -fn "${font}" -nb "${color_background_normal}" -nf "${color_foreground_normal}" -sb "${color_background_selected}" -sf "${color_foreground_selected}"
+shortcuts_parse | menu_show

@@ -25,16 +25,83 @@ color_foreground="#FFFFFF"
 color_selected_background="#666666"
 color_selected_foreground="#000000"
 
+# functions
+
 selections_parse () {
 
+	# use to list active outputs
+
 	i3-msg -t get_outputs | jq -r '.[] | select(.active and .name != "__i3") | .name'
+
 }
 
-selection_menu=$(selections_parse | dmenu -i -l "${lines}" -p "${prompt}" -fn "${font}" -nb "${color_background}" -nf "${color_foreground}" -sb "${color_selected_background}" -sf "${color_selected_foreground}") || exit 0
+menu_show () {
 
-if [ -n "${selection_menu}" ] && selections_parse | grep -Fqx -- "${selection_menu}"
+	# use to show a menu from standard input
+
+	dmenu									\
+		-i									\
+		-l "${lines}"						\
+		-p "${prompt}"						\
+		-fn "${font}"						\
+		-nb "${color_background}"			\
+		-nf "${color_foreground}"			\
+		-sb "${color_selected_background}"	\
+		-sf "${color_selected_foreground}"
+
+}
+
+selection_check () {
+
+	# use to accept listed entries only
+
+	local item_selection
+
+	local -a list_selections
+
+	mapfile -t list_selections < <(selections_parse)
+
+	unset state_match
+
+	for item_selection in "${list_selections[@]}"
+	do
+		if [ "${item_selection}" = "${selection_menu}" ]
+		then
+			state_match=1
+		fi
+	done
+
+}
+
+text_quote () {
+
+	# use to quote a name for i3
+
+	local text="${1}"
+
+	text="${text//\\/\\\\}"
+	text="${text//\"/\\\"}"
+
+	printf '"%s"' "${text}"
+
+}
+
+# main
+
+selection_menu=$(selections_parse | menu_show)
+
+# stop without a selection
+
+if [ -z "${selection_menu}" ]
 then
-	name_output=$(jq -Rn --arg name "${selection_menu}" '$name | @json' -r)
+	exit 0
+fi
+
+selection_check
+
+if [ "${state_match}" = 1 ]
+then
+	name_output="$(text_quote "${selection_menu}")"
 
 	i3-msg "move workspace to output ${name_output}"
 fi

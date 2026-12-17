@@ -23,31 +23,62 @@ label_cancel="CANCEL"
 label_logout="LOGOUT"
 label_poweroff="POWEROFF"
 label_reboot="REBOOT"
-format_menu="%s\n%s\n"
+format_menu="%s\n"
+command_power="systemctl"
+action_poweroff="poweroff"
+action_reboot="reboot"
 color_background="#000000"
 color_foreground="#FFFFFF"
 color_selected_background="#666666"
 color_selected_foreground="#000000"
+
+# functions
+
+menu_show () {
+
+	# use to show a menu from standard input
+
+	dmenu									\
+		-i									\
+		-l "${lines}"						\
+		-p "${prompt}"						\
+		-fn "${font}"						\
+		-nb "${color_background}"			\
+		-nf "${color_foreground}"			\
+		-sb "${color_selected_background}"	\
+		-sf "${color_selected_foreground}"
+
+}
+
+# main
 
 while [ "${selection}" != "${label_cancel}" ] &&
       [ "${selection}" != "${label_logout}" ] &&
       [ "${selection}" != "${label_poweroff}" ] &&
       [ "${selection}" != "${label_reboot}" ]
 do
-	selection=$(printf "${format_menu}" "${label_cancel}" "${label_logout}" | dmenu -i -l "${lines}" -p "${prompt}" -fn "${font}" -nb "${color_background}" -nf "${color_foreground}" -sb "${color_selected_background}" -sf "${color_selected_foreground}")
+	selection=$(printf "${format_menu}" "${label_cancel}" "${label_logout}" "${label_poweroff}" "${label_reboot}" | menu_show)
 
 	if [ -z "${selection}" ]
 	then
 		exit 0
 	fi
+
 done
 
 if [ "${selection}" = "${label_cancel}" ]
 then
 	exit 0
-fi
 
-if [ "${selection}" = "${label_logout}" ]
+elif [ "${selection}" = "${label_logout}" ]
 then
 	i3-msg exit
+
+elif [ "${selection}" = "${label_poweroff}" ]
+then
+	"${command_power}" "${action_poweroff}"
+
+elif [ "${selection}" = "${label_reboot}" ]
+then
+	"${command_power}" "${action_reboot}"
 fi

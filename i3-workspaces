@@ -25,18 +25,86 @@ color_foreground="#FFFFFF"
 color_selected_background="#666666"
 color_selected_foreground="#000000"
 
+# functions
+
 selections_parse () {
 
+	# use to list workspaces
+
 	i3-msg -t get_workspaces | jq -r '.[] | [.id, .name, .output] | @tsv'
+
 }
 
-selection_menu=$(selections_parse | dmenu -i -l "${lines}" -p "${prompt}" -fn "${font}" -nb "${color_background}" -nf "${color_foreground}" -sb "${color_selected_background}" -sf "${color_selected_foreground}") || exit 0
+menu_show () {
 
-id_workspace="${selection_menu%%$'\t'*}"
+	# use to show a menu from standard input
 
-if [[ "${id_workspace}" =~ ^[0-9]+$ ]]
+	dmenu									\
+		-i									\
+		-l "${lines}"						\
+		-p "${prompt}"						\
+		-fn "${font}"						\
+		-nb "${color_background}"			\
+		-nf "${color_foreground}"			\
+		-sb "${color_selected_background}"	\
+		-sf "${color_selected_foreground}"
+
+}
+
+selection_check () {
+
+	# use to accept listed entries only
+
+	local item_selection
+
+	local -a list_selections
+
+	mapfile -t list_selections < <(selections_parse)
+
+	unset state_match
+
+	for item_selection in "${list_selections[@]}"
+	do
+		if [ "${item_selection}" = "${selection_menu}" ]
+		then
+			state_match=1
+		fi
+	done
+
+}
+
+text_quote () {
+
+	# use to quote a name for i3
+
+	local text="${1}"
+
+	text="${text//\\/\\\\}"
+	text="${text//\"/\\\"}"
+
+	printf '"%s"' "${text}"
+
+}
+
+# main
+
+selection_menu=$(selections_parse | menu_show)
+
+# stop without a selection
+
+if [ -z "${selection_menu}" ]
 then
-	name_workspace=$(i3-msg -t get_workspaces | jq -er --arg id "${id_workspace}" '.[] | select((.id | tostring) == $id) | .name | @json') || exit 1
+	exit 0
+fi
+
+IFS=$'\t' read -r id_workspace name_selection name_output <<< "${selection_menu}"
+
+selection_check
+
+if [[ "${id_workspace}" =~ ^[0-9]+$ ]] &&
+   [ "${state_match}" = 1 ]
+then
+	name_workspace="$(text_quote "${name_selection}")"
 
 	i3-msg "workspace ${name_workspace}"
 fi

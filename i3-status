@@ -13,14 +13,19 @@ fi
 
 separator="${marker_spc}${marker_hnt}${marker_spc}"
 joiner=" > "
+sink="${sink:-/dev/null}"
 
-setting_scale="scale=2"
+factor_decimal=100
+format_decimal="%s%d.%02d"
 factor_memory="1024"
 delay_refresh=1
 factor_temperature_battery=10
 factor_temperature_cpu=1000
+factor_percentage=100
 unit_memory_source="KB"
 unit_memory_target="GB"
+unit_percentage="%"
+unit_temperature="°C"
 date_format="%m-%d-%Y"
 time_format="%r"
 hostname_android="Android"
@@ -29,10 +34,31 @@ user_default="termux"
 directory_battery="/sys/class/power_supply/battery"
 directory_thermal="/sys/class/thermal"
 file_meminfo="/proc/meminfo"
+file_capacity="capacity"
+file_temperature="temp"
+file_type="type"
+pattern_thermal="thermal_zone*"
+pattern_number="^-?[0-9]+$"
+name_memory_total="MemTotal:"
+name_memory_available="MemAvailable:"
 keyword_route="default"
+keyword_gateway="via"
+keyword_device="dev"
+keyword_source="src"
+keyword_address="inet"
 pattern_route="^${keyword_route}"
-delimiter_field=" "
 delimiter_value="="
+delimiter_prefix="/"
+sign_negative="-"
+label_battery="BATTERY"
+label_temperature="TEMPERATURE"
+label_memory_total="MEMORY TOTAL"
+label_memory_used="MEMORY USED"
+label_memory_available="MEMORY AVAILABLE"
+label_interface="INTERFACE"
+label_gateway="GATEWAY"
+label_address="IP"
+label_disconnected="Network: Disconnected"
 
 list_units=(
 	KB
@@ -43,26 +69,46 @@ list_units=(
 
 decimal_calculate () {
 
-	value="${1}"
-	factor_decimal="${2}"
+	# use to divide with two decimals
 
-	scale=$(bc <<< "${setting_scale}; ${value} / ${factor_decimal}")
+	local value="${1}"
+	local factor_decimal_divide="${2}"
+	local sign
+	local value_scaled
+	local value_whole
+	local value_fraction
 
-	echo "${scale}"
+	# skip values that are not numbers
 
-	unset value
+	if [[ ! "${value}" =~ ${pattern_number} ]]
+	then
+		return
+	fi
+
+	# keep the sign apart
+
+	if [ "${value}" -lt 0 ]
+	then
+		sign="${sign_negative}"
+		value=$(( 0 - value ))
+	fi
+
+	value_scaled=$(( value * factor_decimal / factor_decimal_divide ))
+	value_whole=$(( value_scaled / factor_decimal ))
+	value_fraction=$(( value_scaled % factor_decimal ))
+
+	printf "${format_decimal}" "${sign}" "${value_whole}" "${value_fraction}"
+
 }
 
 memory_convert () {
 
 	local unit_name
-	local expression
 	local index_from
 	local index_to
 	local index_unit
 	local index_step
-	local operator_conversion
-	local option_calculator
+	local factor_total
 
 	value="${1}"
 
@@ -106,36 +152,39 @@ memory_convert () {
 		echo "${value}"
 
 	else
-		expression="${value}"
+		factor_total=1
 
-		# larger unit divides - smaller unit multiplies
-
-		option_calculator="-l"
+		# one factor per unit step
 
 		if [ "${index_to}" -gt "${index_from}" ]
 		then
-			operator_conversion="/"
 			index_step=$(( index_to - index_from ))
-
-			# kilobytes keep whole numbers
-
-			if [ "${index_from}" -eq 0 ]
-			then
-				option_calculator=""
-			fi
 		else
-			operator_conversion="*"
 			index_step=$(( index_from - index_to ))
 		fi
 
 		while [ "${index_step}" -gt 0 ]
 		do
-			expression="${expression} ${operator_conversion} ${factor_memory}"
+			factor_total=$(( factor_total * factor_memory ))
 
 			(( index_step -- ))
 		done
 
-		bc ${option_calculator} <<< "${expression}"
+		# larger unit divides - smaller unit multiplies
+
+		if [ "${index_to}" -lt "${index_from}" ]
+		then
+			echo "$(( value * factor_total ))"
+
+		# kilobytes keep whole numbers
+
+		elif [ "${index_from}" -eq 0 ]
+		then
+			echo "$(( value / factor_total ))"
+
+		else
+			decimal_calculate "${value}" "${factor_total}"
+		fi
 	fi
 
 	unset value
@@ -147,7 +196,10 @@ uevent_parse () {
 	name_uevent="${1}"
 	directory_uevent="${2}"
 
-	cat "${directory_uevent}" | grep --ignore-case "${name_uevent}${delimiter_value}" | cut --delimiter="${delimiter_value}" --fields=2
+	grep --ignore-case "${name_uevent}${delimiter_value}" "${directory_uevent}" |
+	cut										\
+		--delimiter="${delimiter_value}"	\
+		--fields=2
 
 }
 
@@ -177,21 +229,22 @@ status_time () {
 
 status_host () {
 
-	if [ "$HOSTNAME" = "${hostname_default}" ]
+	# use to show user and host
+
+	local name_host="${HOSTNAME}"
+	local name_user="${USER}"
+
+	if [ "${name_host}" = "${hostname_default}" ]
 	then
-		HOSTNAME="${hostname_android}"
+		name_host="${hostname_android}"
 	fi
 
-	if [ -z "${USER}" ]
+	if [ -z "${name_user}" ]
 	then
-		USER="${user_default}"
+		name_user="${user_default}"
 	fi
 
-	HOSTNAME="${HOSTNAME^^}"
-
-	USER="${USER^^}"
-
-	status+="${USER}${joiner}${HOSTNAME}${separator}"
+	status+="${name_user^^}${joiner}${name_host^^}${separator}"
 
 }
 
@@ -251,39 +304,52 @@ status_battery () {
 	# battery_voltage_average_uevent=$(uevent_parse voltage_avg /sys/class/power_supply/battery/uevent)
 	# battery_voltage_now_uevent=$(uevent_parse voltage_now /sys/class/power_supply/battery/uevent)
 
-	if [ -f "${directory_battery}" ]
+	if [ -d "${directory_battery}" ]
 	then
-		capacity_battery=$(system_event_parse capacity /sys/class/power_supply/battery)
+		capacity_battery=$(system_event_parse "${file_capacity}" "${directory_battery}")
 
-		unit_capacity_battery="%"
-
-		temperature_battery=$(system_event_parse temp /sys/class/power_supply/battery)
+		temperature_battery=$(system_event_parse "${file_temperature}" "${directory_battery}")
 		temperature_battery=$(decimal_calculate "${temperature_battery}" "${factor_temperature_battery}")
 
-		unit_temperature_battery="°C"
-
-		status+="BATTERY ${capacity_battery}${unit_capacity_battery}${separator}"
-		status+="TEMPERATURE ${temperature_battery}${unit_temperature_battery}${separator}"
+		status+="${label_battery} ${capacity_battery}${unit_percentage}${separator}"
+		status+="${label_temperature} ${temperature_battery}${unit_temperature}${separator}"
 	fi
 
 }
 
 status_cpu_temperature () {
 
-	count_cpu=$(nproc)
+	# use to show every thermal zone
 
-	for (( i = 0 ; i < ${count_cpu} ; i ++ ))
+	local directory_zone
+	local path_temperature
+	local path_type
+	local name_zone
+	local temperature_zone
+
+	for directory_zone in "${directory_thermal}"/${pattern_thermal}
 	do
-		path_temperature_cpu="${directory_thermal}/thermal_zone${i}/temp"
+		path_temperature="${directory_zone}/${file_temperature}"
+		path_type="${directory_zone}/${file_type}"
 
-		if [ -f "${path_temperature_cpu}" ]
+		# skip zones without a reading
+
+		if [ ! -f "${path_temperature}" ] ||
+		   [ ! -f "${path_type}" ]
 		then
-			temperature_cpu=$(cat "${path_temperature_cpu}")
-			temperature_cpu=$(decimal_calculate "${temperature_cpu}" "${factor_temperature_cpu}")
+			continue
+		fi
 
-			unit_temperature_cpu="°C"
+		unset temperature_zone
 
-			status+="CPU${i} ${temperature_cpu}${unit_temperature_cpu}${separator}"
+		read -r temperature_zone < "${path_temperature}" 2> "${sink}"
+		read -r name_zone < "${path_type}"
+
+		temperature_zone=$(decimal_calculate "${temperature_zone}" "${factor_temperature_cpu}")
+
+		if [ -n "${temperature_zone}" ]
+		then
+			status+="${name_zone^^} ${temperature_zone}${unit_temperature}${separator}"
 		fi
 	done
 
@@ -291,57 +357,146 @@ status_cpu_temperature () {
 
 status_memory_information () {
 
+	# use to show memory use
+
+	local name_line
+	local value_line
+	local value_scaled_available
+	local value_scaled_used
+
 	unit_memory="${unit_memory_target}"
 
-	line_memory_total=$(grep --ignore-case 'memtotal' "${file_meminfo}")
-	line_memory_available=$(grep --ignore-case 'memavailable' "${file_meminfo}")
+	while read -r name_line value_line _
+	do
+		if [ "${name_line}" = "${name_memory_total}" ]
+		then
+			memory_total="${value_line}"
 
-	read -r _ memory_total _ <<< "${line_memory_total}"
-	read -r _ memory_available _ <<< "${line_memory_available}"
+		elif [ "${name_line}" = "${name_memory_available}" ]
+		then
+			memory_available="${value_line}"
+		fi
+
+	done < "${file_meminfo}"
 
 	memory_used=$(( memory_total - memory_available ))
 
-	memory_total=$(memory_convert ${memory_total} "${unit_memory_source}" "${unit_memory}")
-	memory_available=$(memory_convert ${memory_available} "${unit_memory_source}" "${unit_memory}")
-	memory_used=$(memory_convert ${memory_used} "${unit_memory_source}" "${unit_memory}")
+	# percentages from the exact values
+
+	value_scaled_available=$(( memory_available * factor_percentage ))
+	value_scaled_used=$(( memory_used * factor_percentage ))
+
+	percentage_memory_available=$(decimal_calculate "${value_scaled_available}" "${memory_total}")
+	percentage_memory_used=$(decimal_calculate "${value_scaled_used}" "${memory_total}")
+
+	memory_total=$(memory_convert "${memory_total}" "${unit_memory_source}" "${unit_memory}")
+	memory_available=$(memory_convert "${memory_available}" "${unit_memory_source}" "${unit_memory}")
+	memory_used=$(memory_convert "${memory_used}" "${unit_memory_source}" "${unit_memory}")
 
 	unit_memory="${unit_memory^^}"
 
-	percentage_memory_available=$(echo "${setting_scale}; (${memory_available} / ${memory_total}) * 100" | bc)
-	percentage_memory_used=$(echo "${setting_scale}; (${memory_used} / ${memory_total}) * 100" | bc)
-
-	unit_percentage_memory="%"
-
-	status+="MEMORY TOTAL ${memory_total}${unit_memory}${joiner}"
-	status+="MEMORY USED ${memory_used}${unit_memory} [ ${percentage_memory_used}${unit_percentage_memory} ]${joiner}"
-	status+="MEMORY AVAILABLE ${memory_available}${unit_memory} [ ${percentage_memory_available}${unit_percentage_memory} ]${separator}"
+	status+="${label_memory_total} ${memory_total}${unit_memory}${joiner}"
+	status+="${label_memory_used} ${memory_used}${unit_memory} [ ${percentage_memory_used}${unit_percentage} ]${joiner}"
+	status+="${label_memory_available} ${memory_available}${unit_memory} [ ${percentage_memory_available}${unit_percentage} ]${separator}"
 
 }
 
+address_list () {
+
+	# use to list the addresses of a device
+
+	ip					\
+		-oneline		\
+		-family inet	\
+		address show dev "${1}"
+
+}
 
 status_network_information () {
 
-	route_default=$(ip route | grep "${keyword_route}")
+	# use to show the default route
+
+	local line_route
+	local line_address
+	local index_field
+
+	local -a list_routes
+	local -a list_fields
+	local -a list_addresses
+
+	unset route_default
+	unset device_interface_network
+	unset gateway_interface_network
+	unset address_interface_network
+
+	mapfile -t list_routes < <(ip route)
+
+	# first default route only
+
+	for line_route in "${list_routes[@]}"
+	do
+		if [[ "${line_route}" =~ ${pattern_route} ]] &&
+		   [ -z "${route_default}" ]
+		then
+			route_default="${line_route}"
+		fi
+	done
 
 	if [ -n "${route_default}" ]
 	then
-		device_interface_network=$(ip route | grep "${pattern_route}" | cut --delimiter="${delimiter_field}" --fields=5)
-		gateway_interface_network=$(ip route | grep "${pattern_route}" | cut --delimiter="${delimiter_field}" --fields=3)
-		address_interface_network=$(ip route | grep "${pattern_route}" | cut --delimiter="${delimiter_field}" --fields=9)
+		read -r -a list_fields <<< "${route_default}"
+
+		# values follow their keywords
+
+		for (( index_field = 0 ; index_field < ${#list_fields[@]} ; index_field ++ ))
+		do
+			if [ "${list_fields[index_field]}" = "${keyword_gateway}" ]
+			then
+				gateway_interface_network="${list_fields[index_field + 1]}"
+
+			elif [ "${list_fields[index_field]}" = "${keyword_device}" ]
+			then
+				device_interface_network="${list_fields[index_field + 1]}"
+
+			elif [ "${list_fields[index_field]}" = "${keyword_source}" ]
+			then
+				address_interface_network="${list_fields[index_field + 1]}"
+			fi
+		done
+
+		# device address without a source field
+
+		if [ -z "${address_interface_network}" ] &&
+		   [ -n "${device_interface_network}" ]
+		then
+			mapfile -t list_addresses < <(address_list "${device_interface_network}")
+
+			read -r -a list_fields <<< "${list_addresses[0]}"
+
+			for (( index_field = 0 ; index_field < ${#list_fields[@]} ; index_field ++ ))
+			do
+				if [ "${list_fields[index_field]}" = "${keyword_address}" ]
+				then
+					address_interface_network="${list_fields[index_field + 1]%%${delimiter_prefix}*}"
+				fi
+			done
+		fi
 
 		device_interface_network="${device_interface_network^^}"
 
-		status+="INTERFACE ${device_interface_network}${joiner}"
-		status+="GATEWAY ${gateway_interface_network}${joiner}"
-		status+="IP ${address_interface_network}${separator}"
+		status+="${label_interface} ${device_interface_network}${joiner}"
+		status+="${label_gateway} ${gateway_interface_network}${joiner}"
+		status+="${label_address} ${address_interface_network}${separator}"
 	else
-		status+="Network: Disconnected${separator}"
+		status+="${label_disconnected}${separator}"
 	fi
 }
 
 status_feed () {
 
-	i3status | while :
+	# use to print the status line
+
+	while :
 	do
 		status_host
 

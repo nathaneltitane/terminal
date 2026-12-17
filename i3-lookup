@@ -24,4 +24,12 @@ font="${name_font}:size=${size_font}"
 lines=15
 prompt="${name_prompt}${separator}"
 
-dmenu_run -b -i -p  "${prompt}" -nb "${color_background}" -nf "${color_foreground}" -sb "${color_selection_background}" -sf "${color_selection_foreground}"
+dmenu_run									\
+	-b										\
+	-i										\
+	-p "${prompt}"							\
+	-fn "${font}"							\
+	-nb "${color_background}"				\
+	-nf "${color_foreground}"				\
+	-sb "${color_selection_background}"		\
+	-sf "${color_selection_foreground}"

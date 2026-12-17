@@ -1,4 +1,4 @@
-#!/usr/bin/bash
+#!/bin/bash
 
 # frobulator markers from the local library, when installed
 
@@ -10,27 +10,60 @@ then
 fi
 
 separator="${marker_spc}${marker_hnt}${marker_spc}"
+name_font="Monospace"
+size_font=10
+font="${name_font}:size=${size_font}"
 
 count_lines=15
 label_no="NO"
 label_yes="YES"
-separator_options="${NLN}"
+format_line='%s\n'
 color_background='#000000'
 color_foreground='#FFFFFF'
 color_selected_background='#666666'
 color_selected_foreground='#000000'
 
 prompt="${1}"
-execute="${2}"
 
-selection_menu=$(echo -e "${label_no}${separator_options}${label_yes}" | dmenu -i -l "${count_lines}" -p "${prompt}" -fn "${font}" -nb "${color_background}" -nf "${color_foreground}" -sb "${color_selected_background}" -sf "${color_selected_foreground}")
+list_execute=(
+	"${@:2}"
+)
+
+# functions
+
+menu_show () {
+
+	# use to show a menu from standard input
+
+	dmenu									\
+		-i									\
+		-l "${count_lines}"					\
+		-p "${prompt}"						\
+		-fn "${font}"						\
+		-nb "${color_background}"			\
+		-nf "${color_foreground}"			\
+		-sb "${color_selected_background}"	\
+		-sf "${color_selected_foreground}"
+
+}
+
+# main
+
+# stop without a command
+
+if [ "${#list_execute[@]}" -eq 0 ]
+then
+	exit 1
+fi
+
+selection_menu=$(printf "${format_line}" "${label_no}" "${label_yes}" | menu_show)
 
 if [ "${selection_menu}" = "${label_yes}" ]
 then
-	"${execute}"
+	"${list_execute[@]}"
 else
 	exit 1
 fi
 
 # use with i3wm binding:
-# bindsym $modifier+key exec --no-startup-id /usr/bin/dmenu-confirm "Prompt?" "usr/bin/script-to-execute"
+# bindsym $modifier+key exec --no-startup-id i3-confirm "Prompt?" /usr/bin/command-to-execute arguments

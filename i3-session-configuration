@@ -65,7 +65,7 @@ frobulator.script
 
 # version ──────────────────────────────────────────────────────────────────────
 
-version="2026-12-10"
+version="2026-12-16"
 
 # usage ────────────────────────────────────────────────────────────────────────
 
@@ -138,25 +138,30 @@ list_i3+=(
 	bc
 	i3
 	i3status
+	jq
 )
 
 list_addons_i3+=(
 	dmenu
 	dunst
 	feh
+	libnotify-bin
 	picom
+	ranger
 	rofi
 	stterm
 	surf
 	qiv
+	x11-utils
+	xdg-utils
 )
 
 list_install+=(
-	${list_i3[@]}
-	${list_addons_i3[@]}
+	"${list_i3[@]}"
+	"${list_addons_i3[@]}"
 )
 
-frobulator.install ${list_install[@]}
+frobulator.install "${list_install[@]}"
 
 list_install=()
 
@@ -165,8 +170,8 @@ list_install=()
 # load interface files
 
 list_interface+=(
-	${file_i3_configuration}
-	${file_i3status_configuration}
+	"${file_i3_configuration}"
+	"${file_i3status_configuration}"
 	i3-backgrounds
 	i3-confirm
 	i3-directory
@@ -178,13 +183,18 @@ list_interface+=(
 	i3-manual
 	i3-navigation
 	i3-notes
+	i3-outputs
 	i3-processes
+	i3-scratchpad
 	i3-shortcuts
 	i3-status
+	i3-summon
 	i3-template
+	i3-windows
+	i3-workspaces
 )
 
-frobulator.download "${host_download}" "${directory_binaries}" ${list_interface[@]}
+frobulator.download "${host_download}" "${directory_binaries}" "${list_interface[@]}"
 
 list_interface=()
 

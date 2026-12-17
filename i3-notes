@@ -1,4 +1,4 @@
-#!/usr/bin/bash
+#!/bin/bash
 
 terminal="i3-sensible-terminal"
 editor="i3-sensible-editor"
@@ -37,6 +37,12 @@ extension="md"
 title_window="Notes"
 icon_notification="Notes"
 title_notification="New note"
+format_notification="Note <b>%s</b> was created under '%s'"
+format_name="%f\n"
+format_line='%s\n'
+format_title="# %s\n\n\n"
+type_search="f"
+depth_search=1
 character_class_punctuation="[:punct:]"
 separator_slug="-"
 
@@ -48,26 +54,53 @@ expression_o="s/[óõô]/o/g"
 expression_u="s/[úü]/u/g"
 expression_c="s/[ç]/c/g"
 
-expression_strip='s|^"${directory_notes}/""||'
+# functions
 
-list="$(find -L ${directory_notes} -maxdepth 1 -type f | sed "${expression_strip}" | sort)"
+note_list () {
 
-selection="$(echo -e "${list}" | dmenu -i -l "${lines}" -p "${prompt}" -fn "${font}" -nb "${color_background}" -nf "${color_foreground}" -sb "${color_selected_background}" -sf "${color_selected_foreground}")"
+	# use to list note names
+
+	find -L "${directory_notes}"		\
+		-maxdepth "${depth_search}"		\
+		-type "${type_search}"			\
+		-printf "${format_name}"
+
+}
+
+menu_show () {
+
+	# use to show a menu from standard input
+
+	dmenu									\
+		-i									\
+		-l "${lines}"						\
+		-p "${prompt}"						\
+		-fn "${font}"						\
+		-nb "${color_background}"			\
+		-nf "${color_foreground}"			\
+		-sb "${color_selected_background}"	\
+		-sf "${color_selected_foreground}"
+
+}
 
 note_slugger () {
 
-	echo ${@} | tr --delete "${character_class_punctuation}" \
-		| sed --expression "${expression_space}" \
-			--expression "${expression_a}" \
-			--expression "${expression_e}" \
-			--expression "${expression_i}" \
-			--expression "${expression_o}" \
-			--expression "${expression_u}" \
+	# use to turn a title into a file name
+
+	printf '%s' "${1}" | tr --delete "${character_class_punctuation}"	\
+		| sed --expression "${expression_space}"						\
+			--expression "${expression_a}"								\
+			--expression "${expression_e}"								\
+			--expression "${expression_i}"								\
+			--expression "${expression_o}"								\
+			--expression "${expression_u}"								\
 			--expression "${expression_c}"
 
 }
 
 note_create () {
+
+	# use to start a note from a title
 
 	name_file_note="$(note_slugger "${1,,}")"
 
@@ -75,17 +108,31 @@ note_create () {
 
 	note="${directory_notes}/${name_file_note}"
 
+	# open an existing note unchanged
+
+	if [ -f "${note}" ]
+	then
+		return
+	fi
+
 	title="${1,,}"
 
 	title=${title^^}
 
-	echo -e "# ${title}\n\n" > "${note}"
+	printf "${format_title}" "${title}" > "${note}"
 
-	notify-send -i "${icon_notification}" "${title_notification}" "Note <b>$name_file_note.${extension}</b> was created under '${directory_notes}'"
+	message_notification="$(printf "${format_notification}" "${name_file_note}" "${directory_notes}")"
+
+	notify-send						\
+		-i "${icon_notification}"	\
+		"${title_notification}"		\
+		"${message_notification}"
 
 }
 
 note_open () {
+
+	# use to edit a listed or new note
 
 	file_note_selection="${directory_notes}/${selection}"
 
@@ -98,9 +145,19 @@ note_open () {
 
 	count_lines_note="$(wc --lines < "${note}")"
 
-	eval "$(${terminal} -T "${title_window}" -e "${editor} +${count_lines_note} ${note}")"
+	"${terminal}"				\
+		-T "${title_window}"	\
+		-e "${editor}"			\
+		"+${count_lines_note}"	\
+		"${note}"
 
 }
+
+# main
+
+list="$(note_list | sort)"
+
+selection="$(printf "${format_line}" "${list}" | menu_show)"
 
 if [ -n "${selection}" ]
 then

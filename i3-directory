@@ -28,7 +28,51 @@ lines=15
 prompt="OPEN DIRECTORY${separator}"
 
 format_name="%f\n"
+depth_minimum=1
 depth_maximum=1
 type_entry="d"
 
-find "${HOME}" -maxdepth "${depth_maximum}" -type "${type_entry}" -printf "${format_name}" | dmenu -i -l "${lines}" -p "${prompt}" -fn "${font}" -nb "${color_background}" -nf "${color_foreground}" -sb "${color_selected_background}" -sf "${color_selected_foreground}" | xargs --no-run-if-empty "${terminal}" -e "${command_file_manager}"
+# functions
+
+directory_list () {
+
+	# use to list home directories
+
+	find "${HOME}"						\
+		-mindepth "${depth_minimum}"	\
+		-maxdepth "${depth_maximum}"	\
+		-type "${type_entry}"			\
+		-printf "${format_name}"
+
+}
+
+menu_show () {
+
+	# use to show a menu from standard input
+
+	dmenu									\
+		-i									\
+		-l "${lines}"						\
+		-p "${prompt}"						\
+		-fn "${font}"						\
+		-nb "${color_background}"			\
+		-nf "${color_foreground}"			\
+		-sb "${color_selected_background}"	\
+		-sf "${color_selected_foreground}"
+
+}
+
+# main
+
+selection="$(directory_list | menu_show)"
+
+# open the selected directory
+
+if [ -n "${selection}" ]
+then
+	path_selection="${HOME}/${selection}"
+
+	"${terminal}"						\
+		-e "${command_file_manager}"	\
+		"${path_selection}"
+fi

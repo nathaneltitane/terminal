@@ -18,10 +18,10 @@ font="${name_font}:size=${size_font}"
 
 lines=60
 prompt="NAVIGATION${separator}"
-color_background_normal='#000000'
-color_foreground_normal='#FFFFFF'
-color_background_selected='#666666'
-color_foreground_selected='#000000'
+color_background="#000000"
+color_foreground="#FFFFFF"
+color_selected_background="#666666"
+color_selected_foreground="#000000"
 
 count_entries_history=3
 file_history="${HOME}/.local/bin/.i3-navigation-history"
@@ -41,38 +41,82 @@ terminal="i3-sensible-terminal"
 list="env LC_ALL=C ls -a -1"
 read="cat"
 
+# history file on first run
+
+if [ ! -f "${file_history}" ]
+then
+	: > "${file_history}"
+fi
+
+# functions
+
 handler_open () {
 
+	# use to open with the default application
+
 	xdg-open "${@}"
+
 }
 
 terminal_open () {
 
-	"${terminal}" -e "${@}"
+	# use to open a terminal in a directory
+
+	env					\
+		--chdir="${1}"	\
+		"${terminal}"
+
 }
 
 terminal_open_visual () {
 
-	"${terminal}" -e "${command_file_manager} ${@}"
+	# use to open the file manager in a directory
+
+	"${terminal}"						\
+		-e "${command_file_manager}"	\
+		"${1}"
+
 }
 
 history_write () {
 
-	entry_history="${1}"
+	# use to keep the latest entries once
 
-	expression_delete="\\:${entry_history}:d"
+	local entry_history="${1}"
+	local item_history
 
-	sed --in-place "${expression_delete}" "${file_history}"
+	local -a list_history
+	local -a list_kept
 
-	printf "${format_line}" "${entry_history}" >> "${file_history}"
+	mapfile -t list_history < "${file_history}"
 
-	text_history="$(tail --lines "${count_entries_history}" "${file_history}")"
+	# drop earlier copies of the entry
 
-	printf "${format_line}" "${text_history}" > "${file_history}"
+	for item_history in "${list_history[@]}"
+	do
+		if [ -n "${item_history}" ] &&
+		   [ "${item_history}" != "${entry_history}" ]
+		then
+			list_kept+=( "${item_history}" )
+		fi
+	done
+
+	list_kept+=( "${entry_history}" )
+
+	# keep the latest entries only
+
+	if [ "${#list_kept[@]}" -gt "${count_entries_history}" ]
+	then
+		list_kept=( "${list_kept[@]: -${count_entries_history}}" )
+	fi
+
+	printf "${format_line}" "${list_kept[@]}" > "${file_history}"
+
 }
 
-
 selections_parse () {
+
+	# use to list the menu entries
 
 	directory_working="${selection_navigation}"
 
@@ -91,21 +135,34 @@ selections_parse () {
 		"$(${read} "${file_history}")"
 	)
 
-	IFS=$"\n"
-
-	for selection in "${selections[@]}"
-	do
-		echo "${selection}"
-	done
-
-	IFS=""
+	printf "${format_line}" "${selections[@]}"
 
 	selections=()
+
 }
+
+menu_show () {
+
+	# use to show a menu from standard input
+
+	dmenu									\
+		-i									\
+		-l "${lines}"						\
+		-p "${prompt}"						\
+		-fn "${font}"						\
+		-nb "${color_background}"			\
+		-nf "${color_foreground}"			\
+		-sb "${color_selected_background}"	\
+		-sf "${color_selected_foreground}"	\
+		"${@}"
+
+}
+
+# main
 
 while :
 do
-	selection="$(selections_parse | dmenu -i -l "${lines}" -p "${prompt}" -fn "${font}" -nb "${color_background_normal}" -nf "${color_foreground_normal}" -sb "${color_background_selected}" -sf "${color_foreground_selected}" "${@}")"
+	selection="$(selections_parse | menu_show "${@}")"
 
 	status_selection="${?}"
 
@@ -137,7 +194,14 @@ do
 		history_write "${selection}"
 
 	else
-		selection_navigation="$(realpath "${selection_navigation}/${selection}")"
+		path_resolved="$(realpath --canonicalize-missing "${selection_navigation}/${selection}")"
+
+		# stay on labels and missing paths
+
+		if [ -e "${path_resolved}" ]
+		then
+			selection_navigation="${path_resolved}"
+		fi
 	fi
 
 	if [ -f "${selection_navigation}" ] || [ "${selection}" = "${selection_current}" ]
@@ -145,6 +209,13 @@ do
 		handler_open "${selection_navigation}"
 
 		history_write "${selection_navigation}"
+
+		# back to the directory of an opened file
+
+		if [ -f "${selection_navigation}" ]
+		then
+			selection_navigation="$(dirname -- "${selection_navigation}")"
+		fi
 
 	elif [ -d "${selection_navigation}" ]
 	then
@@ -157,6 +228,6 @@ do
 			"$(${list} "${selection_navigation}")"
 		)
 	else
-		selection_navigation="$(dirname "${selection_navigation}")"
+		selection_navigation="$(dirname -- "${selection_navigation}")"
 	fi
 done
