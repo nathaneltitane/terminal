@@ -146,11 +146,6 @@ option_list_schemes="--list"
 path_session="${directory_binaries}/i3-session"
 format_line='%s\n'
 
-# installed i3 files of the last run, retired ones go to the trash on the next run
-
-file_installed="${directory_state}/installed"
-name_trash="gio"
-
 # defaults ─────────────────────────────────────────────────────────────────────
 
 # functions ────────────────────────────────────────────────────────────────────
@@ -369,55 +364,6 @@ frobulator.download "${host_download}" "${directory_binaries}" "${list_downloads
 # link configuration files
 
 frobulator.link "${directory_binaries}" "${directory_i3}" "${file_i3_configuration}" "${file_type_link}"
-
-# retired i3 files of the last run to the trash, files this installer never wrote stay
-
-list_installed_last=()
-
-if [ -f "${file_installed}" ]
-then
-	mapfile -t list_installed_last < "${file_installed}"
-fi
-
-# trash entries belong to the user when installed through sudo
-
-list_command_trash=( "${name_trash}" trash )
-
-if [ -n "${SUDO_USER}" ]
-then
-	list_command_trash=( sudo --user="${SUDO_USER}" "${list_command_trash[@]}" )
-fi
-
-for item_file in "${list_installed_last[@]}"
-do
-	state_current=0
-
-	for item_download in "${list_downloads[@]}"
-	do
-		if [ "${item_download}" = "${item_file}" ]
-		then
-			state_current=1
-		fi
-	done
-
-	if [ "${state_current}" -eq 1 ] || [ ! -e "${directory_binaries}/${item_file}" ]
-	then
-		continue
-	fi
-
-	if command -v "${name_trash}" > "${sink}"
-	then
-		frobulator.rem "Retired" "[ ${item_file} ]"
-
-		"${list_command_trash[@]}" "${directory_binaries}/${item_file}"
-	else
-		frobulator.wrn "Retired, kept without ${name_trash}" "[ ${directory_binaries}/${item_file} ]"
-	fi
-done
-
-mkdir --parents "${directory_state}"
-
-printf "${format_line}" "${list_downloads[@]}" > "${file_installed}"
 
 # color schemes from i3-session, one login entry each
 
