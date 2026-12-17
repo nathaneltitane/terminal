@@ -115,6 +115,9 @@ done
 # variables ────────────────────────────────────────────────────────────────────
 
 host_download="get.trmnl.me"
+name_repository="nathaneltitane/terminal"
+prefix_interface="i3-"
+name_installer="i3-session-configuration"
 directory_binaries="${HOME}/.local/bin"
 directory_i3="${HOME}/.config/i3"
 file_i3_configuration="i3-configuration"
@@ -229,37 +232,36 @@ list_kde=()
 
 # load interface files
 
-list_interface+=(
-	"${file_i3_configuration}"
+# every i3 file in the repository except this installer
+
+frobulator.repository "${name_repository}" "${prefix_interface}"
+
+status_repository="${?}"
+
+if [ "${status_repository}" -ne 0 ]
+then
+	exit 1
+fi
+
+list_interface_i3=()
+
+for item_file in "${frobulator_return[@]}"
+do
+	if [ "${item_file}" != "${name_installer}" ]
+	then
+		list_interface_i3+=( "${item_file}" )
+	fi
+done
+
+# shell functions the i3 files rely on
+
+list_interface_functions=(
 	bash-function-terminal-default
-	i3-audio
-	i3-backgrounds
-	i3-bluetooth
-	i3-clipboard
-	i3-confirm
-	i3-directory
-	i3-displays
-	i3-exit
-	i3-file
-	i3-file-manager
-	i3-launch
-	i3-lock
-	i3-manual
-	i3-navigation
-	i3-network
-	i3-notes
-	i3-notifications
-	i3-outputs
-	i3-processes
-	i3-prompt
-	i3-screenshot
-	i3-session
-	i3-shortcuts
-	i3-status
-	i3-template
-	i3-theme
-	i3-windows
-	i3-workspaces
+)
+
+list_interface=(
+	"${list_interface_i3[@]}"
+	"${list_interface_functions[@]}"
 )
 
 frobulator.download "${host_download}" "${directory_binaries}" "${list_interface[@]}"
