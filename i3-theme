@@ -42,6 +42,15 @@ bars_signal_high="▂▄▆_"
 bars_signal_low="▂▄__"
 bars_signal_weak="▂___"
 
+# rule between menu rows and option entries, longer than any display so dmenu cuts it at the menu width
+
+character_rule="─"
+length_rule=1000
+
+printf -v rule_menu "%*s" "${length_rule}" ""
+
+rule_menu="${rule_menu// /${character_rule}}"
+
 # functions
 
 terminal_find () {

@@ -234,7 +234,7 @@ address_menu () {
 
 			if [ "${#list_options[@]}" -gt 0 ]
 			then
-				printf "${format_line}" "${list_options[@]}"
+				printf "${format_line}" "${rule_menu}" "${list_options[@]}"
 			fi
 		} | menu_show
 	)"
@@ -242,6 +242,12 @@ address_menu () {
 	if [ "${selection}" = "${label_clear}" ]
 	then
 		history_clear
+
+	# rule is a divider only
+
+	elif [ "${selection}" = "${rule_menu}" ]
+	then
+		return
 	else
 		browser_open "${selection}"
 	fi
