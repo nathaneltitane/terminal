@@ -97,7 +97,15 @@ $execute i3-clipboard --watch
 
 # settings ─────────────────────────────────────────────────────────────────────
 
-# colors
+# colors from the session scheme as x resources i3.color.<name>, black scheme values when i3 starts without i3-session
+
+set_from_resource $color_background          i3.color.background          #000000
+set_from_resource $color_foreground          i3.color.foreground          #FFFFFF
+set_from_resource $color_selected_background i3.color.selected_background #666666
+set_from_resource $color_selected_foreground i3.color.selected_foreground #000000
+set_from_resource $color_secondary           i3.color.secondary           #666666
+set_from_resource $color_urgent              i3.color.urgent              #FF0000
+set_from_resource $color_placeholder         i3.color.placeholder         #815FA3
 
 # A - border
 # B - background
@@ -105,14 +113,14 @@ $execute i3-clipboard --watch
 # D - indicator
 # E - child border
 
-# color class                            [  A  ] [  B  ] [  C  ] [  D  ] [  E  ]
+# color class             [ A ] [ B ] [ C ] [ D ] [ E ]
 
-client.focused                           #000000 #000000 #FFFFFF #FFFFFF #000000
-client.focused_inactive                  #000000 #000000 #666666 #666666 #000000
-client.unfocused                         #000000 #666666 #000000 #000000 #000000
-client.urgent                            #000000 #000000 #FF0000 #FF0000 #000000
-client.placeholder                       #000000 #000000 #815FA3 #815FA3 #000000
-client.background                        #000000
+client.focused             $color_background $color_background $color_foreground $color_foreground $color_background
+client.focused_inactive    $color_background $color_background $color_secondary $color_secondary $color_background
+client.unfocused           $color_background $color_selected_background $color_background $color_background $color_background
+client.urgent              $color_background $color_background $color_urgent $color_urgent $color_background
+client.placeholder         $color_background $color_background $color_placeholder $color_placeholder $color_background
+client.background          $color_background
 
 # fonts
 
@@ -588,16 +596,16 @@ bar {
 		# B - background
 		# C - text
 
-		# color class                                    [  A  ] [  B  ] [  C  ]
+		# color class        [ A ] [ B ] [ C ]
 
-		background                                               #000000
-		statusline                                               #FFFFFF
-		separator                                                #666666
+		background           $color_background
+		statusline           $color_foreground
+		separator            $color_secondary
 
-		focused_workspace                                #000000 #000000 #FFFFFF
-		active_workspace                                 #666666 #FFFFFF #FFFFFF
-		inactive_workspace                               #000000 #000000 #666666
-		urgent_workspace                                 #000000 #000000 #FF0000
-		binding_mode                                     #000000 #000000 #666666
+		focused_workspace    $color_background $color_background $color_foreground
+		active_workspace     $color_selected_background $color_foreground $color_foreground
+		inactive_workspace   $color_background $color_background $color_secondary
+		urgent_workspace     $color_background $color_background $color_urgent
+		binding_mode         $color_background $color_background $color_secondary
 	}
 }

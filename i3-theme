@@ -17,11 +17,86 @@ name_font="Monospace"
 size_font=10
 font="${name_font}:size=${size_font}"
 
-color_background="#000000"
-color_foreground="#FFFFFF"
-color_selected_background="#666666"
-color_selected_foreground="#000000"
-color_urgent="#FF0000"
+# named colours, the only colour values of the i3 files
+
+color_black="#000000"
+color_white="#FFFFFF"
+color_grey="#666666"
+color_grey_dark="#333333"
+color_red="#FF0000"
+color_purple="#815FA3"
+
+# interface colour names, set from the active scheme and handed to i3 as x resources i3.color.<name>
+
+list_colors_interface=(
+	background
+	foreground
+	selected_background
+	selected_foreground
+	secondary
+	urgent
+	placeholder
+)
+
+# colour schemes, the first one is the default, each name has a colors_scheme_<name> map of the interface colours and its dark or light variant
+
+list_color_schemes=(
+	black
+	grey
+)
+
+declare -gA colors_scheme_black=(
+	[background]="${color_black}"
+	[foreground]="${color_white}"
+	[selected_background]="${color_grey}"
+	[selected_foreground]="${color_black}"
+	[secondary]="${color_grey}"
+	[urgent]="${color_red}"
+	[placeholder]="${color_purple}"
+	[variant]="dark"
+)
+
+# grey like unfocused i3 windows
+
+declare -gA colors_scheme_grey=(
+	[background]="${color_grey}"
+	[foreground]="${color_black}"
+	[selected_background]="${color_black}"
+	[selected_foreground]="${color_white}"
+	[secondary]="${color_grey_dark}"
+	[urgent]="${color_red}"
+	[placeholder]="${color_purple}"
+	[variant]="light"
+)
+
+# terminal stays black in every scheme, its palette is made for a dark background
+
+color_terminal_background="${color_black}"
+color_terminal_foreground="${color_white}"
+
+# terminal palette by index, normal then intense
+
+list_colors_terminal_normal=(
+	"${color_black}"
+	"#CD0000"
+	"#00CD00"
+	"#CDCD00"
+	"#5C5CFF"
+	"#CD00CD"
+	"#00CDCD"
+	"#E5E5E5"
+)
+
+list_colors_terminal_intense=(
+	"${color_grey}"
+	"${color_red}"
+	"#00FF00"
+	"#FFFF00"
+	"#8080FF"
+	"#FF00FF"
+	"#00FFFF"
+	"${color_white}"
+)
 
 # session terminal rule shared with the shell
 
@@ -127,6 +202,51 @@ tab_reset () {
 		list_command_tab=()
 		prompt="${prompt_saved}"
 	fi
+
+}
+
+color_scheme_known () {
+
+	# use to test a scheme name against the registry
+
+	local item_scheme
+
+	for item_scheme in "${list_color_schemes[@]}"
+	do
+		if [ "${item_scheme}" = "${1}" ]
+		then
+			return 0
+		fi
+	done
+
+	return 1
+
+}
+
+colors_scheme_apply () {
+
+	# use to set the interface colours and variant from a scheme, unknown names keep the default scheme
+
+	local item_color
+	local name_map
+
+	color_scheme="${1}"
+
+	if ! color_scheme_known "${color_scheme}"
+	then
+		color_scheme="${list_color_schemes[0]}"
+	fi
+
+	name_map="colors_scheme_${color_scheme}"
+
+	local -n colors_scheme="${name_map}"
+
+	for item_color in "${list_colors_interface[@]}"
+	do
+		printf -v "color_${item_color}" '%s' "${colors_scheme[${item_color}]}"
+	done
+
+	variant_color_scheme="${colors_scheme[variant]}"
 
 }
 
@@ -290,7 +410,9 @@ menu_lines_calculate () {
 
 }
 
-# terminal and menu height for every script
+# colours, terminal and menu height for every script, the session names the scheme
+
+colors_scheme_apply "${I3_COLOR_SCHEME}"
 
 terminal_find
 

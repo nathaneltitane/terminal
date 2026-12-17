@@ -14,7 +14,7 @@ fi
 
 # version
 
-version="2026-12-16"
+version="2026-12-17"
 
 # defaults
 
@@ -175,12 +175,12 @@ settings_write () {
 		mouse_middle_click "do_action, close_current"						\
 		mouse_right_click close_all
 
-	# low fades to grey and critical turns red like urgent workspaces
+	# low fades to the secondary colour and critical turns red like urgent workspaces
 
 	printf "${format_section}" urgency_low
 	printf "${format_entry}"														\
 		background "$(printf "${format_text}" "${color_background}")"				\
-		foreground "$(printf "${format_text}" "${color_selected_background}")"		\
+		foreground "$(printf "${format_text}" "${color_secondary}")"		\
 		frame_color "$(printf "${format_text}" "${color_selected_background}")"		\
 		timeout "${seconds_low}"
 

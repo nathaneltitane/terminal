@@ -14,12 +14,31 @@ fi
 
 # version
 
-version="2026-12-16"
+version="2026-12-17"
 
 # defaults
 
 option="start"
-scheme="black"
+color_scheme="${list_color_schemes[0]}"
+
+# scheme names for the help line, first marked default, last joined with or
+
+text_schemes="${list_color_schemes[0]} (default)"
+
+for index_scheme in "${!list_color_schemes[@]}"
+do
+	if [ "${index_scheme}" -eq 0 ]
+	then
+		continue
+	fi
+
+	if [ "${index_scheme}" -eq "$(( ${#list_color_schemes[@]} - 1 ))" ]
+	then
+		text_schemes+=" or ${list_color_schemes[index_scheme]}"
+	else
+		text_schemes+=", ${list_color_schemes[index_scheme]}"
+	fi
+done
 
 # usage
 
@@ -36,14 +55,18 @@ do
 		;;
 
 		-c|--color)
-			scheme="${2}"
+			color_scheme="${2}"
 
 			shift
 		;;
 
+		-l|--list)
+			option="list"
+		;;
+
 		-h|--help)
 			echo
-			echo -e "Usage: ./${script} -s | -t | -c [Scheme] | -h"
+			echo -e "Usage: ./${script} -s | -t | -c [Scheme] | -l | -h"
 			echo
 			echo -e "Options:"
 			echo
@@ -53,7 +76,9 @@ do
 			echo
 			echo -e "-t, --theme     Write the KDE [t]heme only."
 			echo
-			echo -e "-c, --color     Set the [c]olor scheme to black (default) or grey."
+			echo -e "-c, --color     Set the [c]olor scheme to ${text_schemes}."
+			echo
+			echo -e "-l, --list      [L]ist the color schemes, one per line."
 			echo
 			echo -e "-h, --help      Show [h]elp and usage information."
 			echo
@@ -72,7 +97,7 @@ do
 
 		*)
 			echo
-			echo -e "Usage: ./${script} -s | -t | -c [Scheme] | -h"
+			echo -e "Usage: ./${script} -s | -t | -c [Scheme] | -l | -h"
 			echo
 			echo -e "Unknown option: '${script} ${1}':"
 			echo -e "Type './${script} -h' for help and usage information."
@@ -90,28 +115,42 @@ done
 
 # known schemes only
 
-if [ "${scheme}" != "black" ] &&
-   [ "${scheme}" != "grey" ]
+if ! color_scheme_known "${color_scheme}"
 then
 	echo
-	echo -e "Usage: ./${script} -s | -t | -c [Scheme] | -h"
+	echo -e "Usage: ./${script} -s | -t | -c [Scheme] | -l | -h"
 	echo
-	echo -e "Unknown color scheme: '${scheme}':"
+	echo -e "Unknown color scheme: '${color_scheme}':"
 	echo -e "Type './${script} -h' for help and usage information."
 	echo
 
 	exit 1
 fi
 
+# scheme list for the installer
+
+if [ "${option}" = "list" ]
+then
+	printf '%s\n' "${list_color_schemes[@]}"
+
+	exit 0
+fi
+
+# interface colours of the picked scheme for this script and everything the session starts
+
+colors_scheme_apply "${color_scheme}"
+
+export I3_COLOR_SCHEME="${color_scheme}"
+
 # variables
 
 name_window_manager="i3"
+name_resources="xrdb"
+format_resource="i3.color.%s: %s\n"
 name_scheme="i3"
 name_style="Fusion"
-name_icons="breeze-dark"
 name_browser="org.kde.konqueror.desktop"
 name_cursor="breeze_cursors"
-name_theme_gtk="Adwaita:dark"
 name_platform_theme="kde"
 name_kdeglobals="kdeglobals"
 name_konsolerc="konsolerc"
@@ -119,10 +158,6 @@ name_konsole="konsole"
 name_schemes="color-schemes"
 name_profile="${name_scheme}.profile"
 name_colorscheme="${name_scheme}.colorscheme"
-name_scheme_grey="${name_scheme}-grey"
-name_icons_grey="breeze"
-name_theme_gtk_grey="Adwaita"
-color_secondary_grey="#333333"
 directory_configuration="${XDG_CONFIG_HOME:-${HOME}/.config}"
 directory_state="${HOME}/.local/state/i3"
 directory_session_configuration="${directory_state}/configuration"
@@ -175,51 +210,28 @@ list_groups_plain=(
 	Colors:Complementary
 )
 
-# terminal palette by index normal then intense
+# icons and gtk theme follow the dark or light variant of the scheme
 
-list_palette_normal=(
-	"#000000"
-	"#CD0000"
-	"#00CD00"
-	"#CDCD00"
-	"#5C5CFF"
-	"#CD00CD"
-	"#00CDCD"
-	"#E5E5E5"
+declare -A names_icons_variant=(
+	[dark]="breeze-dark"
+	[light]="breeze"
 )
 
-list_palette_intense=(
-	"#666666"
-	"#FF0000"
-	"#00FF00"
-	"#FFFF00"
-	"#8080FF"
-	"#FF00FF"
-	"#00FFFF"
-	"#FFFFFF"
+declare -A names_theme_gtk_variant=(
+	[dark]="Adwaita:dark"
+	[light]="Adwaita"
 )
 
-# black scheme from the i3 colours
+name_icons="${names_icons_variant[${variant_color_scheme}]}"
+name_theme_gtk="${names_theme_gtk_variant[${variant_color_scheme}]}"
+
+# default scheme keeps the plain kde scheme name, others carry their own
 
 name_scheme_colors="${name_scheme}"
-color_surface="${color_background}"
-color_text="${color_foreground}"
-color_secondary="${color_selected_background}"
-color_highlight="${color_selected_background}"
-color_highlight_text="${color_selected_foreground}"
 
-# grey scheme like unfocused i3 windows
-
-if [ "${scheme}" = "grey" ]
+if [ "${color_scheme}" != "${list_color_schemes[0]}" ]
 then
-	name_scheme_colors="${name_scheme_grey}"
-	name_icons="${name_icons_grey}"
-	name_theme_gtk="${name_theme_gtk_grey}"
-	color_surface="${color_selected_background}"
-	color_text="${color_selected_foreground}"
-	color_secondary="${color_secondary_grey}"
-	color_highlight="${color_background}"
-	color_highlight_text="${color_foreground}"
+	name_scheme_colors="${name_scheme}-${color_scheme}"
 fi
 
 file_colors="${directory_session_schemes}/${name_scheme_colors}.colors"
@@ -264,11 +276,11 @@ colors_write () {
 	local rgb_urgent
 	local name_group
 
-	rgb_background="$(color_rgb "${color_surface}")"
-	rgb_foreground="$(color_rgb "${color_text}")"
+	rgb_background="$(color_rgb "${color_background}")"
+	rgb_foreground="$(color_rgb "${color_foreground}")"
 	rgb_grey="$(color_rgb "${color_secondary}")"
-	rgb_highlight="$(color_rgb "${color_highlight}")"
-	rgb_selected="$(color_rgb "${color_highlight_text}")"
+	rgb_highlight="$(color_rgb "${color_selected_background}")"
+	rgb_selected="$(color_rgb "${color_selected_foreground}")"
 	rgb_urgent="$(color_rgb "${color_urgent}")"
 
 	for name_group in "${list_groups_plain[@]}"
@@ -369,15 +381,15 @@ colorscheme_write () {
 		"Opacity=1"						\
 		"Blur=false"
 
-	group_write Background "Color=$(color_rgb "${color_background}")"
-	group_write BackgroundIntense "Color=$(color_rgb "${color_background}")"
-	group_write Foreground "Color=$(color_rgb "${color_foreground}")"
-	group_write ForegroundIntense "Color=$(color_rgb "${color_foreground}")"
+	group_write Background "Color=$(color_rgb "${color_terminal_background}")"
+	group_write BackgroundIntense "Color=$(color_rgb "${color_terminal_background}")"
+	group_write Foreground "Color=$(color_rgb "${color_terminal_foreground}")"
+	group_write ForegroundIntense "Color=$(color_rgb "${color_terminal_foreground}")"
 
-	for index_color in "${!list_palette_normal[@]}"
+	for index_color in "${!list_colors_terminal_normal[@]}"
 	do
-		group_write "Color${index_color}" "Color=$(color_rgb "${list_palette_normal[index_color]}")"
-		group_write "Color${index_color}Intense" "Color=$(color_rgb "${list_palette_intense[index_color]}")"
+		group_write "Color${index_color}" "Color=$(color_rgb "${list_colors_terminal_normal[index_color]}")"
+		group_write "Color${index_color}Intense" "Color=$(color_rgb "${list_colors_terminal_intense[index_color]}")"
 	done
 
 }
@@ -527,6 +539,27 @@ services_start () {
 
 }
 
+colors_resources_load () {
+
+	# use to hand the interface colours to i3 as x resources, i3 keeps its fallbacks without xrdb
+
+	local item_color
+	local name_color
+
+	if ! command -v "${name_resources}" > "${sink}"
+	then
+		return
+	fi
+
+	for item_color in "${list_colors_interface[@]}"
+	do
+		name_color="color_${item_color}"
+
+		printf "${format_resource}" "${item_color}" "${!name_color}"
+	done | "${name_resources}" -nocpp -merge
+
+}
+
 # main
 
 theme_write
@@ -543,6 +576,8 @@ export XDG_CONFIG_HOME="${directory_session_configuration}"
 export XDG_DATA_DIRS="${directory_session_data}${separator_dirs}${XDG_DATA_DIRS:-${dirs_data_default}}"
 export GTK_THEME="${name_theme_gtk}"
 export XCURSOR_THEME="${name_cursor}"
+
+colors_resources_load
 
 services_start
 
