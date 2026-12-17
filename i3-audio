@@ -1,0 +1,255 @@
+#!/bin/bash
+
+script=$(basename -- "${BASH_SOURCE[0]}")
+
+# shared theme
+
+directory_script="$(dirname -- "${BASH_SOURCE[0]}")"
+file_theme="${directory_script}/i3-theme"
+
+if [ -f "${file_theme}" ]
+then
+	source "${file_theme}"
+fi
+
+# version
+
+version="2026-12-16"
+
+# defaults
+
+option="output"
+
+# usage
+
+while (( $# ))
+do
+	case "${1}"
+	in
+		-r|--raise)
+			option="raise"
+		;;
+
+		-l|--lower)
+			option="lower"
+		;;
+
+		-m|--mute)
+			option="mute"
+		;;
+
+		-o|--output)
+			option="output"
+		;;
+
+		-h|--help)
+			echo
+			echo -e "Usage: ./${script} -r | -l | -m | -o | -h"
+			echo
+			echo -e "Options:"
+			echo
+			echo -e "Note:           Without an option, the output menu opens."
+			echo
+			echo -e "-r, --raise     [R]aise the volume by one step."
+			echo
+			echo -e "-l, --lower     [L]ower the volume by one step."
+			echo
+			echo -e "-m, --mute      Toggle [m]ute."
+			echo
+			echo -e "-o, --output    Select the audio [o]utput device."
+			echo
+			echo -e "-h, --help      Show [h]elp and usage information."
+			echo
+			echo -e "'${script}'      [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
+			echo
+
+			exit
+		;;
+
+		"")
+			# handle empty argument:
+			# use default values specified in script
+
+			:
+		;;
+
+		*)
+			echo
+			echo -e "Usage: ./${script} -r | -l | -m | -o | -h"
+			echo
+			echo -e "Unknown option: '${script} ${1}':"
+			echo -e "Type './${script} -h' for help and usage information."
+			echo
+
+			exit 1
+
+		;;
+
+		esac
+
+	shift
+
+done
+
+# variables
+
+lines=15
+label_prompt="AUDIO OUTPUT"
+prompt="${label_prompt}${separator}"
+sink_default="@DEFAULT_SINK@"
+state_toggle="toggle"
+step_volume=5
+limit_volume=100
+unit_percentage="%"
+marker_connected="●"
+format_line='%s\n'
+format_row="%s %s"
+
+# functions
+
+volume_read () {
+
+	# use to read the current volume
+
+	local item_field
+
+	local -a list_fields
+
+	read -r -a list_fields < <(pactl get-sink-volume "${sink_default}")
+
+	unset volume_current
+
+	# first percentage only
+
+	for item_field in "${list_fields[@]}"
+	do
+		if [[ "${item_field}" == *"${unit_percentage}" ]] &&
+		   [ -z "${volume_current}" ]
+		then
+			volume_current="${item_field%"${unit_percentage}"}"
+		fi
+	done
+
+}
+
+volume_set () {
+
+	# use to step the volume within limits
+
+	local volume_target
+
+	volume_read
+
+	if [ -z "${volume_current}" ]
+	then
+		return 1
+	fi
+
+	volume_target=$(( volume_current + ${1} ))
+
+	if [ "${volume_target}" -gt "${limit_volume}" ]
+	then
+		volume_target="${limit_volume}"
+
+	elif [ "${volume_target}" -lt 0 ]
+	then
+		volume_target=0
+	fi
+
+	pactl set-sink-volume "${sink_default}" "${volume_target}${unit_percentage}"
+
+}
+
+output_select () {
+
+	# use to switch the output device
+
+	local line_sink
+	local name_sink
+	local description_sink
+	local name_default
+	local marker_row
+	local text_row
+	local selection
+	local index_row
+	local index_selection
+	local line_input
+	local id_input
+
+	local -a list_sinks
+	local -a list_rows
+	local -a list_names
+	local -a list_inputs
+
+	mapfile -t list_sinks < <(pactl --format=json list sinks | jq --raw-output '.[] | [.name, .description] | @tsv')
+
+	name_default="$(pactl get-default-sink)"
+
+	for line_sink in "${list_sinks[@]}"
+	do
+		IFS=$'\t' read -r name_sink description_sink <<< "${line_sink}"
+
+		if [ "${name_sink}" = "${name_default}" ]
+		then
+			marker_row="${marker_connected}"
+		else
+			marker_row=" "
+		fi
+
+		printf -v text_row "${format_row}" "${marker_row}" "${description_sink}"
+
+		list_rows+=( "${text_row}" )
+		list_names+=( "${name_sink}" )
+	done
+
+	selection="$(printf "${format_line}" "${list_rows[@]}" | menu_show)"
+
+	# listed outputs only
+
+	for index_row in "${!list_rows[@]}"
+	do
+		if [ "${list_rows[index_row]}" = "${selection}" ]
+		then
+			index_selection="${index_row}"
+		fi
+	done
+
+	if [ -z "${index_selection}" ]
+	then
+		return
+	fi
+
+	name_sink="${list_names[index_selection]}"
+
+	pactl set-default-sink "${name_sink}"
+
+	# move playing streams along
+
+	mapfile -t list_inputs < <(pactl list short sink-inputs)
+
+	for line_input in "${list_inputs[@]}"
+	do
+		id_input="${line_input%%$'\t'*}"
+
+		pactl move-sink-input "${id_input}" "${name_sink}"
+	done
+
+}
+
+# main
+
+if [ "${option}" = "raise" ]
+then
+	volume_set "${step_volume}"
+
+elif [ "${option}" = "lower" ]
+then
+	volume_set "-${step_volume}"
+
+elif [ "${option}" = "mute" ]
+then
+	pactl set-sink-mute "${sink_default}" "${state_toggle}"
+
+else
+	output_select
+fi

@@ -4,6 +4,14 @@
 
 # clo ──────────────────────────────────────────────────────────────────────────
 
+# claude configuration directory for every shell
+
+directory_claude="${HOME}/.config/claude"
+
+export CLAUDE_CONFIG_DIR="${directory_claude}"
+
+unset directory_claude
+
 clo () {
 
 	# use to reopen the most recent claude session

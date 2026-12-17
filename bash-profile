@@ -34,6 +34,7 @@ directory_aliases="${HOME}/.bash-aliases"
 file_aliases="${HOME}/.bash_aliases"
 directory_functions="${HOME}/.bash-functions"
 file_functions="${HOME}/.bash_functions"
+name_function_terminal="terminal-default"
 directory_dextop="${HOME}/.dextop"
 file_ticker="${directory_dextop}/dextop-ticker"
 file_login="${directory_dextop}/dextop-login"
@@ -248,6 +249,15 @@ then
 	if [ -f "${file_functions}" ]
 	then
 		. "${file_functions}"
+	fi
+
+	# session terminal ─────────────────────────────────────────────────────────
+
+	if declare -F "${name_function_terminal}" > "${sink}"
+	then
+		TERMINAL="$("${name_function_terminal}")"
+
+		export TERMINAL
 	fi
 fi
 

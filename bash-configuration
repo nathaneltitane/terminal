@@ -41,7 +41,6 @@ directory_functions="${HOME}/.bash-functions"
 file_functions="${HOME}/.bash_functions"
 file_login="${HOME}/.bash_login"
 file_profile="${HOME}/.bash_profile"
-directory_claude="${HOME}/.config/claude"
 format_color_foreground='\e[38;5;%sm'
 sequence_color_reset='\e[39m'
 prompt_wrap_start='\['
@@ -51,10 +50,6 @@ prompt_bracket_close=" ]"
 prompt_symbol=" >_ "
 prompt_marker_root="# "
 prompt_marker_user='$ '
-
-# claude configuration directory
-
-export CLAUDE_CONFIG_DIR="${directory_claude}"
 
 # usage ────────────────────────────────────────────────────────────────────────
 

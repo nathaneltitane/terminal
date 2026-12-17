@@ -1,23 +1,15 @@
 #!/bin/bash
 
-# frobulator markers from the local library, when installed
+# shared theme
 
-frobulator="${HOME}/.local/bin/frobulator"
+directory_script="$(dirname -- "${BASH_SOURCE[0]}")"
+file_theme="${directory_script}/i3-theme"
+file_confirm="${directory_script}/i3-confirm"
 
-if [ -f "${frobulator}" ]
+if [ -f "${file_theme}" ]
 then
-	source "${frobulator}"
+	source "${file_theme}"
 fi
-
-separator="${marker_spc}${marker_hnt}${marker_spc}"
-name_font="Monospace"
-size_font=10
-font="${name_font}:size=${size_font}"
-
-color_background="#000000"
-color_foreground="#FFFFFF"
-color_selected_background="#666666"
-color_selected_foreground="#000000"
 
 lines=30
 prompt="TYPE TO SEARCH - SELECT TO TERMINATE${separator}"
@@ -25,31 +17,63 @@ prompt="TYPE TO SEARCH - SELECT TO TERMINATE${separator}"
 prompt_selection="SELECTION${separator}"
 prompt_terminate="${separator}TERMINATE?"
 format_line='%s\n'
-answer_no="NO"
-answer_yes="YES"
 signal_kill="-9"
 pattern_number="^[0-9]+$"
 
-# process and command columns of ps all
+# process columns with readable headers
+
+list_columns_process=(
+	"f=FLAGS"
+	"uid=OWNER [ID]"
+	"pid=PROCESS [ID]"
+	"ppid=PARENT [ID]"
+	"priority=PRIORITY"
+	"ni=NICENESS"
+	"vsz=VIRTUAL [KB]"
+	"rss=RESIDENT [KB]"
+	"wchan=WAIT [CHANNEL]"
+	"stat=STATE"
+	"tname=TERMINAL"
+	"time=TIME [CPU]"
+	"command=COMMAND"
+)
+
+# ps splits headers at spaces
+
+character_space=" "
+character_placeholder="_"
+
+# process and command columns
 
 index_column_process=2
 index_column_command=12
 
 # functions
 
-menu_show () {
+process_list () {
 
-	# use to show a menu from standard input
+	# use to list terminal processes
 
-	dmenu									\
-		-i									\
-		-l "${lines}"						\
-		-p "${prompt}"						\
-		-fn "${font}"						\
-		-nb "${color_background}"			\
-		-nf "${color_foreground}"			\
-		-sb "${color_selected_background}"	\
-		-sf "${color_selected_foreground}"
+	local item_column
+
+	local -a list_options
+	local -a list_lines
+
+	for item_column in "${list_columns_process[@]}"
+	do
+		list_options+=(
+			-o
+			"${item_column//${character_space}/${character_placeholder}}"
+		)
+	done
+
+	mapfile -t list_lines < <(ps a "${list_options[@]}")
+
+	# restore spaces in header line
+
+	list_lines[0]="${list_lines[0]//${character_placeholder}/${character_space}}"
+
+	printf "${format_line}" "${list_lines[@]}"
 
 }
 
@@ -57,7 +81,7 @@ menu_show () {
 
 # selected process line
 
-line_process="$(ps all | menu_show)"
+line_process="$(process_list | menu_show)"
 
 # process number and command columns
 
@@ -74,10 +98,5 @@ then
 
 	prompt="${prompt_selection}${selection}${prompt_terminate}"
 
-	answer="$(printf "${format_line}" "${answer_no}" "${answer_yes}" | menu_show)"
-
-	if [ "${answer}" = "${answer_yes}" ]
-	then
-		kill "${signal_kill}" "${id_process}"
-	fi
+	"${file_confirm}" "${prompt}" kill "${signal_kill}" "${id_process}"
 fi

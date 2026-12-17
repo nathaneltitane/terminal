@@ -1,0 +1,547 @@
+#!/bin/bash
+
+script=$(basename -- "${BASH_SOURCE[0]}")
+
+# shared theme
+
+directory_script="$(dirname -- "${BASH_SOURCE[0]}")"
+file_theme="${directory_script}/i3-theme"
+
+if [ -f "${file_theme}" ]
+then
+	source "${file_theme}"
+fi
+
+# version
+
+version="2026-12-16"
+
+# defaults
+
+option="start"
+scheme="black"
+
+# usage
+
+while (( $# ))
+do
+	case "${1}"
+	in
+		-s|--start)
+			option="start"
+		;;
+
+		-t|--theme)
+			option="theme"
+		;;
+
+		-c|--color)
+			scheme="${2}"
+
+			shift
+		;;
+
+		-h|--help)
+			echo
+			echo -e "Usage: ./${script} -s | -t | -c [Scheme] | -h"
+			echo
+			echo -e "Options:"
+			echo
+			echo -e "Note:           The KDE theme applies to this session only."
+			echo
+			echo -e "-s, --start     [S]tart i3 with the KDE theme (default)."
+			echo
+			echo -e "-t, --theme     Write the KDE [t]heme only."
+			echo
+			echo -e "-c, --color     Set the [c]olor scheme to black (default) or grey."
+			echo
+			echo -e "-h, --help      Show [h]elp and usage information."
+			echo
+			echo -e "'${script}' [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
+			echo
+
+			exit
+		;;
+
+		"")
+			# handle empty argument:
+			# use default values specified in script
+
+			:
+		;;
+
+		*)
+			echo
+			echo -e "Usage: ./${script} -s | -t | -c [Scheme] | -h"
+			echo
+			echo -e "Unknown option: '${script} ${1}':"
+			echo -e "Type './${script} -h' for help and usage information."
+			echo
+
+			exit 1
+
+		;;
+
+		esac
+
+	shift
+
+done
+
+# known schemes only
+
+if [ "${scheme}" != "black" ] &&
+   [ "${scheme}" != "grey" ]
+then
+	echo
+	echo -e "Usage: ./${script} -s | -t | -c [Scheme] | -h"
+	echo
+	echo -e "Unknown color scheme: '${scheme}':"
+	echo -e "Type './${script} -h' for help and usage information."
+	echo
+
+	exit 1
+fi
+
+# variables
+
+name_window_manager="i3"
+name_scheme="i3"
+name_style="Fusion"
+name_icons="breeze-dark"
+name_cursor="breeze_cursors"
+name_theme_gtk="Adwaita:dark"
+name_platform_theme="kde"
+name_kdeglobals="kdeglobals"
+name_konsolerc="konsolerc"
+name_konsole="konsole"
+name_schemes="color-schemes"
+name_profile="${name_scheme}.profile"
+name_colorscheme="${name_scheme}.colorscheme"
+name_scheme_grey="${name_scheme}-grey"
+name_icons_grey="breeze"
+name_theme_gtk_grey="Adwaita"
+color_secondary_grey="#333333"
+directory_configuration="${XDG_CONFIG_HOME:-${HOME}/.config}"
+directory_state="${HOME}/.local/state/i3"
+directory_session_configuration="${directory_state}/configuration"
+directory_session_data="${directory_state}/data"
+directory_session_konsole="${directory_session_data}/${name_konsole}"
+directory_session_schemes="${directory_session_data}/${name_schemes}"
+file_kdeglobals="${directory_session_configuration}/${name_kdeglobals}"
+file_konsolerc="${directory_session_configuration}/${name_konsolerc}"
+file_kdeglobals_user="${directory_configuration}/${name_kdeglobals}"
+file_konsolerc_user="${directory_configuration}/${name_konsolerc}"
+file_profile="${directory_session_konsole}/${name_profile}"
+file_colorscheme="${directory_session_konsole}/${name_colorscheme}"
+dirs_data_default="/usr/local/share:/usr/share"
+separator_dirs=":"
+format_group='\n[%s]\n'
+format_text='%s\n'
+format_entry='%s=%s\n'
+format_rgb='%d,%d,%d'
+format_font="${name_font},${size_font},-1,5,50,0,0,0,0,0"
+amount_fade="0.5"
+amount_disabled="0.65"
+effect_none=0
+effect_fade=1
+level_contrast=4
+factor_animation=0
+position_scrollbar_hidden=2
+
+# kde background services started with the session
+
+list_services=(
+	polkit-kde-authentication-agent-1
+	kdeconnectd
+	kdeconnect-indicator
+)
+
+list_directories_services=(
+	/usr/lib/x86_64-linux-gnu/libexec
+	/usr/lib/aarch64-linux-gnu/libexec
+	/usr/libexec
+	/usr/lib/polkit-kde
+)
+
+list_groups_plain=(
+	Colors:Window
+	Colors:View
+	Colors:Button
+	Colors:Header
+	Colors:Header][Inactive
+	Colors:Tooltip
+	Colors:Complementary
+)
+
+# terminal palette by index normal then intense
+
+list_palette_normal=(
+	"#000000"
+	"#CD0000"
+	"#00CD00"
+	"#CDCD00"
+	"#5C5CFF"
+	"#CD00CD"
+	"#00CDCD"
+	"#E5E5E5"
+)
+
+list_palette_intense=(
+	"#666666"
+	"#FF0000"
+	"#00FF00"
+	"#FFFF00"
+	"#8080FF"
+	"#FF00FF"
+	"#00FFFF"
+	"#FFFFFF"
+)
+
+# black scheme from the i3 colours
+
+name_scheme_colors="${name_scheme}"
+color_surface="${color_background}"
+color_text="${color_foreground}"
+color_secondary="${color_selected_background}"
+color_highlight="${color_selected_background}"
+color_highlight_text="${color_selected_foreground}"
+
+# grey scheme like unfocused i3 windows
+
+if [ "${scheme}" = "grey" ]
+then
+	name_scheme_colors="${name_scheme_grey}"
+	name_icons="${name_icons_grey}"
+	name_theme_gtk="${name_theme_gtk_grey}"
+	color_surface="${color_selected_background}"
+	color_text="${color_selected_foreground}"
+	color_secondary="${color_secondary_grey}"
+	color_highlight="${color_background}"
+	color_highlight_text="${color_foreground}"
+fi
+
+file_colors="${directory_session_schemes}/${name_scheme_colors}.colors"
+
+# functions
+
+color_rgb () {
+
+	# use to convert hex to red green blue
+
+	local text_hex="${1#\#}"
+
+	printf "${format_rgb}" "0x${text_hex:0:2}" "0x${text_hex:2:2}" "0x${text_hex:4:2}"
+
+}
+
+group_write () {
+
+	# use to write one group
+
+	local name_group="${1}"
+	local item_entry
+
+	printf "${format_group}" "${name_group}"
+
+	for item_entry in "${@:2}"
+	do
+		printf "${format_entry}" "${item_entry%%=*}" "${item_entry#*=}"
+	done
+
+}
+
+colors_write () {
+
+	# use to write the color groups
+
+	local rgb_background
+	local rgb_foreground
+	local rgb_grey
+	local rgb_highlight
+	local rgb_selected
+	local rgb_urgent
+	local name_group
+
+	rgb_background="$(color_rgb "${color_surface}")"
+	rgb_foreground="$(color_rgb "${color_text}")"
+	rgb_grey="$(color_rgb "${color_secondary}")"
+	rgb_highlight="$(color_rgb "${color_highlight}")"
+	rgb_selected="$(color_rgb "${color_highlight_text}")"
+	rgb_urgent="$(color_rgb "${color_urgent}")"
+
+	for name_group in "${list_groups_plain[@]}"
+	do
+		group_write "${name_group}"						\
+			"BackgroundNormal=${rgb_background}"		\
+			"BackgroundAlternate=${rgb_background}"		\
+			"ForegroundNormal=${rgb_foreground}"		\
+			"ForegroundActive=${rgb_foreground}"		\
+			"ForegroundInactive=${rgb_grey}"			\
+			"ForegroundLink=${rgb_foreground}"			\
+			"ForegroundVisited=${rgb_grey}"				\
+			"ForegroundNegative=${rgb_urgent}"			\
+			"ForegroundNeutral=${rgb_foreground}"		\
+			"ForegroundPositive=${rgb_foreground}"		\
+			"DecorationFocus=${rgb_foreground}"			\
+			"DecorationHover=${rgb_grey}"
+	done
+
+	group_write Colors:Selection				\
+		"BackgroundNormal=${rgb_highlight}"		\
+		"BackgroundAlternate=${rgb_highlight}"	\
+		"ForegroundNormal=${rgb_selected}"		\
+		"ForegroundActive=${rgb_selected}"		\
+		"ForegroundInactive=${rgb_selected}"	\
+		"ForegroundLink=${rgb_selected}"		\
+		"ForegroundVisited=${rgb_selected}"		\
+		"ForegroundNegative=${rgb_urgent}"		\
+		"ForegroundNeutral=${rgb_selected}"		\
+		"ForegroundPositive=${rgb_selected}"	\
+		"DecorationFocus=${rgb_selected}"		\
+		"DecorationHover=${rgb_grey}"
+
+	# unfocused windows fade and disabled items turn grey
+
+	group_write ColorEffects:Inactive		\
+		"Enable=true"						\
+		"ChangeSelectionColor=true"			\
+		"ColorEffect=${effect_none}"		\
+		"IntensityEffect=${effect_none}"	\
+		"ContrastEffect=${effect_fade}"		\
+		"ContrastAmount=${amount_fade}"		\
+		"Color=${rgb_background}"
+
+	group_write ColorEffects:Disabled			\
+		"ColorEffect=${effect_none}"			\
+		"IntensityEffect=${effect_none}"		\
+		"ContrastEffect=${effect_fade}"			\
+		"ContrastAmount=${amount_disabled}"		\
+		"Color=${rgb_background}"
+
+	group_write WM								\
+		"activeBackground=${rgb_background}"	\
+		"activeForeground=${rgb_foreground}"	\
+		"activeBlend=${rgb_foreground}"			\
+		"inactiveBackground=${rgb_background}"	\
+		"inactiveForeground=${rgb_grey}"		\
+		"inactiveBlend=${rgb_grey}"
+
+}
+
+kdeglobals_write () {
+
+	# use to write the application settings
+
+	group_write General							\
+		"ColorScheme=${name_scheme_colors}"		\
+		"Name=${name_scheme_colors}"			\
+		"widgetStyle=${name_style}"				\
+		"font=${format_font}"					\
+		"fixed=${format_font}"					\
+		"menuFont=${format_font}"				\
+		"smallestReadableFont=${format_font}"	\
+		"toolBarFont=${format_font}"			\
+		"shadeSortColumn=false"
+
+	group_write KDE						\
+		"widgetStyle=${name_style}"		\
+		"contrast=${level_contrast}"	\
+		"AnimationDurationFactor=${factor_animation}"
+
+	group_write Icons	\
+		"Theme=${name_icons}"
+
+	colors_write
+
+}
+
+colorscheme_write () {
+
+	# use to write the konsole colors
+
+	local index_color
+
+	group_write General					\
+		"Description=${name_scheme}"	\
+		"Opacity=1"						\
+		"Blur=false"
+
+	group_write Background "Color=$(color_rgb "${color_background}")"
+	group_write BackgroundIntense "Color=$(color_rgb "${color_background}")"
+	group_write Foreground "Color=$(color_rgb "${color_foreground}")"
+	group_write ForegroundIntense "Color=$(color_rgb "${color_foreground}")"
+
+	for index_color in "${!list_palette_normal[@]}"
+	do
+		group_write "Color${index_color}" "Color=$(color_rgb "${list_palette_normal[index_color]}")"
+		group_write "Color${index_color}Intense" "Color=$(color_rgb "${list_palette_intense[index_color]}")"
+	done
+
+}
+
+profile_write () {
+
+	# use to write the konsole profile
+
+	group_write General			\
+		"Name=${name_scheme}"	\
+		"Parent=FALLBACK/"
+
+	group_write Appearance				\
+		"ColorScheme=${name_scheme}"	\
+		"Font=${format_font}"
+
+	group_write Scrolling	\
+		"ScrollBarPosition=${position_scrollbar_hidden}"
+
+}
+
+settings_link () {
+
+	# use to share every user setting except the theme files
+
+	local path_entry
+	local path_session
+	local name_entry
+
+	shopt -s nullglob dotglob
+
+	# entries first made in a session move to the user settings
+
+	for path_session in "${directory_session_configuration}"/*
+	do
+		name_entry="${path_session##*/}"
+		path_entry="${directory_configuration}/${name_entry}"
+
+		if [ ! -L "${path_session}" ] &&
+		   [ ! -e "${path_entry}" ] &&
+		   [ "${name_entry}" != "${name_kdeglobals}" ] &&
+		   [ "${name_entry}" != "${name_konsolerc}" ]
+		then
+			mv "${path_session}" "${path_entry}"
+		fi
+	done
+
+	for path_entry in "${directory_configuration}"/*
+	do
+		name_entry="${path_entry##*/}"
+		path_session="${directory_session_configuration}/${name_entry}"
+
+		if [ "${name_entry}" = "${name_kdeglobals}" ] ||
+		   [ "${name_entry}" = "${name_konsolerc}" ]
+		then
+			continue
+		fi
+
+		# session files with a user counterpart stay
+
+		if [ -e "${path_session}" ] &&
+		   [ ! -L "${path_session}" ]
+		then
+			continue
+		fi
+
+		ln -sfn "${path_entry}" "${path_session}"
+	done
+
+	shopt -u nullglob dotglob
+
+}
+
+settings_merge () {
+
+	# use to copy user settings ahead of the theme
+
+	local file_user="${1}"
+
+	if [ -f "${file_user}" ]
+	then
+		printf "${format_text}" "$(< "${file_user}")"
+	fi
+
+}
+
+theme_write () {
+
+	# use to write every theme file
+
+	mkdir -p									\
+		"${directory_session_configuration}"	\
+		"${directory_session_konsole}"			\
+		"${directory_session_schemes}"
+
+	kdeglobals_write > "${file_colors}"
+	colorscheme_write > "${file_colorscheme}"
+	profile_write > "${file_profile}"
+
+	settings_link
+
+	# later groups override earlier ones
+
+	{
+		settings_merge "${file_kdeglobals_user}"
+		kdeglobals_write
+	} > "${file_kdeglobals}"
+
+	{
+		settings_merge "${file_konsolerc_user}"
+		group_write "Desktop Entry"		\
+			"DefaultProfile=${name_profile}"
+	} > "${file_konsolerc}"
+
+}
+
+services_start () {
+
+	# use to start the kde background services
+
+	local name_service
+	local directory_service
+	local path_service
+
+	for name_service in "${list_services[@]}"
+	do
+
+		# command path first then system folders
+
+		path_service="$(command -v "${name_service}")"
+
+		for directory_service in "${list_directories_services[@]}"
+		do
+			if [ -x "${directory_service}/${name_service}" ] &&
+			   [ -z "${path_service}" ]
+			then
+				path_service="${directory_service}/${name_service}"
+			fi
+		done
+
+		if [ -n "${path_service}" ]
+		then
+			"${path_service}" > "${sink}" 2>&1 &
+		fi
+
+	done
+
+}
+
+# main
+
+theme_write
+
+if [ "${option}" = "theme" ]
+then
+	exit 0
+fi
+
+# session settings home and theme data for this session only
+
+export QT_QPA_PLATFORMTHEME="${name_platform_theme}"
+export XDG_CONFIG_HOME="${directory_session_configuration}"
+export XDG_DATA_DIRS="${directory_session_data}${separator_dirs}${XDG_DATA_DIRS:-${dirs_data_default}}"
+export GTK_THEME="${name_theme_gtk}"
+export XCURSOR_THEME="${name_cursor}"
+
+services_start
+
+exec "${name_window_manager}"

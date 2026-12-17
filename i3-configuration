@@ -49,7 +49,7 @@ set $launcher i3-dmenu-desktop
 
 set $lookup dmenu_run
 
-set $status i3status
+set $status i3-status
 
 set $editor i3-sensible-editor
 
@@ -83,9 +83,21 @@ set $mode_gaps_right      Right Gaps:      + | - | 0 [local] / Shift + + | - | 0
 
 $execute test -x "${HOME}/.fehbg" && "${HOME}/.fehbg" || feh --no-fehbg --bg-center $image
 
-# lock screen
+# lock screen - when idle and before sleep
 
-# $execute i3lock --color 000000
+$execute xss-lock --transfer-sleep-lock -- i3-lock
+
+# notifications
+
+$execute i3-notifications --start
+
+# compositor
+
+$execute picom
+
+# clipboard history
+
+$execute i3-clipboard --watch
 
 # settings ─────────────────────────────────────────────────────────────────────
 
@@ -116,6 +128,10 @@ font pango:$font_name $font_size
 
 default_border normal 0
 
+# masked input window - top edge, full width
+
+for_window [title="^i3-prompt$"] floating enable, border none, resize set width 100 ppt height 30 px, move position 0 0
+
 # window title alignment - left | center | right
 
 title_align center
@@ -143,11 +159,11 @@ smart_gaps inverse_outer
 
 # launch
 
-bindsym $modifier+space $execute i3-launch
+bindsym $modifier+space $execute i3-launch --applications
 
 # lookup
 
-bindsym $modifier+l $execute i3-lookup
+bindsym $modifier+l $execute i3-launch --commands
 
 # shortcuts
 
@@ -181,6 +197,12 @@ bindsym $modifier+a $execute i3-navigation
 
 bindsym $modifier+n $execute i3-notes
 
+# notif[i]cations
+
+bindsym $modifier+i $execute i3-notifications --menu
+bindsym $modifier+grave $execute i3-notifications --last
+bindsym $modifier+Shift+grave $execute i3-notifications --close
+
 # processes
 
 bindsym $modifier+e $execute i3-processes
@@ -196,6 +218,42 @@ bindsym $modifier+x kill
 # kill
 
 bindsym --release $modifier+Shift+x $execute xkill
+
+# [n]etwork - wifi
+
+bindsym $modifier+Shift+n $execute i3-network
+
+# [b]luetooth
+
+bindsym $modifier+Shift+b $execute i3-bluetooth
+
+# [d]isplays
+
+bindsym $modifier+Shift+d $execute i3-displays
+
+# audio output - [v]olume device
+
+bindsym $modifier+Shift+v $execute i3-audio --output
+
+# volume
+
+bindsym XF86AudioRaiseVolume $execute i3-audio --raise
+bindsym XF86AudioLowerVolume $execute i3-audio --lower
+bindsym XF86AudioMute        $execute i3-audio --mute
+
+# screenshots - menu / window / area
+
+bindsym Print                $execute i3-screenshot
+bindsym $modifier+Print      $execute i3-screenshot --window
+bindsym --release Shift+Print $execute i3-screenshot --area
+
+# [c]lipboard history
+
+bindsym $modifier+Shift+c $execute i3-clipboard
+
+# [l]ock screen
+
+bindsym $modifier+Shift+l $execute i3-lock
 
 # bindings - windows ───────────────────────────────────────────────────────────
 
@@ -215,15 +273,15 @@ bindsym $modifier+Shift+Right move right
 
 # search windows - focus
 
-bindsym $modifier+j $execute i3-windows
+bindsym $modifier+j $execute i3-windows --focus
 
 # search windows - summon
 
-bindsym $modifier+y $execute i3-summon
+bindsym $modifier+y $execute i3-windows --summon
 
 # search scratchpad windows - show
 
-bindsym $modifier+minus $execute i3-scratchpad
+bindsym $modifier+minus $execute i3-windows --scratchpad
 
 # move focused window to scratchpad
 

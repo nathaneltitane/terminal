@@ -117,10 +117,21 @@ done
 host_download="get.trmnl.me"
 directory_binaries="${HOME}/.local/bin"
 directory_i3="${HOME}/.config/i3"
-directory_i3status="${HOME}/.config/i3status"
 file_i3_configuration="i3-configuration"
-file_i3status_configuration="i3status-configuration"
 file_type_link="config"
+directory_state="${HOME}/.local/state/i3"
+file_apt_configuration="${directory_state}/apt-configuration"
+text_apt_configuration='APT::Install-Recommends "false";'
+directory_sessions="/usr/share/xsessions"
+file_session="${directory_sessions}/i3-kde.desktop"
+file_session_grey="${directory_sessions}/i3-kde-grey.desktop"
+name_session="i3 KDE"
+name_session_grey="i3 KDE Grey"
+comment_session="i3 with KDE applications and the i3 theme"
+comment_session_grey="i3 with KDE applications and the grey i3 theme"
+option_color_grey="--color grey"
+path_session="${directory_binaries}/i3-session"
+format_line='%s\n'
 
 # defaults ─────────────────────────────────────────────────────────────────────
 
@@ -137,23 +148,31 @@ file_type_link="config"
 list_i3+=(
 	bc
 	i3
-	i3status
 	jq
 )
 
 list_addons_i3+=(
+	bluez
 	dmenu
 	dunst
 	feh
+	i3lock
+	konsole
 	libnotify-bin
+	maim
+	network-manager
 	picom
+	pulseaudio-utils
 	ranger
 	rofi
 	stterm
 	surf
 	qiv
 	x11-utils
+	x11-xserver-utils
 	xdg-utils
+	xsel
+	xss-lock
 )
 
 list_install+=(
@@ -165,41 +184,126 @@ frobulator.install "${list_install[@]}"
 
 list_install=()
 
+# kde applications without plasma or kwin
+
+list_kde+=(
+	ark
+	breeze-cursor-theme
+	breeze-icon-theme
+	dolphin
+	ffmpegthumbs
+	gwenview
+	kate
+	kcalc
+	kde-cli-tools
+	kdeconnect
+	kdegraphics-thumbnailers
+	kio-extras
+	okular
+	p7zip-full
+	plasma-integration
+	polkit-kde-agent-1
+	systemsettings
+	unzip
+	xdg-desktop-portal-kde
+	zip
+)
+
+# recommended packages left out for the kde list only
+
+mkdir -p "${directory_state}"
+
+printf "${format_line}" "${text_apt_configuration}" > "${file_apt_configuration}"
+
+frobulator.ownership "${directory_state}"
+
+export APT_CONFIG="${file_apt_configuration}"
+
+frobulator.install "${list_kde[@]}"
+
+unset APT_CONFIG
+
+list_kde=()
+
 # configuration ────────────────────────────────────────────────────────────────
 
 # load interface files
 
 list_interface+=(
 	"${file_i3_configuration}"
-	"${file_i3status_configuration}"
+	bash-function-terminal-default
+	i3-audio
 	i3-backgrounds
+	i3-bluetooth
+	i3-clipboard
 	i3-confirm
 	i3-directory
+	i3-displays
 	i3-exit
 	i3-file
 	i3-file-manager
 	i3-launch
-	i3-lookup
+	i3-lock
 	i3-manual
 	i3-navigation
+	i3-network
 	i3-notes
+	i3-notifications
 	i3-outputs
 	i3-processes
-	i3-scratchpad
+	i3-prompt
+	i3-screenshot
+	i3-session
 	i3-shortcuts
 	i3-status
-	i3-summon
 	i3-template
+	i3-theme
 	i3-windows
 	i3-workspaces
 )
 
 frobulator.download "${host_download}" "${directory_binaries}" "${list_interface[@]}"
 
+list_files_i3=( "${list_interface[@]}" )
+
 list_interface=()
 
 # link configuration files
 
 frobulator.link "${directory_binaries}" "${directory_i3}" "${file_i3_configuration}" "${file_type_link}"
-frobulator.link "${directory_binaries}" "${directory_i3status}" "${file_i3status_configuration}" "${file_type_link}"
+
+# login entries for the black and grey sessions
+
+printf "${format_line}"				\
+	"[Desktop Entry]"				\
+	"Name=${name_session}"			\
+	"Comment=${comment_session}"	\
+	"Exec=${path_session}"			\
+	"TryExec=${path_session}"		\
+	"Type=Application"				\
+	"DesktopNames=i3" > "${file_session}"
+
+printf "${format_line}"								\
+	"[Desktop Entry]"								\
+	"Name=${name_session_grey}"						\
+	"Comment=${comment_session_grey}"				\
+	"Exec=${path_session} ${option_color_grey}"		\
+	"TryExec=${path_session}"						\
+	"Type=Application"								\
+	"DesktopNames=i3" > "${file_session_grey}"
+
+# files back to the user when installed as root
+
+list_owned=(
+	"${directory_i3}"
+	"${directory_state}"
+)
+
+for item_file in "${list_files_i3[@]}"
+do
+	list_owned+=( "${directory_binaries}/${item_file}" )
+done
+
+frobulator.ownership "${list_owned[@]}"
+
 

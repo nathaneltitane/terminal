@@ -2,18 +2,17 @@
 
 indent="	"
 
-# frobulator markers from the local library, when installed
+# shared theme
 
-frobulator="${HOME}/.local/bin/frobulator"
+directory_script="$(dirname -- "${BASH_SOURCE[0]}")"
+file_theme="${directory_script}/i3-theme"
 
-if [ -f "${frobulator}" ]
+if [ -f "${file_theme}" ]
 then
-	source "${frobulator}"
+	source "${file_theme}"
 fi
 
-separator="${marker_spc}${marker_hnt}${marker_spc}"
 joiner=" > "
-sink="${sink:-/dev/null}"
 
 factor_decimal=100
 format_decimal="%s%d.%02d"
@@ -32,6 +31,8 @@ hostname_android="Android"
 hostname_default="localhost"
 user_default="termux"
 directory_battery="/sys/class/power_supply/battery"
+directory_power="/sys/class/power_supply"
+pattern_battery_laptop="BAT*"
 directory_thermal="/sys/class/thermal"
 file_meminfo="/proc/meminfo"
 file_capacity="capacity"
@@ -59,6 +60,15 @@ label_interface="INTERFACE"
 label_gateway="GATEWAY"
 label_address="IP"
 label_disconnected="Network: Disconnected"
+label_volume="VOLUME"
+label_muted="MUTED"
+label_wifi="WIFI"
+label_bluetooth="BLUETOOTH"
+sink_default="@DEFAULT_SINK@"
+line_muted="Mute: yes"
+marker_active="yes"
+marker_device="Device"
+filter_connected="Connected"
 
 list_units=(
 	KB
@@ -304,16 +314,36 @@ status_battery () {
 	# battery_voltage_average_uevent=$(uevent_parse voltage_avg /sys/class/power_supply/battery/uevent)
 	# battery_voltage_now_uevent=$(uevent_parse voltage_now /sys/class/power_supply/battery/uevent)
 
-	if [ -d "${directory_battery}" ]
-	then
-		capacity_battery=$(system_event_parse "${file_capacity}" "${directory_battery}")
+	local directory_power_supply
+	local path_capacity
+	local path_temperature_battery
 
-		temperature_battery=$(system_event_parse "${file_temperature}" "${directory_battery}")
-		temperature_battery=$(decimal_calculate "${temperature_battery}" "${factor_temperature_battery}")
+	# phone battery and laptop batteries
+
+	for directory_power_supply in "${directory_battery}" "${directory_power}"/${pattern_battery_laptop}
+	do
+		path_capacity="${directory_power_supply}/${file_capacity}"
+		path_temperature_battery="${directory_power_supply}/${file_temperature}"
+
+		if [ ! -f "${path_capacity}" ]
+		then
+			continue
+		fi
+
+		capacity_battery=$(system_event_parse "${file_capacity}" "${directory_power_supply}")
 
 		status+="${label_battery} ${capacity_battery}${unit_percentage}${separator}"
-		status+="${label_temperature} ${temperature_battery}${unit_temperature}${separator}"
-	fi
+
+		# laptops report no battery temperature
+
+		if [ -f "${path_temperature_battery}" ]
+		then
+			temperature_battery=$(system_event_parse "${file_temperature}" "${directory_power_supply}")
+			temperature_battery=$(decimal_calculate "${temperature_battery}" "${factor_temperature_battery}")
+
+			status+="${label_temperature} ${temperature_battery}${unit_temperature}${separator}"
+		fi
+	done
 
 }
 
@@ -496,6 +526,119 @@ status_network_information () {
 	fi
 }
 
+status_volume () {
+
+	# use to show the output volume
+
+	local line_mute
+	local item_field
+	local volume_current
+
+	local -a list_fields
+
+	if [ -z "${path_pactl}" ]
+	then
+		return
+	fi
+
+	line_mute="$(pactl get-sink-mute "${sink_default}" 2> "${sink}")"
+
+	if [ "${line_mute}" = "${line_muted}" ]
+	then
+		status+="${label_volume} ${label_muted}${separator}"
+
+		return
+	fi
+
+	read -r -a list_fields < <(pactl get-sink-volume "${sink_default}" 2> "${sink}")
+
+	# first percentage only
+
+	for item_field in "${list_fields[@]}"
+	do
+		if [[ "${item_field}" == *"${unit_percentage}" ]] &&
+		   [ -z "${volume_current}" ]
+		then
+			volume_current="${item_field}"
+		fi
+	done
+
+	if [ -n "${volume_current}" ]
+	then
+		status+="${label_volume} ${volume_current}${separator}"
+	fi
+
+}
+
+status_wifi () {
+
+	# use to show the joined network
+
+	local line_network
+	local active
+	local signal
+	local name_network
+	local bars_network
+
+	local -a list_networks
+
+	if [ -z "${path_nmcli}" ]
+	then
+		return
+	fi
+
+	mapfile -t list_networks < <(nmcli -t -f ACTIVE,SIGNAL,SSID device wifi list --rescan no 2> "${sink}")
+
+	for line_network in "${list_networks[@]}"
+	do
+		active="${line_network%%:*}"
+		line_network="${line_network#*:}"
+		signal="${line_network%%:*}"
+		name_network="${line_network#*:}"
+		name_network="${name_network//\\:/:}"
+		name_network="${name_network//\\\\/\\}"
+
+		if [ "${active}" = "${marker_active}" ]
+		then
+			bars_network="$(signal_bars "${signal}")"
+
+			status+="${label_wifi} ${name_network} ${bars_network}${separator}"
+
+			return
+		fi
+	done
+
+}
+
+status_bluetooth () {
+
+	# use to show connected devices
+
+	local line_device
+	local name_device
+
+	local -a list_devices
+
+	if [ -z "${path_bluetoothctl}" ]
+	then
+		return
+	fi
+
+	mapfile -t list_devices < <(bluetoothctl devices "${filter_connected}" 2> "${sink}")
+
+	for line_device in "${list_devices[@]}"
+	do
+		if [[ "${line_device}" == "${marker_device} "* ]]
+		then
+			line_device="${line_device#${marker_device} }"
+			name_device="${line_device#* }"
+
+			status+="${label_bluetooth} ${name_device}${separator}"
+		fi
+	done
+
+}
+
 status_feed () {
 
 	# use to print the status line
@@ -516,6 +659,12 @@ status_feed () {
 
 		status_network_information
 
+		status_wifi
+
+		status_volume
+
+		status_bluetooth
+
 		echo -e "${status}${indent}"
 
 		unset status
@@ -524,5 +673,11 @@ status_feed () {
 
 	done
 }
+
+# optional tools looked up once
+
+path_pactl="$(command -v pactl)"
+path_nmcli="$(command -v nmcli)"
+path_bluetoothctl="$(command -v bluetoothctl)"
 
 status_feed

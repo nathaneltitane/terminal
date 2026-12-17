@@ -1,0 +1,177 @@
+#!/bin/bash
+
+# shared look of the i3 menus
+
+# frobulator markers when installed
+
+frobulator="${HOME}/.local/bin/frobulator"
+
+if [ -f "${frobulator}" ]
+then
+	source "${frobulator}"
+fi
+
+separator="${marker_spc}${marker_hnt}${marker_spc}"
+sink="${sink:-/dev/null}"
+name_font="Monospace"
+size_font=10
+font="${name_font}:size=${size_font}"
+
+color_background="#000000"
+color_foreground="#FFFFFF"
+color_selected_background="#666666"
+color_selected_foreground="#000000"
+color_urgent="#FF0000"
+
+# session terminal rule shared with the shell
+
+name_function_terminal="bash-function-terminal-default"
+directory_installed="${HOME}/.local/bin"
+name_terminal_last="i3-sensible-terminal"
+name_terminal_xdg="xdg-terminal-exec"
+option_execute="-e"
+
+name_terminal_konsole="konsole"
+prefix_title_konsole="tabtitle="
+
+level_signal_full=75
+level_signal_high=50
+level_signal_low=25
+bars_signal_full="▂▄▆█"
+bars_signal_high="▂▄▆_"
+bars_signal_low="▂▄__"
+bars_signal_weak="▂___"
+
+# functions
+
+terminal_find () {
+
+	# use to pick the session terminal
+
+	local file_function
+
+	for file_function in									\
+		"${directory_script}/${name_function_terminal}"		\
+		"${directory_installed}/${name_function_terminal}"
+	do
+		if [ -f "${file_function}" ] &&
+		   ! declare -F terminal-default > "${sink}"
+		then
+			source "${file_function}"
+		fi
+	done
+
+	terminal="${name_terminal_last}"
+
+	if declare -F terminal-default > "${sink}"
+	then
+		terminal="$(terminal-default)"
+	fi
+
+	execute_options "${terminal}"
+
+}
+
+execute_options () {
+
+	# use to set the run option per terminal
+
+	local name_terminal="${1:-${terminal}}"
+
+	name_terminal="${name_terminal##*/}"
+
+	list_terminal_execute=(
+		"${option_execute}"
+	)
+
+	# xdg-terminal-exec takes the command directly
+
+	if [ "${name_terminal}" = "${name_terminal_xdg}" ]
+	then
+		list_terminal_execute=()
+	fi
+
+}
+
+title_options () {
+
+	# use to set a window title per terminal
+
+	local title="${1}"
+	local name_terminal="${2:-${terminal}}"
+
+	name_terminal="${name_terminal##*/}"
+
+	list_title=()
+
+	if [ "${name_terminal}" = "${name_terminal_xdg}" ]
+	then
+		return
+	fi
+
+	if [ "${name_terminal}" = "${name_terminal_konsole}" ]
+	then
+		list_title=(
+			-p
+			"${prefix_title_konsole}${title}"
+		)
+	else
+		list_title=(
+			-T
+			"${title}"
+		)
+	fi
+
+}
+
+menu_show () {
+
+	# use to show a menu from standard input
+
+	dmenu									\
+		-i									\
+		-l "${lines}"						\
+		-p "${prompt}"						\
+		-fn "${font}"						\
+		-nb "${color_background}"			\
+		-nf "${color_foreground}"			\
+		-sb "${color_selected_background}"	\
+		-sf "${color_selected_foreground}"	\
+		"${@}"
+
+}
+
+signal_bars () {
+
+	# use to draw signal strength
+
+	local signal="${1}"
+
+	# no reading counts as weak
+
+	if [[ ! "${signal}" =~ ^[0-9]+$ ]]
+	then
+		signal=0
+	fi
+
+	if [ "${signal}" -ge "${level_signal_full}" ]
+	then
+		printf '%s' "${bars_signal_full}"
+
+	elif [ "${signal}" -ge "${level_signal_high}" ]
+	then
+		printf '%s' "${bars_signal_high}"
+
+	elif [ "${signal}" -ge "${level_signal_low}" ]
+	then
+		printf '%s' "${bars_signal_low}"
+
+	else
+		printf '%s' "${bars_signal_weak}"
+	fi
+
+}
+
+# terminal for every script
+
+terminal_find

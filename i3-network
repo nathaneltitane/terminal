@@ -1,0 +1,399 @@
+#!/bin/bash
+
+script=$(basename -- "${BASH_SOURCE[0]}")
+
+# shared theme
+
+directory_script="$(dirname -- "${BASH_SOURCE[0]}")"
+file_theme="${directory_script}/i3-theme"
+
+if [ -f "${file_theme}" ]
+then
+	source "${file_theme}"
+fi
+
+# variables
+
+lines=30
+label_prompt="WIFI"
+label_password="PASSWORD"
+label_failed="FAILED"
+label_rescan="[ Rescan ]"
+label_disconnect="[ Disconnect ]"
+label_radio_off="[ Wi-Fi Off ]"
+label_radio_on="[ Wi-Fi On ]"
+label_retry="[ Retry ]"
+label_back="[ Back ]"
+label_empty=""
+marker_connected="●"
+marker_in_use="*"
+security_open="open"
+security_none="--"
+pattern_sae="WPA3"
+pattern_enterprise="802.1X"
+message_enterprise="enterprise networks are not supported"
+prefix_error="Error: "
+key_management_psk="wpa-psk"
+key_management_sae="sae"
+type_wifi="wifi"
+type_connection_wifi="802-11-wireless"
+state_radio_enabled="enabled"
+width_name=32
+width_security=10
+format_line='%s\n'
+format_row="%s   %-${width_name}s %-${width_security}s %s"
+format_edit='set wifi-sec.psk %s\nsave persistent\nquit\n'
+path_prompt="${directory_script}/i3-prompt"
+
+# functions
+
+device_find () {
+
+	# use to find the wifi device
+
+	local line_device
+	local name_device
+	local type_device
+
+	local -a list_devices
+
+	mapfile -t list_devices < <(nmcli -t -f DEVICE,TYPE device)
+
+	unset device_wifi
+
+	for line_device in "${list_devices[@]}"
+	do
+		name_device="${line_device%%:*}"
+		type_device="${line_device#*:}"
+
+		if [ "${type_device}" = "${type_wifi}" ] &&
+		   [ -z "${device_wifi}" ]
+		then
+			device_wifi="${name_device}"
+		fi
+	done
+
+}
+
+networks_parse () {
+
+	# use to list networks once each
+
+	local line_network
+	local text_rest
+	local in_use
+	local signal
+	local security
+	local name_network
+	local item_known
+	local state_seen
+	local bars_network
+	local text_row
+
+	local -a list_networks
+
+	mapfile -t list_networks < <(nmcli -t -f IN-USE,SIGNAL,SECURITY,SSID device wifi list --rescan no)
+
+	list_rows=()
+	list_names=()
+	list_securities=()
+
+	for line_network in "${list_networks[@]}"
+	do
+
+		# fields before the name hold no colons
+
+		in_use="${line_network%%:*}"
+		text_rest="${line_network#*:}"
+		signal="${text_rest%%:*}"
+		text_rest="${text_rest#*:}"
+		security="${text_rest%%:*}"
+		name_network="${text_rest#*:}"
+
+		# terse output escapes colons and backslashes
+
+		name_network="${name_network//\\:/:}"
+		name_network="${name_network//\\\\/\\}"
+
+		# skip hidden networks
+
+		if [ -z "${name_network}" ]
+		then
+			continue
+		fi
+
+		# strongest entry per name only
+
+		unset state_seen
+
+		for item_known in "${list_names[@]}"
+		do
+			if [ "${item_known}" = "${name_network}" ]
+			then
+				state_seen=1
+			fi
+		done
+
+		if [ "${state_seen}" = 1 ]
+		then
+			continue
+		fi
+
+		if [ -z "${security}" ] ||
+		   [ "${security}" = "${security_none}" ]
+		then
+			security="${security_open}"
+		fi
+
+		if [ "${in_use}" = "${marker_in_use}" ]
+		then
+			marker_row="${marker_connected}"
+		else
+			unset marker_row
+		fi
+
+		bars_network="$(signal_bars "${signal}")"
+
+		printf -v text_row "${format_row}" "${bars_network}" "${name_network}" "${security}" "${marker_row}"
+
+		list_rows+=( "${text_row}" )
+		list_names+=( "${name_network}" )
+		list_securities+=( "${security}" )
+	done
+
+}
+
+profile_known () {
+
+	# use to check for a saved profile
+
+	local line_profile
+	local name_profile
+	local type_profile
+
+	local -a list_profiles
+
+	mapfile -t list_profiles < <(nmcli -t -f NAME,TYPE connection show)
+
+	unset state_known
+
+	for line_profile in "${list_profiles[@]}"
+	do
+		name_profile="${line_profile%:*}"
+		type_profile="${line_profile##*:}"
+
+		# terse output escapes colons and backslashes
+
+		name_profile="${name_profile//\\:/:}"
+		name_profile="${name_profile//\\\\/\\}"
+
+		if [ "${name_profile}" = "${1}" ] &&
+		   [ "${type_profile}" = "${type_connection_wifi}" ]
+		then
+			state_known=1
+		fi
+	done
+
+}
+
+network_connect () {
+
+	# use to join a network
+
+	local name_network="${1}"
+	local security="${2}"
+	local key_management="${key_management_psk}"
+	local text_password
+	local text_result
+	local status_connect
+
+	unset message_failure
+
+	profile_known "${name_network}"
+
+	# saved profile
+
+	if [ "${state_known}" = 1 ]
+	then
+		text_result="$(nmcli connection up id "${name_network}" 2>&1)"
+
+		status_connect="${?}"
+
+	# open network
+
+	elif [ "${security}" = "${security_open}" ]
+	then
+		text_result="$(nmcli device wifi connect "${name_network}" 2>&1)"
+
+		status_connect="${?}"
+
+	# enterprise login needs more than a password
+
+	elif [[ "${security}" == *"${pattern_enterprise}"* ]]
+	then
+		message_failure="${message_enterprise}"
+
+		return 1
+
+	# new secured network
+
+	else
+		text_password="$("${path_prompt}" --prompt "${label_password}${separator}${name_network}${separator}")"
+
+		if [ -z "${text_password}" ]
+		then
+			return 2
+		fi
+
+		if [[ "${security}" == *"${pattern_sae}"* ]]
+		then
+			key_management="${key_management_sae}"
+		fi
+
+		nmcli connection add						\
+			type wifi								\
+			con-name "${name_network}"				\
+			ifname "${device_wifi}"					\
+			ssid "${name_network}"					\
+			wifi-sec.key-mgmt "${key_management}"	\
+			> "${sink}"
+
+		# password through standard input only
+
+		printf "${format_edit}" "${text_password}" | nmcli connection edit id "${name_network}" > "${sink}"
+
+		unset text_password
+
+		text_result="$(nmcli connection up id "${name_network}" 2>&1)"
+
+		status_connect="${?}"
+
+		# keep no profile with a wrong password
+
+		if [ "${status_connect}" -ne 0 ]
+		then
+			nmcli connection delete id "${name_network}" > "${sink}" 2>&1
+		fi
+	fi
+
+	if [ "${status_connect}" -ne 0 ]
+	then
+		message_failure="${text_result##*${prefix_error}}"
+		message_failure="${message_failure%%$'\n'*}"
+
+		return 1
+	fi
+
+}
+
+failure_show () {
+
+	# use to offer retry or back
+
+	local prompt="${label_failed}${separator}${1}${separator}${message_failure}${separator}"
+
+	printf "${format_line}" "${label_retry}" "${label_back}" | menu_show
+
+}
+
+# main
+
+device_find
+
+while :
+do
+	state_radio="$(nmcli radio wifi)"
+
+	prompt="${label_prompt}${separator}"
+
+	# radio off offers radio on only
+
+	if [ "${state_radio}" != "${state_radio_enabled}" ]
+	then
+		selection="$(printf "${format_line}" "${label_radio_on}" | menu_show)"
+
+		if [ "${selection}" = "${label_radio_on}" ]
+		then
+			nmcli radio wifi on
+
+			continue
+		fi
+
+		exit 0
+	fi
+
+	networks_parse
+
+	selection="$(printf "${format_line}" "${label_rescan}" "${label_disconnect}" "${label_radio_off}" "${label_empty}" "${list_rows[@]}" | menu_show)"
+
+	# stop without a selection
+
+	if [ -z "${selection}" ]
+	then
+		exit 0
+
+	elif [ "${selection}" = "${label_rescan}" ]
+	then
+		nmcli device wifi rescan > "${sink}" 2>&1
+
+		continue
+
+	elif [ "${selection}" = "${label_disconnect}" ]
+	then
+		nmcli device disconnect "${device_wifi}" > "${sink}"
+
+		exit 0
+
+	elif [ "${selection}" = "${label_radio_off}" ]
+	then
+		nmcli radio wifi off
+
+		exit 0
+	fi
+
+	# listed networks only
+
+	unset index_selection
+
+	for index_row in "${!list_rows[@]}"
+	do
+		if [ "${list_rows[index_row]}" = "${selection}" ]
+		then
+			index_selection="${index_row}"
+		fi
+	done
+
+	if [ -z "${index_selection}" ]
+	then
+		continue
+	fi
+
+	name_selection="${list_names[index_selection]}"
+	security_selection="${list_securities[index_selection]}"
+
+	# retry until joined or back
+
+	while :
+	do
+		network_connect "${name_selection}" "${security_selection}"
+
+		status_network="${?}"
+
+		if [ "${status_network}" -eq 0 ]
+		then
+			exit 0
+
+		elif [ "${status_network}" -eq 2 ]
+		then
+			break
+		fi
+
+		answer="$(failure_show "${name_selection}")"
+
+		if [ "${answer}" != "${label_retry}" ]
+		then
+			break
+		fi
+
+	done
+done

@@ -1,6 +1,15 @@
 #!/bin/bash
 
-terminal="i3-sensible-terminal"
+# shared theme
+
+directory_script="$(dirname -- "${BASH_SOURCE[0]}")"
+file_theme="${directory_script}/i3-theme"
+
+if [ -f "${file_theme}" ]
+then
+	source "${file_theme}"
+fi
+
 command_file_manager="ranger"
 
-"${terminal}" -e "${command_file_manager}"
+"${terminal}" "${list_terminal_execute[@]}" "${command_file_manager}"

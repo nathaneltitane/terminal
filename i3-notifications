@@ -1,0 +1,278 @@
+#!/bin/bash
+
+script=$(basename -- "${BASH_SOURCE[0]}")
+
+# shared theme
+
+directory_script="$(dirname -- "${BASH_SOURCE[0]}")"
+file_theme="${directory_script}/i3-theme"
+
+if [ -f "${file_theme}" ]
+then
+	source "${file_theme}"
+fi
+
+# version
+
+version="2026-12-16"
+
+# defaults
+
+option="menu"
+
+# usage
+
+while (( $# ))
+do
+	case "${1}"
+	in
+		-m|--menu)
+			option="menu"
+		;;
+
+		-l|--last)
+			option="last"
+		;;
+
+		-c|--close)
+			option="close"
+		;;
+
+		-s|--start)
+			option="start"
+		;;
+
+		-h|--help)
+			echo
+			echo -e "Usage: ./${script} -m | -l | -c | -s | -h"
+			echo
+			echo -e "Options:"
+			echo
+			echo -e "-m, --menu      Show the notifications [m]enu (default)."
+			echo
+			echo -e "-l, --last      Show the [l]ast notification again."
+			echo
+			echo -e "-c, --close     [C]lose all notifications."
+			echo
+			echo -e "-s, --start     Write the theme and [s]tart dunst."
+			echo
+			echo -e "-h, --help      Show [h]elp and usage information."
+			echo
+			echo -e "'${script}' [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
+			echo
+
+			exit
+		;;
+
+		"")
+			# handle empty argument:
+			# use default values specified in script
+
+			:
+		;;
+
+		*)
+			echo
+			echo -e "Usage: ./${script} -m | -l | -c | -s | -h"
+			echo
+			echo -e "Unknown option: '${script} ${1}':"
+			echo -e "Type './${script} -h' for help and usage information."
+			echo
+
+			exit 1
+
+		;;
+
+		esac
+
+	shift
+
+done
+
+# variables
+
+lines=15
+label_prompt="NOTIFICATIONS"
+prompt="${label_prompt}${separator}"
+label_action="ACTION"
+label_last="[ Show Last ]"
+label_close="[ Close All ]"
+label_actions="[ Actions ]"
+label_pause="[ Pause ]"
+label_resume="[ Resume ]"
+name_daemon="dunst"
+name_control="dunstctl"
+name_icons="breeze-dark"
+state_paused="true"
+directory_state="${HOME}/.local/state/i3"
+file_configuration="${directory_state}/dunstrc"
+format_line='%s\n'
+format_row="%5d  %s${separator}%s"
+format_entry='%s = %s\n'
+format_text='"%s"'
+format_section='\n[%s]\n'
+width_notification=300
+height_notification=300
+offset_notification="5x5"
+limit_notifications=5
+length_history=20
+size_frame=1
+size_padding=5
+size_icon_minimum=16
+size_icon_maximum=32
+seconds_age=60
+seconds_low=5
+seconds_normal=10
+seconds_critical=0
+
+# functions
+
+settings_write () {
+
+	# use to write the dunst theme
+
+	local text_menu
+
+	text_menu="dmenu -i -l ${lines} -p '${label_action}${separator}' -fn ${font} -nb ${color_background} -nf ${color_foreground} -sb ${color_selected_background} -sf ${color_selected_foreground}"
+
+	printf "${format_section}" global
+	printf "${format_entry}"												\
+		monitor 0															\
+		follow keyboard														\
+		width "${width_notification}"										\
+		height "${height_notification}"										\
+		origin top-right													\
+		offset "${offset_notification}"										\
+		notification_limit "${limit_notifications}"							\
+		indicate_hidden yes													\
+		transparency 0														\
+		separator_height "${size_frame}"									\
+		separator_color frame												\
+		padding "${size_padding}"											\
+		horizontal_padding "${size_padding}"								\
+		text_icon_padding "${size_padding}"									\
+		gap_size "${size_padding}"											\
+		frame_width "${size_frame}"											\
+		corner_radius 0														\
+		font "${name_font} ${size_font}"									\
+		markup full															\
+		format "$(printf "${format_text}" "<b>%a</b>${separator}%s\n%b")"	\
+		alignment left														\
+		vertical_alignment center											\
+		show_age_threshold "${seconds_age}"									\
+		ellipsize middle													\
+		stack_duplicates true												\
+		show_indicators yes													\
+		icon_position left													\
+		min_icon_size "${size_icon_minimum}"								\
+		max_icon_size "${size_icon_maximum}"								\
+		icon_theme "${name_icons}"											\
+		enable_recursive_icon_lookup true									\
+		sticky_history yes													\
+		history_length "${length_history}"									\
+		dmenu "$(printf "${format_text}" "${text_menu}")"					\
+		browser xdg-open													\
+		mouse_left_click close_current										\
+		mouse_middle_click "do_action, close_current"						\
+		mouse_right_click close_all
+
+	# low fades to grey and critical turns red like urgent workspaces
+
+	printf "${format_section}" urgency_low
+	printf "${format_entry}"														\
+		background "$(printf "${format_text}" "${color_background}")"				\
+		foreground "$(printf "${format_text}" "${color_selected_background}")"		\
+		frame_color "$(printf "${format_text}" "${color_selected_background}")"		\
+		timeout "${seconds_low}"
+
+	printf "${format_section}" urgency_normal
+	printf "${format_entry}"														\
+		background "$(printf "${format_text}" "${color_background}")"				\
+		foreground "$(printf "${format_text}" "${color_foreground}")"				\
+		frame_color "$(printf "${format_text}" "${color_selected_background}")"		\
+		timeout "${seconds_normal}"
+
+	printf "${format_section}" urgency_critical
+	printf "${format_entry}"											\
+		background "$(printf "${format_text}" "${color_background}")"	\
+		foreground "$(printf "${format_text}" "${color_urgent}")"		\
+		frame_color "$(printf "${format_text}" "${color_urgent}")"		\
+		timeout "${seconds_critical}"
+
+}
+
+history_rows () {
+
+	# use to list past notifications newest first
+
+	"${name_control}" history 2> "${sink}" |
+		jq -r '.data[0][] | [ .id.data , .appname.data , .summary.data ] | @tsv' |
+		while IFS=$'\t' read -r id_notification name_application text_summary
+		do
+			printf "${format_row}" "${id_notification}" "${name_application}" "${text_summary}"
+			printf "${format_line}"
+		done
+
+}
+
+# main
+
+if [ "${option}" = "start" ]
+then
+	mkdir -p "${directory_state}"
+
+	settings_write > "${file_configuration}"
+
+	exec "${name_daemon}" -config "${file_configuration}"
+fi
+
+if [ "${option}" = "last" ]
+then
+	exec "${name_control}" history-pop
+fi
+
+if [ "${option}" = "close" ]
+then
+	exec "${name_control}" close-all
+fi
+
+# menu with pause state
+
+label_toggle="${label_pause}"
+
+state_daemon="$("${name_control}" is-paused 2> "${sink}")"
+
+if [ "${state_daemon}" = "${state_paused}" ]
+then
+	label_toggle="${label_resume}"
+fi
+
+selection="$(
+	{
+		history_rows
+		printf "${format_line}" "${label_last}" "${label_close}" "${label_actions}" "${label_toggle}"
+	} | menu_show
+)"
+
+if [ "${selection}" = "${label_last}" ]
+then
+	"${name_control}" history-pop
+
+elif [ "${selection}" = "${label_close}" ]
+then
+	"${name_control}" close-all
+
+elif [ "${selection}" = "${label_actions}" ]
+then
+	"${name_control}" context
+
+elif [ "${selection}" = "${label_toggle}" ]
+then
+	"${name_control}" set-paused toggle
+
+# listed entries only
+
+elif [[ "${selection}" =~ ^\ *([0-9]+)\ \  ]]
+then
+	"${name_control}" history-pop "${BASH_REMATCH[1]}"
+fi

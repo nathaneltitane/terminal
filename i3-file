@@ -2,32 +2,23 @@
 
 script=$(basename -- "${BASH_SOURCE[0]}")
 
-terminal="i3-sensible-terminal"
 command_file_manager="ranger"
 
-# frobulator markers from the local library, when installed
+# shared theme
 
-frobulator="${HOME}/.local/bin/frobulator"
+directory_script="$(dirname -- "${BASH_SOURCE[0]}")"
+file_theme="${directory_script}/i3-theme"
 
-if [ -f "${frobulator}" ]
+if [ -f "${file_theme}" ]
 then
-	source "${frobulator}"
+	source "${file_theme}"
 fi
-
-separator="${marker_spc}${marker_hnt}${marker_spc}"
-name_font="Monospace"
-size_font=10
-font="${name_font}:size=${size_font}"
 
 lines=15
 prompt="OPEN FILE${separator}"
 depth_search=1
 type_search="f"
 format_name="%f\n"
-color_background='#000000'
-color_foreground='#FFFFFF'
-color_selected_background='#666666'
-color_selected_foreground='#000000'
 
 # functions
 
@@ -42,22 +33,6 @@ file_list () {
 
 }
 
-menu_show () {
-
-	# use to show a menu from standard input
-
-	dmenu									\
-		-i									\
-		-l "${lines}"						\
-		-p "${prompt}"						\
-		-fn "${font}"						\
-		-nb "${color_background}"			\
-		-nf "${color_foreground}"			\
-		-sb "${color_selected_background}"	\
-		-sf "${color_selected_foreground}"
-
-}
-
 # main
 
 selection="$(file_list | menu_show)"
@@ -69,6 +44,7 @@ then
 	path_selection="${HOME}/${selection}"
 
 	"${terminal}"						\
-		-e "${command_file_manager}"	\
+		"${list_terminal_execute[@]}"	\
+		"${command_file_manager}"		\
 		--selectfile="${path_selection}"
 fi

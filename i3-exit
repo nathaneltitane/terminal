@@ -2,62 +2,44 @@
 
 script=$(basename -- "${BASH_SOURCE[0]}")
 
-# frobulator markers from the local library, when installed
+# shared theme
 
-frobulator="${HOME}/.local/bin/frobulator"
+directory_script="$(dirname -- "${BASH_SOURCE[0]}")"
+file_theme="${directory_script}/i3-theme"
 
-if [ -f "${frobulator}" ]
+if [ -f "${file_theme}" ]
 then
-	source "${frobulator}"
+	source "${file_theme}"
 fi
-
-separator="${marker_spc}${marker_hnt}${marker_spc}"
-name_font="Monospace"
-size_font=10
-font="${name_font}:size=${size_font}"
 
 lines=15
 prompt="EXIT SESSION?"
 
 label_cancel="CANCEL"
 label_logout="LOGOUT"
+label_lock="LOCK"
+label_suspend="SUSPEND"
 label_poweroff="POWEROFF"
 label_reboot="REBOOT"
 format_menu="%s\n"
 command_power="systemctl"
 action_poweroff="poweroff"
 action_reboot="reboot"
-color_background="#000000"
-color_foreground="#FFFFFF"
-color_selected_background="#666666"
-color_selected_foreground="#000000"
+action_suspend="suspend"
+command_lock="${directory_script}/i3-lock"
 
 # functions
-
-menu_show () {
-
-	# use to show a menu from standard input
-
-	dmenu									\
-		-i									\
-		-l "${lines}"						\
-		-p "${prompt}"						\
-		-fn "${font}"						\
-		-nb "${color_background}"			\
-		-nf "${color_foreground}"			\
-		-sb "${color_selected_background}"	\
-		-sf "${color_selected_foreground}"
-
-}
 
 # main
 
 while [ "${selection}" != "${label_cancel}" ] &&
       [ "${selection}" != "${label_logout}" ] &&
+      [ "${selection}" != "${label_lock}" ] &&
+      [ "${selection}" != "${label_suspend}" ] &&
       [ "${selection}" != "${label_poweroff}" ] &&
       [ "${selection}" != "${label_reboot}" ]
 do
-	selection=$(printf "${format_menu}" "${label_cancel}" "${label_logout}" "${label_poweroff}" "${label_reboot}" | menu_show)
+	selection=$(printf "${format_menu}" "${label_cancel}" "${label_logout}" "${label_lock}" "${label_suspend}" "${label_poweroff}" "${label_reboot}" | menu_show)
 
 	if [ -z "${selection}" ]
 	then
@@ -73,6 +55,14 @@ then
 elif [ "${selection}" = "${label_logout}" ]
 then
 	i3-msg exit
+
+elif [ "${selection}" = "${label_lock}" ]
+then
+	"${command_lock}"
+
+elif [ "${selection}" = "${label_suspend}" ]
+then
+	"${command_power}" "${action_suspend}"
 
 elif [ "${selection}" = "${label_poweroff}" ]
 then

@@ -2,28 +2,19 @@
 
 script=$(basename -- "${BASH_SOURCE[0]}")
 
-# frobulator markers from the local library, when installed
+# shared theme
 
-frobulator="${HOME}/.local/bin/frobulator"
+directory_script="$(dirname -- "${BASH_SOURCE[0]}")"
+file_theme="${directory_script}/i3-theme"
 
-if [ -f "${frobulator}" ]
+if [ -f "${file_theme}" ]
 then
-	source "${frobulator}"
+	source "${file_theme}"
 fi
-
-separator="${marker_spc}${marker_hnt}${marker_spc}"
-name_font="Monospace"
-size_font=10
-font="${name_font}:size=${size_font}"
 
 lines=15
 label_prompt="MOVE WORKSPACE TO OUTPUT"
 prompt="${label_prompt}${separator}"
-
-color_background="#000000"
-color_foreground="#FFFFFF"
-color_selected_background="#666666"
-color_selected_foreground="#000000"
 
 # functions
 
@@ -32,22 +23,6 @@ selections_parse () {
 	# use to list active outputs
 
 	i3-msg -t get_outputs | jq -r '.[] | select(.active and .name != "__i3") | .name'
-
-}
-
-menu_show () {
-
-	# use to show a menu from standard input
-
-	dmenu									\
-		-i									\
-		-l "${lines}"						\
-		-p "${prompt}"						\
-		-fn "${font}"						\
-		-nb "${color_background}"			\
-		-nf "${color_foreground}"			\
-		-sb "${color_selected_background}"	\
-		-sf "${color_selected_foreground}"
 
 }
 

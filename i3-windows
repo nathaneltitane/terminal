@@ -2,28 +2,121 @@
 
 script=$(basename -- "${BASH_SOURCE[0]}")
 
-# frobulator markers from the local library, when installed
+# shared theme
 
-frobulator="${HOME}/.local/bin/frobulator"
+directory_script="$(dirname -- "${BASH_SOURCE[0]}")"
+file_theme="${directory_script}/i3-theme"
 
-if [ -f "${frobulator}" ]
+if [ -f "${file_theme}" ]
 then
-	source "${frobulator}"
+	source "${file_theme}"
 fi
 
-separator="${marker_spc}${marker_hnt}${marker_spc}"
-name_font="Monospace"
-size_font=10
-font="${name_font}:size=${size_font}"
+# version
+
+version="2026-12-16"
+
+# defaults
+
+option="focus"
+
+# usage
+
+while (( $# ))
+do
+	case "${1}"
+	in
+		-f|--focus)
+			option="focus"
+		;;
+
+		-s|--summon)
+			option="summon"
+		;;
+
+		-p|--scratchpad)
+			option="scratchpad"
+		;;
+
+		-h|--help)
+			echo
+			echo -e "Usage: ./${script} -f | -s | -p | -h"
+			echo
+			echo -e "Options:"
+			echo
+			echo -e "Note:               Without an option, windows are searched to focus."
+			echo
+			echo -e "-f, --focus         Search windows and [f]ocus the selection."
+			echo
+			echo -e "-s, --summon        Search windows and [s]ummon the selection to the current workspace."
+			echo
+			echo -e "-p, --scratchpad    Search scratch[p]ad windows and show the selection."
+			echo
+			echo -e "-h, --help          Show [h]elp and usage information."
+			echo
+			echo -e "'${script}'        [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
+			echo
+
+			exit
+		;;
+
+		"")
+			# handle empty argument:
+			# use default values specified in script
+
+			:
+		;;
+
+		*)
+			echo
+			echo -e "Usage: ./${script} -f | -s | -p | -h"
+			echo
+			echo -e "Unknown option: '${script} ${1}':"
+			echo -e "Type './${script} -h' for help and usage information."
+			echo
+
+			exit 1
+
+		;;
+
+		esac
+
+	shift
+
+done
+
+# variables
 
 lines=30
-label_prompt="SEARCH WINDOWS - SELECT TO FOCUS"
-prompt="${label_prompt}${separator}"
+name_scratchpad="__i3_scratch"
 
-color_background="#000000"
-color_foreground="#FFFFFF"
-color_selected_background="#666666"
-color_selected_foreground="#000000"
+label_prompt_focus="SEARCH WINDOWS - SELECT TO FOCUS"
+label_prompt_summon="SEARCH WINDOWS - SELECT TO SUMMON"
+label_prompt_scratchpad="SEARCH SCRATCHPAD - SELECT TO SHOW"
+
+command_focus="focus"
+command_summon="move container to workspace current, focus"
+command_scratchpad="scratchpad show"
+
+# option settings
+
+if [ "${option}" = "summon" ]
+then
+	label_prompt="${label_prompt_summon}"
+	command_window="${command_summon}"
+
+elif [ "${option}" = "scratchpad" ]
+then
+	label_prompt="${label_prompt_scratchpad}"
+	command_window="${command_scratchpad}"
+	filter_workspace="${name_scratchpad}"
+
+else
+	label_prompt="${label_prompt_focus}"
+	command_window="${command_focus}"
+fi
+
+prompt="${label_prompt}${separator}"
 
 # functions
 
@@ -31,28 +124,15 @@ selections_parse () {
 
 	# use to list windows
 
-	i3-msg -t get_tree | jq -r '
+	i3-msg -t get_tree | jq					\
+		--raw-output						\
+		--arg filter "${filter_workspace}"	\
+		'
 		def windows($workspace):
 			(if .type == "workspace" then .name else $workspace end) as $name |
-			(if .window != null then [.id, $name, (.window_properties.class // ""), (.name // "")] | @tsv else empty end),
+			(if .window != null and ($filter == "" or $name == $filter) then [.id, $name, (.window_properties.class // ""), (.name // "")] | @tsv else empty end),
 			((.nodes[]?, .floating_nodes[]?) | windows($name));
 		windows("")'
-
-}
-
-menu_show () {
-
-	# use to show a menu from standard input
-
-	dmenu									\
-		-i									\
-		-l "${lines}"						\
-		-p "${prompt}"						\
-		-fn "${font}"						\
-		-nb "${color_background}"			\
-		-nf "${color_foreground}"			\
-		-sb "${color_selected_background}"	\
-		-sf "${color_selected_foreground}"
 
 }
 
@@ -96,5 +176,5 @@ selection_check
 if [[ "${id_container}" =~ ^[0-9]+$ ]] &&
    [ "${state_match}" = 1 ]
 then
-	i3-msg "[con_id=${id_container}] focus"
+	i3-msg "[con_id=${id_container}] ${command_window}"
 fi

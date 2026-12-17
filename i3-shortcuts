@@ -7,139 +7,241 @@ shortcuts='
 
 [ Bar ]                 Show bar                                                Modifier
 
-[ Launch ]              Open launcher                                           Modifier + Space
+[ Launch ]              Open launcher                                           @$execute i3-launch --applications
 
-[ Lookup ]              Open command [l]ookup                                   Modifier + L
+[ Lookup ]              Open command [l]ookup                                   @$execute i3-launch --commands
 
-[ Shortcuts ]           Show shortcuts [i]nformation                            Modifier + Shift + I
+[ Shortcuts ]           Show shortcuts [i]nformation                            @$execute i3-shortcuts
 
-[ Backgrounds ]         Change back[g]round image                               Modifier + G
+[ Backgrounds ]         Change back[g]round image                               @$execute i3-backgrounds
 
-[ Files ]               Open file manager                                       Modifier + M
-                        Open [f]ile                                             Modifier + Shift + F
-                        Open [d]irectory                                        Modifier + D
+[ Files ]               Open file manager                                       @$execute i3-file-manager
+                        Open [f]ile                                             @$execute i3-file
+                        Open [d]irectory                                        @$execute i3-directory
 
-[ Manuals ]             System manuals [q]uery                                  Modifier + Q
+[ Manuals ]             System manuals [q]uery                                  @$execute i3-manual
 
-[ Navigation ]          N[a]vigate filesystem                                   Modifier + A
+[ Navigation ]          N[a]vigate filesystem                                   @$execute i3-navigation
 
-[ Notes ]               Open / take [n]otes                                     Modifier + N
+[ Notes ]               Open / take [n]otes                                     @$execute i3-notes
 
-[ Processes ]           Search / terminate proc[e]ss                            Modifier + E
+[ Processes ]           Search / terminate proc[e]ss                            @$execute i3-processes
 
-[ Terminal ]            Open [t]erminal                                         Modifier + T
+[ Terminal ]            Open [t]erminal                                         @$execute $terminal
 
-[ Terminate ]           Terminate focused application instance                  Modifier + X
+[ Terminate ]           Terminate focused application instance                  @kill
 
-[ Terminate ]           Kill application instance                               Modifier + Shift + X
+[ Terminate ]           Kill application instance                               @$execute xkill
 
-[ Window Focus ]        Change focus [up]                                       Modifier + Up
-                        Change focus [left]                                     Modifier + Left
-                        Change focus [down]                                     Modifier + Down
-                        Change focus [right]                                    Modifier + Right
+[ Network ]             Select wifi [n]etwork                                   @$execute i3-network
 
-[ Window Move ]         Move focused window [up]                                Modifier + Shift + Up
-                        Move focused window [left]                              Modifier + Shift + Left
-                        Move focused window [down]                              Modifier + Shift + Down
-                        Move focused window [right]                             Modifier + Shift + Right
+[ Bluetooth ]           Manage [b]luetooth devices                              @$execute i3-bluetooth
 
-[ Windows ]             Search windows - focus                                  Modifier + J
-                        Search windows - summon                                 Modifier + Y
+[ Displays ]            Change [d]isplay layout                                 @$execute i3-displays
 
-[ Scratchpad ]          Search scratchpad windows - show                        Modifier + Minus
-                        Move focused window to scratchpad                       Modifier + Shift + Minus
+[ Audio ]               Select audio output - [v]olume device                   @$execute i3-audio --output
+                        Raise / lower volume                                    Volume Keys
+                        Toggle mute                                             Mute Key
+
+[ Screenshots ]         Capture screen - menu                                   @$execute i3-screenshot
+                        Capture focused window                                  @$execute i3-screenshot --window
+                        Capture selected area                                   @$execute i3-screenshot --area
+
+[ Clipboard ]           Open [c]lipboard history                                @$execute i3-clipboard
+
+[ Notifications ]       Open notif[i]cations menu                               @$execute i3-notifications --menu
+                        Show last notification again                            @$execute i3-notifications --last
+                        Close all notifications                                 @$execute i3-notifications --close
+
+[ Lock ]                [L]ock screen                                           @$execute i3-lock
+
+[ Window Focus ]        Change focus [up]                                       @focus up
+                        Change focus [left]                                     @focus left
+                        Change focus [down]                                     @focus down
+                        Change focus [right]                                    @focus right
+
+[ Window Move ]         Move focused window [up]                                @move up
+                        Move focused window [left]                              @move left
+                        Move focused window [down]                              @move down
+                        Move focused window [right]                             @move right
+
+[ Windows ]             Search windows - focus                                  @$execute i3-windows --focus
+                        Search windows - summon                                 @$execute i3-windows --summon
+
+[ Scratchpad ]          Search scratchpad windows - show                        @$execute i3-windows --scratchpad
+                        Move focused window to scratchpad                       @move scratchpad
 
 [ Window Layout ]       Move floating window                                    Modifier + Mouse
 
-                        Toggle [f]ullscreen windows                             Modifier + F
-                        Toggle floating [w]indows                               Modifier + W
-                        Change [w]indow focus - tiling / floating               Modifier + Shift + W
+                        Toggle [f]ullscreen windows                             @fullscreen toggle
+                        Toggle floating [w]indows                               @floating toggle
+                        Change [w]indow focus - tiling / floating               @focus mode_toggle
 
-[ Container Layout ]    Change container layout  - [s]plit                      Modifier + S
-                        Change container layout  - stac[k]                      Modifier + K
-                        Change container layout  - ta[b]                        Modifier + B
+[ Container Layout ]    Change container layout  - [s]plit                      @layout toggle split
+                        Change container layout  - stac[k]                      @layout stacking
+                        Change container layout  - ta[b]                        @layout tabbed
 
-                        Split container - [h]orizontal divider                  Modifier + H
-                        Split container - [v]ertical divider                    Modifier + V
+                        Split container - [h]orizontal divider                  @split v
+                        Split container - [v]ertical divider                    @split h
 
-                        Focus [p]arent container                                Modifier + P
-                        Focus [c]hild container                                 Modifier + C
+                        Focus [p]arent container                                @focus parent
+                        Focus [c]hild container                                 @focus child
 
-                        Move floating container to [a]bsolute center            Modifier + Shift + A
-                        Move container to current [m]ouse cursor position       Modifier + Shift + M
+                        Move floating container to [a]bsolute center            @move absolute position center
+                        Move container to current [m]ouse cursor position       @move position mouse
 
-[ Workspaces ]          Switch to workspace [1]                                 Modifier + 1
-                        Switch to workspace [2]                                 Modifier + 2
-                        Switch to workspace [3]                                 Modifier + 3
-                        Switch to workspace [4]                                 Modifier + 4
-                        Switch to workspace [5]                                 Modifier + 5
-                        Switch to workspace [6]                                 Modifier + 6
-                        Switch to workspace [7]                                 Modifier + 7
-                        Switch to workspace [8]                                 Modifier + 8
+[ Workspaces ]          Switch to workspace [1]                                 @workspace number $workspace1
+                        Switch to workspace [2]                                 @workspace number $workspace2
+                        Switch to workspace [3]                                 @workspace number $workspace3
+                        Switch to workspace [4]                                 @workspace number $workspace4
+                        Switch to workspace [5]                                 @workspace number $workspace5
+                        Switch to workspace [6]                                 @workspace number $workspace6
+                        Switch to workspace [7]                                 @workspace number $workspace7
+                        Switch to workspace [8]                                 @workspace number $workspace8
 
-                        Move container to workspace [1]                         Modifier + Shift + 1
-                        Move container to workspace [2]                         Modifier + Shift + 2
-                        Move container to workspace [3]                         Modifier + Shift + 3
-                        Move container to workspace [4]                         Modifier + Shift + 4
-                        Move container to workspace [5]                         Modifier + Shift + 5
-                        Move container to workspace [6]                         Modifier + Shift + 6
-                        Move container to workspace [7]                         Modifier + Shift + 7
-                        Move container to workspace [8]                         Modifier + Shift + 8
+                        Move container to workspace [1]                         @move container to workspace number $workspace1
+                        Move container to workspace [2]                         @move container to workspace number $workspace2
+                        Move container to workspace [3]                         @move container to workspace number $workspace3
+                        Move container to workspace [4]                         @move container to workspace number $workspace4
+                        Move container to workspace [5]                         @move container to workspace number $workspace5
+                        Move container to workspace [6]                         @move container to workspace number $workspace6
+                        Move container to workspace [7]                         @move container to workspace number $workspace7
+                        Move container to workspace [8]                         @move container to workspace number $workspace8
 
-                        Search workspaces                                       Modifier + U
-                        Move workspace to [o]utput                              Modifier + O
+                        Search workspaces                                       @$execute i3-workspaces
+                        Move workspace to [o]utput                              @$execute i3-outputs
 
-[ Gaps ]                Enter [g]aps management mode                            Modifier + Shift + G
+[ Gaps ]                Enter [g]aps management mode                            @mode "$mode_gaps"
 
-[ Resize Mode ]         Enter tile resi[z]e mode                                Modifier + Z
+[ Resize Mode ]         Enter tile resi[z]e mode                                @mode "resize"
 
                         Resize - reset window to configured size                Modifier + Shift + Z
                         Resize - shrink window height by 10 px                  Up
                         Resize - shrink window width by 10 px                   Left
                         Resize - grow window height by 10 px                    Down
                         Resize - grow window width by 10 px                     Right
-                        Resize - Exit resi[z]e mode                             Modifier + Z
+                        Resize - Exit resi[z]e mode                             @mode "resize"
 
-[ Session ]             [R]eload i3 configuration                               Modifier + R
-                        [R]estart i3                                            Modifier + Shift + R
-                        [E]xit i3 - logout / poweroff / reboot                  Modifier + Shift + E
+[ Session ]             [R]eload i3 configuration                               @reload
+                        [R]estart i3                                            @restart
+                        [E]xit i3 - session menu                                @$execute i3-exit
 
 '
 
 # variables
 
-# frobulator markers from the local library, when installed
+# shared theme
 
-frobulator="${HOME}/.local/bin/frobulator"
+directory_script="$(dirname -- "${BASH_SOURCE[0]}")"
+file_theme="${directory_script}/i3-theme"
 
-if [ -f "${frobulator}" ]
+if [ -f "${file_theme}" ]
 then
-	source "${frobulator}"
+	source "${file_theme}"
 fi
-
-separator="${marker_spc}${marker_hnt}${marker_spc}"
-name_font="Monospace"
-size_font=10
-font="${name_font}:size=${size_font}"
-
-color_background="#000000"
-color_foreground="#FFFFFF"
-color_selected_background="#666666"
-color_selected_foreground="#000000"
 
 lines="$(echo "${shortcuts}" | wc --lines)"
 prompt="SHORTCUTS${separator}"
 
 indent='                        '
 pattern_heading='^\['
+marker_command="@"
+label_unbound="Not bound"
+name_modifier="Modifier"
+separator_keys=" + "
+file_configuration="${HOME}/.config/i3/config"
+pattern_binding='^[[:space:]]*bindsym[[:space:]]+(--release[[:space:]]+)?([^[:space:]]+)[[:space:]]+(.+)$'
+pattern_mode_start='^[[:space:]]*mode[[:space:]].*\{[[:space:]]*$'
+pattern_mode_end='^[[:space:]]*\}[[:space:]]*$'
+
+# key names shown in words
+
+declare -A map_key_names=(
+	[\$modifier]="${name_modifier}"
+	[space]="Space"
+	[minus]="Minus"
+	[grave]="\`"
+)
+
+declare -A map_keys
 
 # functions
+
+keys_format () {
+
+	# use to write a key chord in words
+
+	local text_keys="${1}"
+	local item_key
+	local text_name
+	local text_chord
+
+	local -a list_keys
+
+	IFS="+" read -r -a list_keys <<< "${text_keys}"
+
+	for item_key in "${list_keys[@]}"
+	do
+		text_name="${map_key_names[${item_key}]:-${item_key^}}"
+
+		if [ -n "${text_chord}" ]
+		then
+			text_chord="${text_chord}${separator_keys}"
+		fi
+
+		text_chord="${text_chord}${text_name}"
+	done
+
+	printf '%s' "${text_chord}"
+
+}
+
+bindings_read () {
+
+	# use to map each top level i3 command to its keys
+
+	local text_configuration
+	local line_configuration
+	local depth_mode=0
+
+	# loaded configuration first then the file
+
+	text_configuration="$(i3-msg -t get_config 2> "${sink}" | jq -r '.config // empty' 2> "${sink}")"
+
+	if [ -z "${text_configuration}" ] &&
+	   [ -f "${file_configuration}" ]
+	then
+		text_configuration="$(< "${file_configuration}")"
+	fi
+
+	while IFS= read -r line_configuration
+	do
+		if [[ "${line_configuration}" =~ ${pattern_mode_start} ]]
+		then
+			(( depth_mode ++ ))
+
+		elif [[ "${line_configuration}" =~ ${pattern_mode_end} ]] &&
+		     [ "${depth_mode}" -gt 0 ]
+		then
+			(( depth_mode -- ))
+
+		elif [[ "${line_configuration}" =~ ${pattern_binding} ]] &&
+		     [ "${depth_mode}" -eq 0 ] &&
+		     [ -z "${map_keys[${BASH_REMATCH[3]}]}" ]
+		then
+			map_keys[${BASH_REMATCH[3]}]="$(keys_format "${BASH_REMATCH[2]}")"
+		fi
+	done <<< "${text_configuration}"
+
+}
 
 shortcuts_parse () {
 
 	# use to indent lines under a heading
 
 	local line
+	local text_command
+	local text_keys
 
 	while read -r line
 	do
@@ -148,27 +250,22 @@ shortcuts_parse () {
 			line="${indent}${line}"
 		fi
 
+		# commands resolve to their current keys
+
+		if [[ "${line}" == *"${marker_command}"* ]]
+		then
+			text_command="${line#*"${marker_command}"}"
+			text_keys="${map_keys[${text_command}]:-${label_unbound}}"
+			line="${line%%"${marker_command}"*}${text_keys}"
+		fi
+
 		echo "${line}"
 	done <<< "${shortcuts}"
 
 }
 
-menu_show () {
-
-	# use to show a menu from standard input
-
-	dmenu									\
-		-i									\
-		-l "${lines}"						\
-		-p "${prompt}"						\
-		-fn "${font}"						\
-		-nb "${color_background}"			\
-		-nf "${color_foreground}"			\
-		-sb "${color_selected_background}"	\
-		-sf "${color_selected_foreground}"
-
-}
-
 # main
+
+bindings_read
 
 shortcuts_parse | menu_show

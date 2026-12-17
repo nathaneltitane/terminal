@@ -1,0 +1,203 @@
+#!/bin/bash
+
+script=$(basename -- "${BASH_SOURCE[0]}")
+
+# shared theme
+
+directory_script="$(dirname -- "${BASH_SOURCE[0]}")"
+file_theme="${directory_script}/i3-theme"
+
+if [ -f "${file_theme}" ]
+then
+	source "${file_theme}"
+fi
+
+# variables
+
+lines=15
+label_prompt="DISPLAYS"
+prompt="${label_prompt}${separator}"
+label_extend_right="[ Extend Right ]"
+label_extend_left="[ Extend Left ]"
+label_mirror="[ Mirror ]"
+format_only="[ %s Only ]"
+format_line='%s\n'
+state_connected="connected"
+state_disconnected="disconnected"
+marker_primary="primary"
+file_background="${HOME}/.fehbg"
+
+# functions
+
+outputs_parse () {
+
+	# use to sort outputs primary first
+
+	local line_output
+	local name_output
+
+	local -a list_fields
+	local -a list_lines
+
+	mapfile -t list_lines < <(xrandr --query)
+
+	list_connected=()
+	list_disconnected=()
+
+	for line_output in "${list_lines[@]}"
+	do
+		read -r -a list_fields <<< "${line_output}"
+
+		name_output="${list_fields[0]}"
+
+		if [ "${list_fields[1]}" = "${state_connected}" ] &&
+		   [ "${list_fields[2]}" = "${marker_primary}" ]
+		then
+			list_connected=( "${name_output}" "${list_connected[@]}" )
+
+		elif [ "${list_fields[1]}" = "${state_connected}" ]
+		then
+			list_connected+=( "${name_output}" )
+
+		elif [ "${list_fields[1]}" = "${state_disconnected}" ]
+		then
+			list_disconnected+=( "${name_output}" )
+		fi
+	done
+
+}
+
+layout_apply () {
+
+	# use to run xrandr then redraw the background
+
+	local name_output
+
+	local -a list_arguments
+
+	list_arguments=( "${@}" )
+
+	# switch off unplugged outputs
+
+	for name_output in "${list_disconnected[@]}"
+	do
+		list_arguments+=(
+			--output "${name_output}"
+			--off
+		)
+	done
+
+	xrandr "${list_arguments[@]}"
+
+	if [ -x "${file_background}" ]
+	then
+		"${file_background}"
+	fi
+
+}
+
+# main
+
+outputs_parse
+
+list_rows=()
+
+if [ "${#list_connected[@]}" -ge 2 ]
+then
+	list_rows+=(
+		"${label_extend_right}"
+		"${label_extend_left}"
+		"${label_mirror}"
+	)
+fi
+
+for name_output in "${list_connected[@]}"
+do
+	printf -v label_only "${format_only}" "${name_output}"
+
+	list_rows+=( "${label_only}" )
+done
+
+selection="$(printf "${format_line}" "${list_rows[@]}" | menu_show)"
+
+# stop without a selection
+
+if [ -z "${selection}" ]
+then
+	exit 0
+fi
+
+output_first="${list_connected[0]}"
+output_second="${list_connected[1]}"
+
+if [ "${selection}" = "${label_extend_right}" ] &&
+   [ -n "${output_second}" ]
+then
+	layout_apply						\
+		--output "${output_first}"		\
+		--auto							\
+		--primary						\
+		--output "${output_second}"		\
+		--auto							\
+		--right-of "${output_first}"
+
+elif [ "${selection}" = "${label_extend_left}" ] &&
+     [ -n "${output_second}" ]
+then
+	layout_apply						\
+		--output "${output_first}"		\
+		--auto							\
+		--primary						\
+		--output "${output_second}"		\
+		--auto							\
+		--left-of "${output_first}"
+
+elif [ "${selection}" = "${label_mirror}" ] &&
+     [ -n "${output_second}" ]
+then
+	layout_apply						\
+		--output "${output_first}"		\
+		--auto							\
+		--primary						\
+		--output "${output_second}"		\
+		--auto							\
+		--same-as "${output_first}"
+
+else
+
+	# one output on and the others off
+
+	for name_output in "${list_connected[@]}"
+	do
+		printf -v label_only "${format_only}" "${name_output}"
+
+		if [ "${selection}" = "${label_only}" ]
+		then
+			output_only="${name_output}"
+		fi
+	done
+
+	if [ -z "${output_only}" ]
+	then
+		exit 0
+	fi
+
+	list_arguments=(
+		--output "${output_only}"
+		--auto
+		--primary
+	)
+
+	for name_output in "${list_connected[@]}"
+	do
+		if [ "${name_output}" != "${output_only}" ]
+		then
+			list_arguments+=(
+				--output "${name_output}"
+				--off
+			)
+		fi
+	done
+
+	layout_apply "${list_arguments[@]}"
+fi

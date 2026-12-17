@@ -1,0 +1,252 @@
+#!/bin/bash
+
+script=$(basename -- "${BASH_SOURCE[0]}")
+
+# shared theme
+
+directory_script="$(dirname -- "${BASH_SOURCE[0]}")"
+file_theme="${directory_script}/i3-theme"
+
+if [ -f "${file_theme}" ]
+then
+	source "${file_theme}"
+fi
+
+# version
+
+version="2026-12-16"
+
+# defaults
+
+option="open"
+label_prompt="INPUT${separator}"
+
+# usage
+
+while (( $# ))
+do
+	case "${1}"
+	in
+		-p|--prompt)
+			label_prompt="${2}"
+
+			shift
+		;;
+
+		-r|--read)
+			option="read"
+			path_channel="${2}"
+
+			shift
+		;;
+
+		-h|--help)
+			echo
+			echo -e "Usage: ./${script} -p [Prompt] | -r [Channel] | -h"
+			echo
+			echo -e "Options:"
+			echo
+			echo -e "Note:             Typed text is masked and printed to standard output."
+			echo
+			echo -e "-p, --prompt      Show the [p]rompt text in the input window."
+			echo
+			echo -e "-r, --read        [R]ead keys inside the input window - internal."
+			echo
+			echo -e "-h, --help        Show [h]elp and usage information."
+			echo
+			echo -e "'${script}'       [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
+			echo
+
+			exit
+		;;
+
+		"")
+			# handle empty argument:
+			# use default values specified in script
+
+			:
+		;;
+
+		*)
+			echo
+			echo -e "Usage: ./${script} -p [Prompt] | -r [Channel] | -h"
+			echo
+			echo -e "Unknown option: '${script} ${1}':"
+			echo -e "Type './${script} -h' for help and usage information."
+			echo
+
+			exit 1
+
+		;;
+
+		esac
+
+	shift
+
+done
+
+# variables
+
+name_terminal_prompt="stterm"
+title_window="i3-prompt"
+directory_runtime="${XDG_RUNTIME_DIR:-/tmp}"
+name_channel="i3-prompt-channel"
+path_script="${directory_script}/${script}"
+seconds_wait=1
+marker_mask="•"
+key_escape=$'\e'
+key_delete=$'\x7f'
+key_backspace=$'\b'
+format_colors='\e]11;%s\a\e]10;%s\a'
+format_erase='\b \b'
+format_result='%s\0'
+
+# functions
+
+input_read () {
+
+	# use to read masked keys
+
+	local character
+	local text_input
+	local state_cancel
+
+	# theme colours and prompt
+
+	printf "${format_colors}" "${color_background}" "${color_foreground}"
+
+	printf '%s' "${label_prompt}"
+
+	while IFS= read -r -s -n 1 character
+	do
+
+		# enter ends the input
+
+		if [ -z "${character}" ]
+		then
+			break
+
+		# escape cancels
+
+		elif [ "${character}" = "${key_escape}" ]
+		then
+			state_cancel=1
+
+			break
+
+		# backspace removes one character
+
+		elif [ "${character}" = "${key_delete}" ] ||
+		     [ "${character}" = "${key_backspace}" ]
+		then
+			if [ -n "${text_input}" ]
+			then
+				text_input="${text_input%?}"
+
+				printf "${format_erase}"
+			fi
+
+		else
+			text_input+="${character}"
+
+			printf '%s' "${marker_mask}"
+		fi
+	done
+
+	if [ "${state_cancel}" = 1 ]
+	then
+		unset text_input
+	fi
+
+	printf "${format_result}" "${text_input}" > "${path_channel}"
+
+	unset text_input
+
+}
+
+input_open () {
+
+	# use to open the input window
+
+	local path_channel_open="${directory_runtime}/${name_channel}-${USER}"
+	local path_process
+	local descriptor_channel
+	local id_terminal
+	local text_input
+	local status_read
+	local path_terminal
+	local terminal_prompt
+
+	# small terminal first
+
+	path_terminal="$(command -v "${name_terminal_prompt}")"
+
+	if [ -n "${path_terminal}" ]
+	then
+		terminal_prompt="${path_terminal}"
+	else
+		terminal_prompt="${terminal}"
+	fi
+
+	title_options "${title_window}" "${terminal_prompt}"
+	execute_options "${terminal_prompt}"
+
+	# one private channel reused per user
+
+	if [ ! -p "${path_channel_open}" ]
+	then
+		mkfifo --mode=600 "${path_channel_open}"
+	fi
+
+	"${terminal_prompt}"				\
+		"${list_title[@]}"				\
+		"${list_terminal_execute[@]}"	\
+		"${path_script}"				\
+		--read "${path_channel_open}"	\
+		--prompt "${label_prompt}" &
+
+	id_terminal=$!
+	path_process="/proc/${id_terminal}"
+
+	# read and write keeps the channel open
+
+	exec {descriptor_channel}<> "${path_channel_open}"
+
+	# wait while the window lives
+
+	while :
+	do
+		IFS= read -r -t "${seconds_wait}" -d '' text_input <&"${descriptor_channel}"
+
+		status_read="${?}"
+
+		if [ "${status_read}" -eq 0 ]
+		then
+			break
+		fi
+
+		if [ ! -d "${path_process}" ]
+		then
+			unset text_input
+
+			break
+		fi
+
+	done
+
+	exec {descriptor_channel}<&-
+
+	printf '%s' "${text_input}"
+
+	unset text_input
+
+}
+
+# main
+
+if [ "${option}" = "read" ]
+then
+	input_read
+else
+	input_open
+fi

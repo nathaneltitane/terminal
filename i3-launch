@@ -2,35 +2,134 @@
 
 script=$(basename -- "${BASH_SOURCE[0]}")
 
-# frobulator markers from the local library, when installed
+# shared theme
 
-frobulator="${HOME}/.local/bin/frobulator"
+directory_script="$(dirname -- "${BASH_SOURCE[0]}")"
+file_theme="${directory_script}/i3-theme"
 
-if [ -f "${frobulator}" ]
+if [ -f "${file_theme}" ]
 then
-	source "${frobulator}"
+	source "${file_theme}"
 fi
 
-separator="${marker_spc}${marker_hnt}${marker_spc}"
-name_prompt="LAUNCH"
+# version
 
-font_menu="Monospace:size=10"
-color_background="#000000"
-color_foreground="#FFFFFF"
-color_selected_background="#666666"
-color_selected_foreground="#000000"
+version="2026-12-16"
 
-prompt="${name_prompt}${separator}"
+# defaults
 
-i3-dmenu-desktop							\
-	--dmenu="								\
-		dmenu								\
+option="applications"
+
+# usage
+
+while (( $# ))
+do
+	case "${1}"
+	in
+		-a|--applications)
+			option="applications"
+		;;
+
+		-c|--commands)
+			option="commands"
+		;;
+
+		-h|--help)
+			echo
+			echo -e "Usage: ./${script} -a | -c | -h"
+			echo
+			echo -e "Options:"
+			echo
+			echo -e "Note:                 Without an option, applications are listed."
+			echo
+			echo -e "-a, --applications    Launch installed [a]pplications."
+			echo
+			echo -e "-c, --commands        Run [c]ommands found in the path."
+			echo
+			echo -e "-h, --help            Show [h]elp and usage information."
+			echo
+			echo -e "'${script}'           [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
+			echo
+
+			exit
+		;;
+
+		"")
+			# handle empty argument:
+			# use default values specified in script
+
+			:
+		;;
+
+		*)
+			echo
+			echo -e "Usage: ./${script} -a | -c | -h"
+			echo
+			echo -e "Unknown option: '${script} ${1}':"
+			echo -e "Type './${script} -h' for help and usage information."
+			echo
+
+			exit 1
+
+		;;
+
+		esac
+
+	shift
+
+done
+
+# variables
+
+name_prompt_applications="LAUNCH"
+name_prompt_commands="LOOKUP"
+
+# functions
+
+applications_launch () {
+
+	# use to launch installed applications
+
+	local prompt="${name_prompt_applications}${separator}"
+
+	i3-dmenu-desktop							\
+		--dmenu="								\
+			dmenu								\
+			-b									\
+			-i									\
+			-p '${prompt}'						\
+			-fn '${font}'						\
+			-nb '${color_background}'			\
+			-nf '${color_foreground}'			\
+			-sb '${color_selected_background}'	\
+			-sf '${color_selected_foreground}'	\
+			"
+
+}
+
+commands_run () {
+
+	# use to run commands from the path
+
+	local prompt="${name_prompt_commands}${separator}"
+
+	dmenu_run								\
 		-b									\
 		-i									\
-		-p '${prompt}'						\
-		-fn '${font_menu}'					\
-		-nb '${color_background}'			\
-		-nf '${color_foreground}'			\
-		-sb '${color_selected_background}'	\
-		-sf '${color_selected_foreground}'	\
-		"
+		-p "${prompt}"						\
+		-fn "${font}"						\
+		-nb "${color_background}"			\
+		-nf "${color_foreground}"			\
+		-sb "${color_selected_background}"	\
+		-sf "${color_selected_foreground}"
+
+}
+
+# main
+
+if [ "${option}" = "commands" ]
+then
+	commands_run
+else
+	applications_launch
+fi

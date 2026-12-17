@@ -1,0 +1,251 @@
+#!/bin/bash
+
+script=$(basename -- "${BASH_SOURCE[0]}")
+
+# shared theme
+
+directory_script="$(dirname -- "${BASH_SOURCE[0]}")"
+file_theme="${directory_script}/i3-theme"
+
+if [ -f "${file_theme}" ]
+then
+	source "${file_theme}"
+fi
+
+# variables
+
+lines=30
+label_prompt="BLUETOOTH"
+label_failed="FAILED"
+label_scan="[ Scan ]"
+label_power_off="[ Power Off ]"
+label_power_on="[ Power On ]"
+label_empty=""
+label_connect="CONNECT"
+label_disconnect="DISCONNECT"
+label_pair="PAIR"
+label_trust="TRUST"
+label_remove="REMOVE"
+label_back="BACK"
+marker_connected="●"
+marker_paired="○"
+marker_device="Device"
+line_powered="Powered: yes"
+filter_connected="Connected"
+filter_paired="Paired"
+seconds_scan=10
+width_name=32
+format_line='%s\n'
+format_row="%s %-${width_name}s %s"
+
+# functions
+
+devices_list () {
+
+	# use to list device addresses and names
+
+	local line_device
+
+	local -a list_lines
+
+	mapfile -t list_lines < <(bluetoothctl devices "${@}")
+
+	for line_device in "${list_lines[@]}"
+	do
+		if [[ "${line_device}" == "${marker_device} "* ]]
+		then
+			printf "${format_line}" "${line_device#${marker_device} }"
+		fi
+	done
+
+}
+
+power_check () {
+
+	# use to read the adapter power
+
+	local line_show
+
+	local -a list_show
+
+	mapfile -t list_show < <(bluetoothctl show)
+
+	unset state_powered
+
+	for line_show in "${list_show[@]}"
+	do
+		if [ "${line_show//[[:space:]]/}" = "${line_powered// /}" ]
+		then
+			state_powered=1
+		fi
+	done
+
+}
+
+devices_parse () {
+
+	# use to build the device rows
+
+	local line_device
+	local address_device
+	local name_device
+	local marker_row
+	local text_row
+
+	local -a list_all
+	local -a list_connected
+	local -a list_paired
+
+	mapfile -t list_all < <(devices_list)
+	mapfile -t list_connected < <(devices_list "${filter_connected}")
+	mapfile -t list_paired < <(devices_list "${filter_paired}")
+
+	list_rows=()
+	list_addresses=()
+	list_names=()
+
+	for line_device in "${list_all[@]}"
+	do
+		address_device="${line_device%% *}"
+		name_device="${line_device#* }"
+
+		# connected before paired
+
+		if [[ " ${list_connected[*]} " == *" ${address_device} "* ]]
+		then
+			marker_row="${marker_connected}"
+
+		elif [[ " ${list_paired[*]} " == *" ${address_device} "* ]]
+		then
+			marker_row="${marker_paired}"
+
+		else
+			marker_row=" "
+		fi
+
+		printf -v text_row "${format_row}" "${marker_row}" "${name_device}" "${address_device}"
+
+		list_rows+=( "${text_row}" )
+		list_addresses+=( "${address_device}" )
+		list_names+=( "${name_device}" )
+	done
+
+}
+
+# main
+
+unset message_failure
+
+while :
+do
+	prompt="${label_prompt}${separator}"
+
+	if [ -n "${message_failure}" ]
+	then
+		prompt="${label_failed}${separator}${message_failure}${separator}"
+
+		unset message_failure
+	fi
+
+	power_check
+
+	# power off offers power on only
+
+	if [ "${state_powered}" != 1 ]
+	then
+		selection="$(printf "${format_line}" "${label_power_on}" | menu_show)"
+
+		if [ "${selection}" = "${label_power_on}" ]
+		then
+			bluetoothctl power on > "${sink}"
+
+			continue
+		fi
+
+		exit 0
+	fi
+
+	devices_parse
+
+	selection="$(printf "${format_line}" "${label_scan}" "${label_power_off}" "${label_empty}" "${list_rows[@]}" | menu_show)"
+
+	# stop without a selection
+
+	if [ -z "${selection}" ]
+	then
+		exit 0
+
+	elif [ "${selection}" = "${label_scan}" ]
+	then
+		bluetoothctl --timeout "${seconds_scan}" scan on > "${sink}" 2>&1
+
+		continue
+
+	elif [ "${selection}" = "${label_power_off}" ]
+	then
+		bluetoothctl power off > "${sink}"
+
+		exit 0
+	fi
+
+	# listed devices only
+
+	unset index_selection
+
+	for index_row in "${!list_rows[@]}"
+	do
+		if [ "${list_rows[index_row]}" = "${selection}" ]
+		then
+			index_selection="${index_row}"
+		fi
+	done
+
+	if [ -z "${index_selection}" ]
+	then
+		continue
+	fi
+
+	address_selection="${list_addresses[index_selection]}"
+	name_selection="${list_names[index_selection]}"
+
+	# device actions
+
+	prompt="${name_selection}${separator}"
+
+	action="$(printf "${format_line}" "${label_connect}" "${label_disconnect}" "${label_pair}" "${label_trust}" "${label_remove}" "${label_back}" | menu_show)"
+
+	if [ "${action}" = "${label_connect}" ]
+	then
+		command_device="connect"
+
+	elif [ "${action}" = "${label_disconnect}" ]
+	then
+		command_device="disconnect"
+
+	elif [ "${action}" = "${label_pair}" ]
+	then
+		command_device="pair"
+
+	elif [ "${action}" = "${label_trust}" ]
+	then
+		command_device="trust"
+
+	elif [ "${action}" = "${label_remove}" ]
+	then
+		command_device="remove"
+
+	else
+		continue
+	fi
+
+	# failures show in the next prompt
+
+	text_result="$(bluetoothctl "${command_device}" "${address_selection}" 2>&1)"
+
+	status_device="${?}"
+
+	if [ "${status_device}" -ne 0 ]
+	then
+		message_failure="${name_selection}${separator}${text_result##*$'\n'}"
+	fi
+done

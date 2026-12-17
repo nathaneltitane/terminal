@@ -1,0 +1,185 @@
+#!/bin/bash
+
+script=$(basename -- "${BASH_SOURCE[0]}")
+
+# shared theme
+
+directory_script="$(dirname -- "${BASH_SOURCE[0]}")"
+file_theme="${directory_script}/i3-theme"
+
+if [ -f "${file_theme}" ]
+then
+	source "${file_theme}"
+fi
+
+# version
+
+version="2026-12-16"
+
+# defaults
+
+option="menu"
+
+# usage
+
+while (( $# ))
+do
+	case "${1}"
+	in
+		-f|--full)
+			option="full"
+		;;
+
+		-w|--window)
+			option="window"
+		;;
+
+		-a|--area)
+			option="area"
+		;;
+
+		-h|--help)
+			echo
+			echo -e "Usage: ./${script} -f | -w | -a | -h"
+			echo
+			echo -e "Options:"
+			echo
+			echo -e "Note:           Without an option, a menu asks what to capture."
+			echo
+			echo -e "-f, --full      Capture the [f]ull screen."
+			echo
+			echo -e "-w, --window    Capture the focused [w]indow."
+			echo
+			echo -e "-a, --area      Capture a selected [a]rea."
+			echo
+			echo -e "-h, --help      Show [h]elp and usage information."
+			echo
+			echo -e "'${script}' [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
+			echo
+
+			exit
+		;;
+
+		"")
+			# handle empty argument:
+			# use default values specified in script
+
+			:
+		;;
+
+		*)
+			echo
+			echo -e "Usage: ./${script} -f | -w | -a | -h"
+			echo
+			echo -e "Unknown option: '${script} ${1}':"
+			echo -e "Type './${script} -h' for help and usage information."
+			echo
+
+			exit 1
+
+		;;
+
+		esac
+
+	shift
+
+done
+
+# variables
+
+lines=15
+label_prompt="SCREENSHOT"
+prompt="${label_prompt}${separator}"
+label_full="FULL"
+label_window="WINDOW"
+label_area="AREA"
+directory_screenshots="${HOME}/Pictures"
+format_name="Screenshot-%Y-%m-%d-%H%M%S.png"
+format_line='%s\n'
+seconds_delay="0.2"
+icon_notification="image"
+title_notification="Screenshot saved"
+
+# functions
+
+window_focused () {
+
+	# use to find the focused window
+
+	i3-msg -t get_tree | jq '.. | objects | select(.focused == true) | .window // empty'
+
+}
+
+# main
+
+# menu when no option was given
+
+if [ "${option}" = "menu" ]
+then
+	selection="$(printf "${format_line}" "${label_full}" "${label_window}" "${label_area}" | menu_show)"
+
+	if [ "${selection}" = "${label_full}" ]
+	then
+		option="full"
+
+	elif [ "${selection}" = "${label_window}" ]
+	then
+		option="window"
+
+	elif [ "${selection}" = "${label_area}" ]
+	then
+		option="area"
+
+	else
+		exit 0
+	fi
+
+	# let the menu close first
+
+	sleep "${seconds_delay}"
+fi
+
+if [ ! -d "${directory_screenshots}" ]
+then
+	mkdir --parents "${directory_screenshots}"
+fi
+
+name_screenshot="$(date +"${format_name}")"
+path_screenshot="${directory_screenshots}/${name_screenshot}"
+
+if [ "${option}" = "window" ]
+then
+	id_window="$(window_focused)"
+
+	if [ -z "${id_window}" ]
+	then
+		exit 1
+	fi
+
+	maim							\
+		--hidecursor				\
+		--window "${id_window}"		\
+		"${path_screenshot}"
+
+elif [ "${option}" = "area" ]
+then
+	maim				\
+		--hidecursor	\
+		--select		\
+		"${path_screenshot}"
+
+else
+	maim				\
+		--hidecursor	\
+		"${path_screenshot}"
+fi
+
+status_capture="${?}"
+
+if [ "${status_capture}" -eq 0 ]
+then
+	notify-send						\
+		-i "${icon_notification}"	\
+		"${title_notification}"		\
+		"${path_screenshot}"
+fi

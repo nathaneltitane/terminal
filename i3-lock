@@ -1,0 +1,31 @@
+#!/bin/bash
+
+# shared theme
+
+directory_script="$(dirname -- "${BASH_SOURCE[0]}")"
+file_theme="${directory_script}/i3-theme"
+
+if [ -f "${file_theme}" ]
+then
+	source "${file_theme}"
+fi
+
+# variables
+
+name_locker="i3lock"
+color_lock="${color_background#\#}"
+
+# one lock at a time
+
+id_locker="$(pgrep -x -u "${USER}" "${name_locker}")"
+
+if [ -n "${id_locker}" ]
+then
+	exit 0
+fi
+
+# no fork lets xss-lock hold sleep until locked
+
+exec "${name_locker}"	\
+	--nofork			\
+	--color "${color_lock}"

@@ -1,0 +1,274 @@
+#!/bin/bash
+
+script=$(basename -- "${BASH_SOURCE[0]}")
+
+# shared theme
+
+directory_script="$(dirname -- "${BASH_SOURCE[0]}")"
+file_theme="${directory_script}/i3-theme"
+
+if [ -f "${file_theme}" ]
+then
+	source "${file_theme}"
+fi
+
+# version
+
+version="2026-12-16"
+
+# defaults
+
+option="menu"
+
+# usage
+
+while (( $# ))
+do
+	case "${1}"
+	in
+		-w|--watch)
+			option="watch"
+		;;
+
+		-c|--clear)
+			option="clear"
+		;;
+
+		-h|--help)
+			echo
+			echo -e "Usage: ./${script} -w | -c | -h"
+			echo
+			echo -e "Options:"
+			echo
+			echo -e "Note:          Without an option, the history menu opens."
+			echo
+			echo -e "-w, --watch    Record new clipboard text - [w]atch in the background."
+			echo
+			echo -e "-c, --clear    [C]lear the clipboard history."
+			echo
+			echo -e "-h, --help     Show [h]elp and usage information."
+			echo
+			echo -e "'${script}' [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
+			echo
+
+			exit
+		;;
+
+		"")
+			# handle empty argument:
+			# use default values specified in script
+
+			:
+		;;
+
+		*)
+			echo
+			echo -e "Usage: ./${script} -w | -c | -h"
+			echo
+			echo -e "Unknown option: '${script} ${1}':"
+			echo -e "Type './${script} -h' for help and usage information."
+			echo
+
+			exit 1
+
+		;;
+
+		esac
+
+	shift
+
+done
+
+# variables
+
+lines=30
+label_prompt="CLIPBOARD"
+prompt="${label_prompt}${separator}"
+directory_runtime="${XDG_RUNTIME_DIR:-/tmp}"
+file_history="${directory_runtime}/i3-clipboard-history-${USER}"
+file_watch="${directory_runtime}/i3-clipboard-watch-${USER}"
+format_line='%s\n'
+format_entry='%s\0'
+format_row="%3d  %s"
+marker_newline="↵"
+mode_private="077"
+count_history=50
+length_preview=100
+size_maximum=100000
+seconds_poll=1
+
+# functions
+
+history_prepare () {
+
+	# use to make the private history
+
+	umask "${mode_private}"
+
+	if [ ! -f "${file_history}" ]
+	then
+		: > "${file_history}"
+	fi
+
+}
+
+history_read () {
+
+	# use to load entries oldest first
+
+	list_entries=()
+
+	mapfile -d '' -t list_entries < "${file_history}"
+
+}
+
+entry_add () {
+
+	# use to store new text once
+
+	local text_new="${1}"
+	local item_entry
+	local index_first
+
+	local -a list_kept
+
+	history_read
+
+	# drop older copies of the text
+
+	for item_entry in "${list_entries[@]}"
+	do
+		if [ "${item_entry}" != "${text_new}" ]
+		then
+			list_kept+=( "${item_entry}" )
+		fi
+	done
+
+	list_kept+=( "${text_new}" )
+
+	# keep the latest entries only
+
+	index_first=$(( ${#list_kept[@]} - count_history ))
+
+	if [ "${index_first}" -gt 0 ]
+	then
+		list_kept=( "${list_kept[@]:${index_first}}" )
+	fi
+
+	printf "${format_entry}" "${list_kept[@]}" > "${file_history}"
+
+}
+
+clipboard_watch () {
+
+	# use to record clipboard changes
+
+	local id_watch
+	local path_process
+	local text_clipboard
+	local text_last
+
+	# one watcher at a time
+
+	if [ -f "${file_watch}" ]
+	then
+		read -r id_watch < "${file_watch}"
+
+		path_process="/proc/${id_watch}"
+
+		if [ -n "${id_watch}" ] &&
+		   [ "${id_watch}" != "${$}" ] &&
+		   [ -d "${path_process}" ]
+		then
+			exit 0
+		fi
+	fi
+
+	printf "${format_line}" "${$}" > "${file_watch}"
+
+	while :
+	do
+		text_clipboard="$(xsel --output --clipboard 2> "${sink}")"
+
+		if [ -n "${text_clipboard}" ] &&
+		   [ "${text_clipboard}" != "${text_last}" ] &&
+		   [ "${#text_clipboard}" -le "${size_maximum}" ]
+		then
+			entry_add "${text_clipboard}"
+		fi
+
+		text_last="${text_clipboard}"
+
+		sleep "${seconds_poll}"
+
+	done
+
+}
+
+history_menu () {
+
+	# use to copy an entry back
+
+	local text_entry
+	local text_preview
+	local text_row
+	local number_row
+	local selection
+	local index_entry
+	local index_row
+	local index_selection
+
+	local -a list_rows
+	local -a list_texts
+
+	history_read
+
+	# newest first
+
+	for (( index_entry = ${#list_entries[@]} - 1 ; index_entry >= 0 ; index_entry -- ))
+	do
+		text_entry="${list_entries[index_entry]}"
+		text_preview="${text_entry//$'\n'/${marker_newline}}"
+		text_preview="${text_preview:0:${length_preview}}"
+		number_row=$(( ${#list_rows[@]} + 1 ))
+
+		printf -v text_row "${format_row}" "${number_row}" "${text_preview}"
+
+		list_rows+=( "${text_row}" )
+		list_texts+=( "${text_entry}" )
+	done
+
+	selection="$(printf "${format_line}" "${list_rows[@]}" | menu_show)"
+
+	# listed entries only
+
+	for index_row in "${!list_rows[@]}"
+	do
+		if [ "${list_rows[index_row]}" = "${selection}" ]
+		then
+			index_selection="${index_row}"
+		fi
+	done
+
+	if [ -n "${index_selection}" ]
+	then
+		printf '%s' "${list_texts[index_selection]}" | xsel --input --clipboard
+	fi
+
+}
+
+# main
+
+history_prepare
+
+if [ "${option}" = "watch" ]
+then
+	clipboard_watch
+
+elif [ "${option}" = "clear" ]
+then
+	: > "${file_history}"
+
+else
+	history_menu
+fi
