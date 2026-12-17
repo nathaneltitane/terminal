@@ -14,7 +14,6 @@ fi
 
 # variables
 
-lines=30
 label_prompt="BLUETOOTH"
 label_failed="FAILED"
 label_scan="[ Scan ]"

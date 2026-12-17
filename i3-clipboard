@@ -81,7 +81,6 @@ done
 
 # variables
 
-lines=30
 label_prompt="CLIPBOARD"
 prompt="${label_prompt}${separator}"
 directory_runtime="${XDG_RUNTIME_DIR:-/tmp}"

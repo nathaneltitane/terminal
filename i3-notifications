@@ -91,7 +91,6 @@ done
 
 # variables
 
-lines=15
 label_prompt="NOTIFICATIONS"
 prompt="${label_prompt}${separator}"
 label_action="ACTION"

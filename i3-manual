@@ -16,7 +16,6 @@ then
 	source "${file_theme}"
 fi
 
-lines=30
 prompt="MANUALS${separator}"
 
 pattern_manual="."

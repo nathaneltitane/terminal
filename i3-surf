@@ -102,7 +102,6 @@ done
 
 # variables
 
-lines=15
 label_prompt="SURF"
 prompt="${label_prompt}${separator}"
 name_browser="surf"

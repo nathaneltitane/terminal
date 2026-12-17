@@ -24,7 +24,6 @@ pattern_exclude_thumbnails="*thumbnails*"
 prefix_method="--bg-"
 format_line='%s\n'
 
-lines=60
 prompt="CHANGE BACKGROUND IMAGE${separator}"
 prompt_display="SELECT DISPLAY METHOD${separator}"
 
@@ -71,7 +70,6 @@ then
 	exit 0
 fi
 
-lines=${#list_options_display[@]}
 prompt="${prompt_display}"
 
 display="$(printf "${format_line}" "${list_options_display[@]}" | menu_show)"

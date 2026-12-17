@@ -85,7 +85,6 @@ done
 
 # variables
 
-lines=15
 label_prompt="CALCULATOR"
 label_invalid="Invalid expression"
 prompt="${label_prompt}${separator}"

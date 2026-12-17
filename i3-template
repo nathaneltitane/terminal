@@ -12,7 +12,6 @@ then
 	source "${file_theme}"
 fi
 
-lines=15
 label_prompt="PROMPT"
 prompt="${label_prompt}${separator}"
 format_line='%s\n'

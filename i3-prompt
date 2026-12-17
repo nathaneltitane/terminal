@@ -134,7 +134,6 @@ fi
 
 # variables
 
-lines=15
 prompt="${label_prompt}"
 mode_input_shown="shown"
 suffix_mode_input=" INPUT"

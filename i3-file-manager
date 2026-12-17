@@ -132,7 +132,6 @@ fi
 
 # variables
 
-lines=15
 prompt="${list_prompts[${type_list}]}${separator}"
 command_file_manager="ranger"
 option_select="--selectfile="

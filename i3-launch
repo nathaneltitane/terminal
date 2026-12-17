@@ -98,6 +98,10 @@ path_script="${directory_script}/${script}"
 format_line='%s\n'
 option_bottom="-b"
 
+# launcher bar keeps a single row
+
+lines=0
+
 # functions
 
 list_filter () {

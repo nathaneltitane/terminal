@@ -12,7 +12,6 @@ then
 	source "${file_theme}"
 fi
 
-lines=15
 prompt="EXIT SESSION?"
 
 label_cancel="CANCEL"

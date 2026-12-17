@@ -14,7 +14,6 @@ fi
 
 # variables
 
-lines=15
 label_prompt="DISPLAYS"
 prompt="${label_prompt}${separator}"
 label_extend_right="[ Extend Right ]"

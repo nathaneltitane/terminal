@@ -34,6 +34,16 @@ option_execute="-e"
 name_terminal_konsole="konsole"
 prefix_title_konsole="tabtitle="
 
+# menu height from the focused screen, short menus still shrink to their rows
+
+lines_menu_percentage=50
+
+# dmenu row height in pixels for the theme font size, measure again when size_font changes
+
+lines_menu_row_height=22
+lines_menu_step=5
+lines_menu_fallback=15
+
 level_signal_full=75
 level_signal_high=50
 level_signal_low=25
@@ -248,6 +258,40 @@ signal_bars () {
 
 }
 
-# terminal for every script
+lines_menu_fit () {
+
+	# use to set the menu rows that fit the share of the focused screen, rounded down to the step
+
+	local height_screen
+	local count_rows
+
+	height_screen="$(i3-msg -t get_workspaces 2> "${sink}" | jq -r '.[] | select(.focused) | .rect.height' 2> "${sink}")"
+
+	# no i3 or no reading keeps the fallback
+
+	if [[ ! "${height_screen}" =~ ^[0-9]+$ ]]
+	then
+		lines="${lines_menu_fallback}"
+
+		return
+	fi
+
+	# one row is the prompt
+
+	count_rows=$(( height_screen * lines_menu_percentage / 100 / lines_menu_row_height - 1 ))
+	count_rows=$(( count_rows / lines_menu_step * lines_menu_step ))
+
+	if [ "${count_rows}" -lt "${lines_menu_step}" ]
+	then
+		count_rows="${lines_menu_step}"
+	fi
+
+	lines="${count_rows}"
+
+}
+
+# terminal and menu height for every script
 
 terminal_find
+
+lines_menu_fit

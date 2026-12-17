@@ -87,7 +87,6 @@ done
 
 # variables
 
-lines=30
 name_scratchpad="__i3_scratch"
 
 label_prompt_focus="SEARCH WINDOWS - SELECT TO FOCUS"

@@ -97,7 +97,6 @@ list_blocks=(
 	bluetooth
 )
 
-lines=15
 label_prompt="STATUS BLOCKS"
 prompt="${label_prompt}${separator}"
 prefix_block="status_"

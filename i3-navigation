@@ -12,7 +12,6 @@ then
 	source "${file_theme}"
 fi
 
-lines=60
 prompt="NAVIGATION${separator}"
 
 count_entries_history=3

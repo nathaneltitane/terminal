@@ -87,7 +87,6 @@ done
 
 # variables
 
-lines=15
 label_prompt="SCREENSHOT"
 prompt="${label_prompt}${separator}"
 label_full="FULL"

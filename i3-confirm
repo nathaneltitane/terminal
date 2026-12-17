@@ -10,7 +10,6 @@ then
 	source "${file_theme}"
 fi
 
-lines=15
 label_no="NO"
 label_yes="YES"
 format_line='%s\n'

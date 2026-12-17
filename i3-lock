@@ -81,7 +81,6 @@ done
 
 # variables
 
-lines=15
 label_prompt="LOCK"
 prompt="${label_prompt}${separator}"
 format_line='%s\n'

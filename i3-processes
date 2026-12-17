@@ -11,7 +11,6 @@ then
 	source "${file_theme}"
 fi
 
-lines=30
 prompt="TYPE TO SEARCH - SELECT TO TERMINATE${separator}"
 
 prompt_selection="SELECTION${separator}"

@@ -93,7 +93,6 @@ done
 
 # variables
 
-lines=15
 label_prompt="AUDIO OUTPUT"
 prompt="${label_prompt}${separator}"
 sink_default="@DEFAULT_SINK@"

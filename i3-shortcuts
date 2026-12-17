@@ -147,7 +147,6 @@ then
 	source "${file_theme}"
 fi
 
-lines="$(echo "${shortcuts}" | wc --lines)"
 prompt="SHORTCUTS${separator}"
 
 indent='                        '
