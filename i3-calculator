@@ -1,0 +1,298 @@
+#!/bin/bash
+
+script=$(basename -- "${BASH_SOURCE[0]}")
+
+# shared theme
+
+directory_script="$(dirname -- "${BASH_SOURCE[0]}")"
+file_theme="${directory_script}/i3-theme"
+
+if [ -f "${file_theme}" ]
+then
+	source "${file_theme}"
+fi
+
+# version
+
+version="2026-12-16"
+
+# defaults
+
+option="menu"
+expression_option=""
+
+# usage
+
+while (( $# ))
+do
+	case "${1}"
+	in
+		-m|--menu)
+			option="menu"
+		;;
+
+		-e|--evaluate)
+			option="evaluate"
+			expression_option="${2}"
+
+			shift
+		;;
+
+		-h|--help)
+			echo
+			echo -e "Usage: ./${script} -m | -e <expression> | -h"
+			echo
+			echo -e "Options:"
+			echo
+			echo -e "Note:                       Without an option, the calculator menu opens."
+			echo
+			echo -e "-m, --menu                  Open the calculator [m]enu - picking a result copies it."
+			echo
+			echo -e "-e, --evaluate <expression> [E]valuate an expression and print the result."
+			echo
+			echo -e "-h, --help                  Show [h]elp and usage information."
+			echo
+			echo -e "'${script}' [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
+			echo
+
+			exit
+		;;
+
+		"")
+			# handle empty argument:
+			# use default values specified in script
+
+			:
+		;;
+
+		*)
+			echo
+			echo -e "Usage: ./${script} -m | -e <expression> | -h"
+			echo
+			echo -e "Unknown option: '${script} ${1}':"
+			echo -e "Type './${script} -h' for help and usage information."
+			echo
+
+			exit 1
+
+		;;
+
+		esac
+
+	shift
+
+done
+
+# variables
+
+lines=15
+label_prompt="CALCULATOR"
+label_invalid="Invalid expression"
+prompt="${label_prompt}${separator}"
+format_line='%s\n'
+format_row="%s = %s"
+format_answer="pi=4*a(1);ans=%s;%s"
+pattern_allowed='^[0-9a-z.,+*/^() -]+$'
+pattern_name='[a-z]+'
+pattern_trailing_zeros='^(-?[0-9]*\.[0-9]*[1-9])0+$'
+pattern_whole='^(-?[0-9]*)\.0*$'
+scale_digits=10
+seconds_limit=5
+result_last="0"
+
+# names bc accepts here: math library functions, square root, last result and pi
+
+list_names_allowed=(
+	a
+	ans
+	c
+	e
+	j
+	l
+	pi
+	s
+	sqrt
+)
+
+# functions
+
+expression_evaluate () {
+
+	# use to print the result of one expression or fail
+
+	local expression="${1}"
+	local text_input
+	local text_result
+	local text_error
+	local text_rest
+	local item_name
+
+	if [[ ! "${expression}" =~ ${pattern_allowed} ]]
+	then
+		return 1
+	fi
+
+	# every name must be a known one
+
+	text_rest="${expression}"
+
+	while [[ "${text_rest}" =~ ${pattern_name} ]]
+	do
+		item_name="${BASH_REMATCH[0]}"
+
+		if ! name_known "${item_name}"
+		then
+			return 1
+		fi
+
+		text_rest="${text_rest#*"${item_name}"}"
+	done
+
+	printf -v text_input "${format_answer}" "${result_last}" "${expression}"
+
+	# no line wrapping and a time limit for runaway powers
+
+	text_result="$(
+		BC_LINE_LENGTH=0 timeout "${seconds_limit}" bc --mathlib <<< "scale=${scale_digits};${text_input}" 2>&1
+	)"
+
+	text_error="$(grep -v '^-\?[0-9]*\.\?[0-9]*$' <<< "${text_result}")"
+
+	if [ -z "${text_result}" ] ||
+	   [ -n "${text_error}" ]
+	then
+		return 1
+	fi
+
+	# last line holds the value
+
+	text_result="${text_result##*$'\n'}"
+
+	result_format "${text_result}"
+
+}
+
+name_known () {
+
+	# use to accept listed names only
+
+	local name="${1}"
+	local item_name
+
+	for item_name in "${list_names_allowed[@]}"
+	do
+		if [ "${item_name}" = "${name}" ]
+		then
+			return 0
+		fi
+	done
+
+	return 1
+
+}
+
+result_format () {
+
+	# use to drop trailing zeros and add a leading zero
+
+	local text_result="${1}"
+
+	if [[ "${text_result}" =~ ${pattern_whole} ]]
+	then
+		text_result="${BASH_REMATCH[1]}"
+
+	elif [[ "${text_result}" =~ ${pattern_trailing_zeros} ]]
+	then
+		text_result="${BASH_REMATCH[1]}"
+	fi
+
+	if [[ "${text_result}" == .* ]]
+	then
+		text_result="0${text_result}"
+
+	elif [[ "${text_result}" == -.* ]]
+	then
+		text_result="-0${text_result#-}"
+
+	elif [ -z "${text_result}" ] ||
+		 [ "${text_result}" = "-" ] ||
+		 [ "${text_result}" = "-0" ]
+	then
+		text_result="0"
+	fi
+
+	printf "${format_line}" "${text_result}"
+
+}
+
+calculator_menu () {
+
+	# use to evaluate until a result is picked or the menu closes
+
+	local selection
+	local text_result
+	local text_row
+	local index_row
+
+	local -a list_rows=()
+	local -a list_results=()
+
+	while :
+	do
+		selection="$(
+			if [ "${#list_rows[@]}" -gt 0 ]
+			then
+				printf "${format_line}" "${list_rows[@]}"
+			fi | menu_show
+		)"
+
+		if [ -z "${selection}" ]
+		then
+			return
+		fi
+
+		# picked row copies its result
+
+		for index_row in "${!list_rows[@]}"
+		do
+			if [ "${list_rows[index_row]}" = "${selection}" ]
+			then
+				printf '%s' "${list_results[index_row]}" | xsel --input --clipboard
+
+				return
+			fi
+		done
+
+		# typed expression adds a row newest first
+
+		if text_result="$(expression_evaluate "${selection}")"
+		then
+			result_last="${text_result}"
+
+			printf -v text_row "${format_row}" "${selection}" "${text_result}"
+
+			list_rows=( "${text_row}" "${list_rows[@]}" )
+			list_results=( "${text_result}" "${list_results[@]}" )
+
+			prompt="${label_prompt}${separator}= ${text_result}${separator}"
+		else
+			prompt="${label_prompt}${separator}${label_invalid}${separator}"
+		fi
+	done
+
+}
+
+# main
+
+if [ "${option}" = "evaluate" ]
+then
+	if ! expression_evaluate "${expression_option}"
+	then
+		printf "${format_line}" "${label_invalid}: '${expression_option}'" >&2
+
+		exit 1
+	fi
+
+else
+	calculator_menu
+fi
