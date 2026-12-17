@@ -36,8 +36,8 @@ directory_thermal="/sys/class/thermal"
 file_meminfo="/proc/meminfo"
 file_capacity="capacity"
 file_temperature="temp"
-file_type="type"
-pattern_thermal="thermal_zone*"
+prefix_thermal="thermal_zone"
+label_cpu="CPU"
 pattern_number="^-?[0-9]+$"
 name_memory_total="MemTotal:"
 name_memory_available="MemAvailable:"
@@ -323,19 +323,24 @@ status_cpu_temperature () {
 
 	local directory_zone
 	local path_temperature
-	local path_type
-	local name_zone
+	local index_zone
 	local temperature_zone
 
-	for directory_zone in "${directory_thermal}"/${pattern_thermal}
+	# zones in number order until the first gap
+
+	for (( index_zone = 0 ; ; index_zone ++ ))
 	do
+		directory_zone="${directory_thermal}/${prefix_thermal}${index_zone}"
 		path_temperature="${directory_zone}/${file_temperature}"
-		path_type="${directory_zone}/${file_type}"
+
+		if [ ! -d "${directory_zone}" ]
+		then
+			break
+		fi
 
 		# skip zones without a reading
 
-		if [ ! -f "${path_temperature}" ] ||
-		   [ ! -f "${path_type}" ]
+		if [ ! -f "${path_temperature}" ]
 		then
 			continue
 		fi
@@ -343,13 +348,12 @@ status_cpu_temperature () {
 		unset temperature_zone
 
 		read -r temperature_zone < "${path_temperature}" 2> "${sink}"
-		read -r name_zone < "${path_type}"
 
 		temperature_zone=$(decimal_calculate "${temperature_zone}" "${factor_temperature_cpu}")
 
 		if [ -n "${temperature_zone}" ]
 		then
-			status+="${name_zone^^} ${temperature_zone}${unit_temperature}${separator}"
+			status+="${label_cpu}${index_zone} ${temperature_zone}${unit_temperature}${separator}"
 		fi
 	done
 
