@@ -145,8 +145,6 @@ export I3_COLOR_SCHEME="${color_scheme}"
 # variables
 
 name_window_manager="i3"
-name_resources="xrdb"
-format_resource="i3.color.%s: %s\n"
 name_scheme="i3"
 name_style="Fusion"
 name_browser="org.kde.konqueror.desktop"
@@ -158,9 +156,18 @@ name_konsole="konsole"
 name_schemes="color-schemes"
 name_profile="${name_scheme}.profile"
 name_colorscheme="${name_scheme}.colorscheme"
-directory_configuration="${XDG_CONFIG_HOME:-${HOME}/.config}"
+directory_configuration_default="${HOME}/.config"
+directory_configuration="${XDG_CONFIG_HOME:-${directory_configuration_default}}"
 directory_state="${HOME}/.local/state/i3"
 directory_session_configuration="${directory_state}/configuration"
+
+# inside a session the settings home is the session folder, the user settings stay in the default folder
+
+if [ "${directory_configuration}" = "${directory_session_configuration}" ]
+then
+	directory_configuration="${directory_configuration_default}"
+fi
+
 directory_session_data="${directory_state}/data"
 directory_session_konsole="${directory_session_data}/${name_konsole}"
 directory_session_schemes="${directory_session_data}/${name_schemes}"
@@ -539,27 +546,6 @@ services_start () {
 
 }
 
-colors_resources_load () {
-
-	# use to hand the interface colours to i3 as x resources, i3 keeps its fallbacks without xrdb
-
-	local item_color
-	local name_color
-
-	if ! command -v "${name_resources}" > "${sink}"
-	then
-		return
-	fi
-
-	for item_color in "${list_colors_interface[@]}"
-	do
-		name_color="color_${item_color}"
-
-		printf "${format_resource}" "${item_color}" "${!name_color}"
-	done | "${name_resources}" -nocpp -merge
-
-}
-
 # main
 
 theme_write
@@ -576,6 +562,8 @@ export XDG_CONFIG_HOME="${directory_session_configuration}"
 export XDG_DATA_DIRS="${directory_session_data}${separator_dirs}${XDG_DATA_DIRS:-${dirs_data_default}}"
 export GTK_THEME="${name_theme_gtk}"
 export XCURSOR_THEME="${name_cursor}"
+
+color_scheme_saved_write "${color_scheme}"
 
 colors_resources_load
 

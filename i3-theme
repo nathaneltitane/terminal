@@ -69,6 +69,15 @@ declare -gA colors_scheme_grey=(
 	[variant]="light"
 )
 
+# scheme kept by the colour menu and the session start, ahead of the session variable
+
+file_color_scheme="${HOME}/.local/state/i3/color-scheme"
+
+# interface colours handed to i3 as x resources
+
+name_resources="xrdb"
+format_resource="i3.color.%s: %s\n"
+
 # terminal stays black in every scheme, its palette is made for a dark background
 
 color_terminal_background="${color_black}"
@@ -263,6 +272,57 @@ colors_scheme_apply () {
 	done
 
 	variant_color_scheme="${colors_scheme[variant]}"
+
+}
+
+color_scheme_saved_read () {
+
+	# use to print the kept scheme while the registry still knows it, nothing otherwise
+
+	local name_scheme_saved
+
+	if [ ! -f "${file_color_scheme}" ]
+	then
+		return
+	fi
+
+	read -r name_scheme_saved < "${file_color_scheme}"
+
+	if color_scheme_known "${name_scheme_saved}"
+	then
+		printf '%s' "${name_scheme_saved}"
+	fi
+
+}
+
+color_scheme_saved_write () {
+
+	# use to keep the scheme for every later menu, bar and notification theme
+
+	mkdir --parents "${file_color_scheme%/*}"
+
+	printf '%s\n' "${1}" > "${file_color_scheme}"
+
+}
+
+colors_resources_load () {
+
+	# use to hand the interface colours to i3 as x resources, i3 keeps its fallbacks without xrdb
+
+	local item_color
+	local name_color
+
+	if ! command -v "${name_resources}" > "${sink}"
+	then
+		return
+	fi
+
+	for item_color in "${list_colors_interface[@]}"
+	do
+		name_color="color_${item_color}"
+
+		printf "${format_resource}" "${item_color}" "${!name_color}"
+	done | "${name_resources}" -nocpp -merge
 
 }
 
@@ -509,9 +569,11 @@ menu_lines_calculate () {
 
 }
 
-# colours, terminal and menu height for every script, the session names the scheme
+# colours, terminal and menu height for every script, the kept scheme first, then the one the session names
 
-colors_scheme_apply "${I3_COLOR_SCHEME}"
+name_color_scheme_saved="$(color_scheme_saved_read)"
+
+colors_scheme_apply "${name_color_scheme_saved:-${I3_COLOR_SCHEME}}"
 
 terminal_find
 

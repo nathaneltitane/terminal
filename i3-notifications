@@ -42,9 +42,13 @@ do
 			option="start"
 		;;
 
+		-r|--restart)
+			option="restart"
+		;;
+
 		-h|--help)
 			echo
-			echo -e "Usage: ./${script} -m | -l | -c | -s | -h"
+			echo -e "Usage: ./${script} -m | -l | -c | -s | -r | -h"
 			echo
 			echo -e "Options:"
 			echo
@@ -55,6 +59,8 @@ do
 			echo -e "-c, --close     [C]lose all notifications."
 			echo
 			echo -e "-s, --start     Write the theme and [s]tart dunst."
+			echo
+			echo -e "-r, --restart   Write the theme and [r]estart the dunst started here."
 			echo
 			echo -e "-h, --help      Show [h]elp and usage information."
 			echo
@@ -73,7 +79,7 @@ do
 
 		*)
 			echo
-			echo -e "Usage: ./${script} -m | -l | -c | -s | -h"
+			echo -e "Usage: ./${script} -m | -l | -c | -s | -r | -h"
 			echo
 			echo -e "Unknown option: '${script} ${1}':"
 			echo -e "Type './${script} -h' for help and usage information."
@@ -105,6 +111,9 @@ name_icons="breeze-dark"
 state_paused="true"
 directory_state="${HOME}/.local/state/i3"
 file_configuration="${directory_state}/dunstrc"
+directory_runtime="${XDG_RUNTIME_DIR:-/tmp}"
+file_daemon="${directory_runtime}/i3-notifications-daemon-${USER}"
+seconds_daemon_exit=2
 format_line='%s\n'
 format_row="%5d  %s${separator}%s"
 format_entry='%s = %s\n'
@@ -200,6 +209,33 @@ settings_write () {
 
 }
 
+daemon_running_read () {
+
+	# use to print the id of the dunst started here while it still runs, nothing otherwise
+
+	local id_daemon
+	local name_process
+
+	if [ ! -f "${file_daemon}" ]
+	then
+		return
+	fi
+
+	read -r id_daemon < "${file_daemon}"
+
+	if [[ ! "${id_daemon}" =~ ^[0-9]+$ ]] ||
+	   ! read -r name_process < "/proc/${id_daemon}/comm" 2> "${sink}"
+	then
+		return
+	fi
+
+	if [ "${name_process}" = "${name_daemon}" ]
+	then
+		printf '%s' "${id_daemon}"
+	fi
+
+}
+
 history_rows () {
 
 	# use to list past notifications newest first
@@ -216,11 +252,33 @@ history_rows () {
 
 # main
 
+# a restart ends the recorded dunst and starts it again with the current theme, nothing runs without one
+
+if [ "${option}" = "restart" ]
+then
+	id_daemon_running="$(daemon_running_read)"
+
+	if [ -z "${id_daemon_running}" ]
+	then
+		exit 0
+	fi
+
+	kill "${id_daemon_running}"
+
+	timeout "${seconds_daemon_exit}" tail --pid="${id_daemon_running}" --follow /dev/null
+
+	option="start"
+fi
+
+# dunst keeps this process id
+
 if [ "${option}" = "start" ]
 then
 	mkdir -p "${directory_state}"
 
 	settings_write > "${file_configuration}"
+
+	printf "${format_line}" "${$}" > "${file_daemon}"
 
 	exec "${name_daemon}" -config "${file_configuration}"
 fi

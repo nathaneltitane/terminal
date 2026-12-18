@@ -192,6 +192,12 @@ list_utilities_media=(
 	playerctl
 )
 
+# colour menu tells running kde applications to repaint
+
+list_utilities_bus=(
+	libglib2.0-bin
+)
+
 list_utilities_x11=(
 	x11-utils
 	x11-xserver-utils
@@ -285,6 +291,7 @@ list=(
 	"${list_utilities_clipboard[@]}"
 	"${list_utilities_screenshot[@]}"
 	"${list_utilities_media[@]}"
+	"${list_utilities_bus[@]}"
 	"${list_utilities_x11[@]}"
 	"${list_menus[@]}"
 	"${list_notifications[@]}"

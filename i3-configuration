@@ -177,6 +177,10 @@ bindsym $modifier+Shift+i $execute i3-shortcuts
 
 bindsym $modifier+g $execute i3-backgrounds
 
+# colo[u]r schemes - switch the session colours
+
+bindsym $modifier+Shift+u $execute i3-colors --menu
+
 # files - menu with places, folders and files
 
 bindsym $modifier+m $execute i3-file-manager --menu

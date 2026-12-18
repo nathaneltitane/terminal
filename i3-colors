@@ -1,0 +1,240 @@
+#!/bin/bash
+
+script=$(basename -- "${BASH_SOURCE[0]}")
+
+# shared theme
+
+directory_script="$(dirname -- "${BASH_SOURCE[0]}")"
+file_theme="${directory_script}/i3-theme"
+
+if [ -f "${file_theme}" ]
+then
+	source "${file_theme}"
+fi
+
+# version
+
+version="2026-12-17"
+
+# defaults
+
+option="menu"
+
+# usage
+
+while (( $# ))
+do
+	case "${1}"
+	in
+		-m|--menu)
+			option="menu"
+		;;
+
+		-c|--color)
+			option="color"
+			color_scheme_requested="${2}"
+
+			shift
+		;;
+
+		-l|--list)
+			option="list"
+		;;
+
+		-h|--help)
+			echo
+			echo -e "Usage: ./${script} -m | -c [Scheme] | -l | -h"
+			echo
+			echo -e "Options:"
+			echo
+			echo -e "Note:            Without an option, the color scheme menu opens."
+			echo -e "                 KDE applications follow at once, GTK applications from a login with that scheme."
+			echo
+			echo -e "-m, --menu       Open the [m]enu of color schemes."
+			echo
+			echo -e "-c, --color      Switch to the [c]olor scheme: ${list_color_schemes[*]}"
+			echo
+			echo -e "-l, --list       [L]ist the color schemes, the active one marked."
+			echo
+			echo -e "-h, --help       Show [h]elp and usage information."
+			echo
+			echo -e "'${script}'      [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
+			echo
+
+			exit
+		;;
+
+		"")
+			# handle empty argument:
+			# use default values specified in script
+
+			:
+		;;
+
+		*)
+			echo
+			echo -e "Usage: ./${script} -m | -c [Scheme] | -l | -h"
+			echo
+			echo -e "Unknown option: '${script} ${1}':"
+			echo -e "Type './${script} -h' for help and usage information."
+			echo
+
+			exit 1
+
+		;;
+
+		esac
+
+	shift
+
+done
+
+# scheme check against the registry
+
+if [ "${option}" = "color" ] &&
+   ! color_scheme_known "${color_scheme_requested}"
+then
+	echo
+	echo -e "Usage: ./${script} -c [${list_color_schemes[*]}]"
+	echo
+	echo -e "Unknown color scheme: '${color_scheme_requested}':"
+	echo -e "Type './${script} -h' for help and usage information."
+	echo
+
+	exit 1
+fi
+
+# variables
+
+label_prompt="COLORS"
+marker_scheme_active="●"
+marker_scheme_other="○"
+format_row_scheme="%s %s"
+format_line='%s\n'
+name_script_session="i3-session"
+name_script_notifications="i3-notifications"
+option_session_theme="--theme"
+option_session_color="--color"
+option_notifications_restart="--restart"
+name_program_bus="gdbus"
+path_settings_kde="/KGlobalSettings"
+signal_settings_kde="org.kde.KGlobalSettings.notifyChange"
+path_icons_kde="/KIconLoader"
+signal_icons_kde="org.kde.KIconLoader.iconChanged"
+change_settings_palette=0
+change_settings_icons=4
+argument_settings_none=0
+group_icons_all=0
+
+# functions
+
+scheme_row_format () {
+
+	# use to print one menu row, the active scheme marked
+
+	local name_scheme="${1}"
+	local marker_row="${marker_scheme_other}"
+
+	if [ "${name_scheme}" = "${color_scheme}" ]
+	then
+		marker_row="${marker_scheme_active}"
+	fi
+
+	printf "${format_row_scheme}" "${marker_row}" "${name_scheme^^}"
+
+}
+
+kde_signal_send () {
+
+	# use to tell running kde applications to read the settings again, arguments follow the signal, quiet without a session bus
+
+	local path_object="${1}"
+	local name_signal="${2}"
+
+	"${name_program_bus}" emit --session --object-path "${path_object}" --signal "${name_signal}" "${@:3}" > "${sink}" 2>&1
+
+}
+
+color_scheme_switch () {
+
+	# use to recolour i3, the bar, menus, notifications and kde applications, and keep the scheme for later
+
+	local name_scheme="${1}"
+
+	color_scheme_saved_write "${name_scheme}"
+
+	colors_scheme_apply "${name_scheme}"
+
+	colors_resources_load
+
+	i3-msg reload > "${sink}" 2>&1
+
+	"${directory_script}/${name_script_session}" "${option_session_theme}" "${option_session_color}" "${name_scheme}" > "${sink}" 2>&1
+
+	kde_signal_send "${path_settings_kde}" "${signal_settings_kde}" "${change_settings_palette}" "${argument_settings_none}"
+	kde_signal_send "${path_settings_kde}" "${signal_settings_kde}" "${change_settings_icons}" "${group_icons_all}"
+	kde_signal_send "${path_icons_kde}" "${signal_icons_kde}" "${group_icons_all}"
+
+	# dunst holds the notification colours, the restart runs apart so the menu does not wait for it
+
+	setsid --fork "${directory_script}/${name_script_notifications}" "${option_notifications_restart}" > "${sink}" 2>&1
+
+}
+
+colors_menu_show () {
+
+	# use to pick a scheme, the menu opens again in the new colours until escape
+
+	local item_scheme
+	local selection
+	local state_scheme_picked
+
+	while :
+	do
+		prompt="${label_prompt}${separator}${color_scheme^^}${separator}"
+
+		selection="$(
+			for item_scheme in "${list_color_schemes[@]}"
+			do
+				printf "${format_line}" "$(scheme_row_format "${item_scheme}")"
+			done | menu_show
+		)"
+
+		state_scheme_picked=0
+
+		for item_scheme in "${list_color_schemes[@]}"
+		do
+			if [ -n "${selection}" ] &&
+			   [ "${selection}" = "$(scheme_row_format "${item_scheme}")" ]
+			then
+				color_scheme_switch "${item_scheme}"
+
+				state_scheme_picked=1
+			fi
+		done
+
+		# escape or other text closes the menu
+
+		if [ "${state_scheme_picked}" -eq 0 ]
+		then
+			return
+		fi
+	done
+
+}
+
+# main
+
+if [ "${option}" = "list" ]
+then
+	for item_scheme in "${list_color_schemes[@]}"
+	do
+		printf "${format_line}" "$(scheme_row_format "${item_scheme}")"
+	done
+
+elif [ "${option}" = "color" ]
+then
+	color_scheme_switch "${color_scheme_requested}"
+else
+	colors_menu_show
+fi
