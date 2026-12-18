@@ -192,6 +192,22 @@ level_contrast=4
 factor_animation=0
 position_scrollbar_hidden=2
 
+# cursor size from the kde mouse setting, libxcursor otherwise scales the cursor from the screen size
+
+name_kcminputrc="kcminputrc"
+file_kcminputrc_user="${directory_configuration}/${name_kcminputrc}"
+group_mouse_kde="Mouse"
+key_cursor_size_kde="cursorSize"
+size_cursor_default_pixels=24
+format_resources_cursor='Xcursor.theme: %s\nXcursor.size: %s\n'
+
+# kde configuration readers newest first
+
+list_readers_configuration_kde=(
+	kreadconfig6
+	kreadconfig5
+)
+
 # kde joins the login desktop names so wallet users such as chrome open the plasma wallet entry instead of a second secret service key
 
 name_desktop_kde="KDE"
@@ -527,6 +543,51 @@ theme_write () {
 
 }
 
+cursor_size_find () {
+
+	# use to print the kde cursor size in pixels, the kde default without a reader or a valid setting
+
+	local name_reader
+	local size_cursor_pixels
+
+	for name_reader in "${list_readers_configuration_kde[@]}"
+	do
+		if command -v "${name_reader}" > "${sink}"
+		then
+			size_cursor_pixels="$(
+				"${name_reader}"									\
+					--file "${file_kcminputrc_user}"				\
+					--group "${group_mouse_kde}"					\
+					--key "${key_cursor_size_kde}"					\
+					--default "${size_cursor_default_pixels}" 2> "${sink}"
+			)"
+
+			break
+		fi
+	done
+
+	if [[ ! "${size_cursor_pixels}" =~ ^[1-9][0-9]*$ ]]
+	then
+		size_cursor_pixels="${size_cursor_default_pixels}"
+	fi
+
+	printf '%s' "${size_cursor_pixels}"
+
+}
+
+cursor_export () {
+
+	# use to hand the cursor theme and size to i3 and every client, as variables and as x resources
+
+	export XCURSOR_SIZE="$(cursor_size_find)"
+
+	if command -v "${name_resources}" > "${sink}"
+	then
+		printf "${format_resources_cursor}" "${XCURSOR_THEME}" "${XCURSOR_SIZE}" | "${name_resources}" -nocpp -merge
+	fi
+
+}
+
 version_session_kde_find () {
 
 	# use to print the kde version of the newest installed wallet daemon, nothing without one
@@ -618,6 +679,8 @@ export XDG_CONFIG_HOME="${directory_session_configuration}"
 export XDG_DATA_DIRS="${directory_session_data}${separator_dirs}${XDG_DATA_DIRS:-${dirs_data_default}}"
 export GTK_THEME="${name_theme_gtk}"
 export XCURSOR_THEME="${name_cursor}"
+
+cursor_export
 
 desktops_session_export
 

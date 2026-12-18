@@ -262,6 +262,7 @@ list_kde_applications=(
 list_kde_integration=(
 	kde-cli-tools
 	kio-extras
+	libkf5config-bin
 	plasma-integration
 	polkit-kde-agent-1
 	xdg-desktop-portal-kde
