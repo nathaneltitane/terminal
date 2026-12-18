@@ -14,7 +14,7 @@ fi
 
 # version
 
-version="2026-12-17"
+version="2026-12-18"
 
 # defaults
 
@@ -191,6 +191,20 @@ effect_fade=1
 level_contrast=4
 factor_animation=0
 position_scrollbar_hidden=2
+
+# kde joins the login desktop names so wallet users such as chrome open the plasma wallet entry instead of a second secret service key
+
+name_desktop_kde="KDE"
+separator_desktops=":"
+
+# kde wallet daemons newest first, the version follows the prefix
+
+list_daemons_wallet_kde=(
+	kwalletd6
+	kwalletd5
+)
+
+prefix_daemon_wallet_kde="kwalletd"
 
 # kde background services started with the session
 
@@ -513,6 +527,48 @@ theme_write () {
 
 }
 
+version_session_kde_find () {
+
+	# use to print the kde version of the newest installed wallet daemon, nothing without one
+
+	local name_daemon
+
+	for name_daemon in "${list_daemons_wallet_kde[@]}"
+	do
+		if command -v "${name_daemon}" > "${sink}"
+		then
+			printf '%s' "${name_daemon#"${prefix_daemon_wallet_kde}"}"
+
+			return
+		fi
+	done
+
+}
+
+desktops_session_export () {
+
+	# use to add kde to the login desktop names with its session version, unchanged without a kde wallet
+
+	local names_desktop="${XDG_CURRENT_DESKTOP:-${name_window_manager}}"
+	local version_session_kde
+
+	version_session_kde="$(version_session_kde_find)"
+
+	if [ -z "${version_session_kde}" ]
+	then
+		return
+	fi
+
+	if [[ "${separator_desktops}${names_desktop}${separator_desktops}" != *"${separator_desktops}${name_desktop_kde}${separator_desktops}"* ]]
+	then
+		names_desktop+="${separator_desktops}${name_desktop_kde}"
+	fi
+
+	export XDG_CURRENT_DESKTOP="${names_desktop}"
+	export KDE_SESSION_VERSION="${version_session_kde}"
+
+}
+
 services_start () {
 
 	# use to start the kde background services
@@ -562,6 +618,8 @@ export XDG_CONFIG_HOME="${directory_session_configuration}"
 export XDG_DATA_DIRS="${directory_session_data}${separator_dirs}${XDG_DATA_DIRS:-${dirs_data_default}}"
 export GTK_THEME="${name_theme_gtk}"
 export XCURSOR_THEME="${name_cursor}"
+
+desktops_session_export
 
 color_scheme_saved_write "${color_scheme}"
 
