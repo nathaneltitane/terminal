@@ -159,7 +159,6 @@ label_disconnected="Network: Disconnected"
 label_volume="VOLUME"
 label_media="MEDIA"
 label_muted="MUTED"
-label_wifi="WIFI"
 label_bluetooth="BLUETOOTH"
 sink_default="@DEFAULT_SINK@"
 line_muted="Mute: yes"
@@ -699,7 +698,7 @@ status_wifi () {
 		then
 			bars_network="$(signal_bars "${signal}")"
 
-			status+="${label_wifi} ${name_network} ${bars_network}${separator}"
+			status+="${name_network} ${bars_network}${separator}"
 
 			return
 		fi
