@@ -274,6 +274,7 @@ list_kde_thumbnails=(
 )
 
 list_kde_themes=(
+	kde-style-breeze
 	breeze-cursor-theme
 	breeze-icon-theme
 )

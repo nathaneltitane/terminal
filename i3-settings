@@ -1,0 +1,757 @@
+#!/bin/bash
+
+script=$(basename -- "${BASH_SOURCE[0]}")
+
+# shared theme
+
+directory_script="$(dirname -- "${BASH_SOURCE[0]}")"
+file_theme="${directory_script}/i3-theme"
+
+if [ -f "${file_theme}" ]
+then
+	source "${file_theme}"
+fi
+
+# version
+
+version="2026-12-18"
+
+# settings registry, one entry per i3 setting in menu order, read by the menus, the options, the checks and the i3 configuration fallbacks
+# group, label, choices joined by the choice separator, typed value pattern, default and the command that applies it to open windows
+
+separator_choices="|"
+
+list_settings=(
+	gaps_inner
+	gaps_outer
+	gaps_smart
+	border_tiled
+	border_floating
+	borders_edge_hidden
+	title_align
+	floating_size_minimum
+	floating_size_maximum
+	focus_follows_mouse
+	mouse_warping
+	focus_wrapping
+	focus_activation
+	workspace_back_forth
+	workspace_layout
+	fullscreen_popup
+	bar_mode
+	bar_position
+	bar_workspace_buttons
+	bar_mode_indicator
+	font_size
+)
+
+declare -A groups_setting=(
+	[gaps_inner]="GAPS"
+	[gaps_outer]="GAPS"
+	[gaps_smart]="GAPS"
+	[border_tiled]="BORDERS"
+	[border_floating]="BORDERS"
+	[borders_edge_hidden]="BORDERS"
+	[title_align]="WINDOWS"
+	[floating_size_minimum]="WINDOWS"
+	[floating_size_maximum]="WINDOWS"
+	[focus_follows_mouse]="FOCUS"
+	[mouse_warping]="FOCUS"
+	[focus_wrapping]="FOCUS"
+	[focus_activation]="FOCUS"
+	[workspace_back_forth]="FOCUS"
+	[workspace_layout]="LAYOUT"
+	[fullscreen_popup]="FULLSCREEN"
+	[bar_mode]="BAR"
+	[bar_position]="BAR"
+	[bar_workspace_buttons]="BAR"
+	[bar_mode_indicator]="BAR"
+	[font_size]="APPEARANCE"
+)
+
+declare -A labels_setting=(
+	[gaps_inner]="INNER GAPS"
+	[gaps_outer]="OUTER GAPS"
+	[gaps_smart]="SMART GAPS"
+	[border_tiled]="TILED BORDER"
+	[border_floating]="FLOATING BORDER"
+	[borders_edge_hidden]="HIDDEN EDGE BORDERS"
+	[title_align]="TITLE ALIGNMENT"
+	[floating_size_minimum]="FLOATING MINIMUM SIZE"
+	[floating_size_maximum]="FLOATING MAXIMUM SIZE"
+	[focus_follows_mouse]="FOCUS FOLLOWS MOUSE"
+	[mouse_warping]="MOUSE WARPING"
+	[focus_wrapping]="FOCUS WRAPPING"
+	[focus_activation]="FOCUS ON ACTIVATION"
+	[workspace_back_forth]="WORKSPACE BACK AND FORTH"
+	[workspace_layout]="WORKSPACE LAYOUT"
+	[fullscreen_popup]="POPUPS IN FULLSCREEN"
+	[bar_mode]="BAR MODE"
+	[bar_position]="BAR POSITION"
+	[bar_workspace_buttons]="BAR WORKSPACE BUTTONS"
+	[bar_mode_indicator]="BAR MODE INDICATOR"
+	[font_size]="FONT SIZE"
+)
+
+declare -A choices_setting=(
+	[gaps_inner]="0|5|10|15|20|25|30|40|50"
+	[gaps_outer]="0|5|10|15|20|25|30|40|50"
+	[gaps_smart]="off|on|inverse_outer"
+	[border_tiled]="normal 0|normal 5|pixel 5|pixel 10|none"
+	[border_floating]="normal 0|normal 2|normal 5|pixel 5|pixel 10|none"
+	[borders_edge_hidden]="none|vertical|horizontal|both|smart|smart_no_gaps"
+	[title_align]="left|center|right"
+	[floating_size_minimum]="400 x 300|600 x 400|800 x 600|1000 x 800|1200 x 900"
+	[floating_size_maximum]="-1 x -1|1600 x 1200|2400 x 1600|3200 x 2000"
+	[focus_follows_mouse]="yes|no"
+	[mouse_warping]="output|none"
+	[focus_wrapping]="yes|no|force|workspace"
+	[focus_activation]="smart|urgent|focus|none"
+	[workspace_back_forth]="no|yes"
+	[workspace_layout]="default|stacking|tabbed"
+	[fullscreen_popup]="smart|ignore|leave_fullscreen"
+	[bar_mode]="dock|hide|invisible"
+	[bar_position]="bottom|top"
+	[bar_workspace_buttons]="yes|no"
+	[bar_mode_indicator]="yes|no"
+	[font_size]="5|10|15|20|25|30"
+)
+
+# typed values beyond the choices, settings without a pattern take their choices only
+
+declare -A patterns_setting=(
+	[gaps_inner]='^[0-9]+$'
+	[gaps_outer]='^[0-9]+$'
+	[border_tiled]='^((normal|pixel) [0-9]+|none)$'
+	[border_floating]='^((normal|pixel) [0-9]+|none)$'
+	[floating_size_minimum]='^[0-9]+ x [0-9]+$'
+	[floating_size_maximum]='^(-1|[0-9]+) x (-1|[0-9]+)$'
+	[font_size]='^[1-9][0-9]*$'
+)
+
+declare -A defaults_setting=(
+	[gaps_inner]="10"
+	[gaps_outer]="10"
+	[gaps_smart]="inverse_outer"
+	[border_tiled]="normal 0"
+	[border_floating]="normal 2"
+	[borders_edge_hidden]="none"
+	[title_align]="center"
+	[floating_size_minimum]="800 x 600"
+	[floating_size_maximum]="-1 x -1"
+	[focus_follows_mouse]="yes"
+	[mouse_warping]="output"
+	[focus_wrapping]="yes"
+	[focus_activation]="smart"
+	[workspace_back_forth]="no"
+	[workspace_layout]="default"
+	[fullscreen_popup]="smart"
+	[bar_mode]="hide"
+	[bar_position]="bottom"
+	[bar_workspace_buttons]="yes"
+	[bar_mode_indicator]="yes"
+	[font_size]="10"
+)
+
+# defaults only reach new windows, these commands carry the value to open ones
+
+declare -A commands_setting=(
+	[border_tiled]="[tiling] border %s"
+	[border_floating]="[floating] border %s"
+)
+
+# defaults
+
+option="menu"
+
+# usage
+
+while (( $# ))
+do
+	case "${1}"
+	in
+		-m|--menu)
+			option="menu"
+		;;
+
+		-s|--set)
+			option="set"
+			name_setting_requested="${2}"
+			value_setting_requested="${3}"
+
+			shift 2
+		;;
+
+		-l|--list)
+			option="list"
+		;;
+
+		-r|--reset)
+			option="reset"
+		;;
+
+		-a|--apply)
+			option="apply"
+		;;
+
+		-h|--help)
+			echo
+			echo -e "Usage: ./${script} -m | -s [Setting] [Value] | -l | -r | -a | -h"
+			echo
+			echo -e "Options:"
+			echo
+			echo -e "Note:            Without an option, the settings menu opens."
+			echo -e "                 Settings are kept for every later session started with i3-session."
+			echo
+			echo -e "-m, --menu       Open the [m]enu of settings by group."
+			echo
+			echo -e "-s, --set        [S]et one setting to a value: ${list_settings[*]}"
+			echo
+			echo -e "-l, --list       [L]ist every setting with its value."
+			echo
+			echo -e "-r, --reset      [R]eset every setting to its default."
+			echo
+			echo -e "-a, --apply      [A]pply the kept settings without reloading i3, used at session start."
+			echo
+			echo -e "-h, --help       Show [h]elp and usage information."
+			echo
+			echo -e "'${script}'     [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
+			echo
+
+			exit
+		;;
+
+		"")
+			# handle empty argument:
+			# use default values specified in script
+
+			:
+		;;
+
+		*)
+			echo
+			echo -e "Usage: ./${script} -m | -s [Setting] [Value] | -l | -r | -a | -h"
+			echo
+			echo -e "Unknown option: '${script} ${1}':"
+			echo -e "Type './${script} -h' for help and usage information."
+			echo
+
+			exit 1
+
+		;;
+
+		esac
+
+	shift
+
+done
+
+# variables
+
+label_prompt="SETTINGS"
+label_reset="[ Reset All ]"
+label_prompt_reset="RESET ALL SETTINGS?"
+label_color_scheme="COLOR SCHEME"
+group_color_scheme="APPEARANCE"
+marker_value_current="${marker_circle_full}"
+marker_value_other="${marker_circle_empty}"
+format_row_value="%s %s"
+format_row_setting="%-*s %s"
+format_line='%s\n'
+format_list="%s %s\n"
+format_resource_setting="i3.setting.%s: %s\n"
+separator_saved="="
+file_settings_saved="${HOME}/.local/state/i3/settings"
+file_confirm="${directory_script}/i3-confirm"
+name_script_colors="i3-colors"
+option_colors_menu="--menu"
+name_command_confirmed="true"
+
+declare -A values_setting=()
+
+list_groups=()
+
+# functions
+
+setting_known () {
+
+	# use to test a setting name against the registry
+
+	local item_setting
+
+	for item_setting in "${list_settings[@]}"
+	do
+		if [ "${item_setting}" = "${1}" ]
+		then
+			return 0
+		fi
+	done
+
+	return 1
+
+}
+
+setting_choices_list () {
+
+	# use to fill list_choices with the choices of a setting
+
+	local IFS="${separator_choices}"
+
+	read -r -a list_choices <<< "${choices_setting[${1}]}"
+
+}
+
+setting_value_valid () {
+
+	# use to test a value against the choices and the typed value pattern of a setting
+
+	local name_setting="${1}"
+	local value_setting="${2}"
+	local item_choice
+	local pattern_setting="${patterns_setting[${name_setting}]}"
+
+	setting_choices_list "${name_setting}"
+
+	for item_choice in "${list_choices[@]}"
+	do
+		if [ "${item_choice}" = "${value_setting}" ]
+		then
+			return 0
+		fi
+	done
+
+	if [ -n "${pattern_setting}" ] &&
+	   [[ "${value_setting}" =~ ${pattern_setting} ]]
+	then
+		return 0
+	fi
+
+	return 1
+
+}
+
+settings_saved_read () {
+
+	# use to fill values_setting with the defaults, then the kept values the registry still accepts
+
+	local item_setting
+	local line_saved
+	local name_setting
+	local value_setting
+
+	for item_setting in "${list_settings[@]}"
+	do
+		values_setting[${item_setting}]="${defaults_setting[${item_setting}]}"
+	done
+
+	if [ ! -f "${file_settings_saved}" ]
+	then
+		return
+	fi
+
+	while IFS= read -r line_saved || [ -n "${line_saved}" ]
+	do
+		name_setting="${line_saved%%"${separator_saved}"*}"
+		value_setting="${line_saved#*"${separator_saved}"}"
+
+		if setting_known "${name_setting}" &&
+		   setting_value_valid "${name_setting}" "${value_setting}"
+		then
+			values_setting[${name_setting}]="${value_setting}"
+		fi
+	done < "${file_settings_saved}"
+
+}
+
+settings_saved_write () {
+
+	# use to keep the values that differ from their defaults, nothing kept means defaults
+
+	local item_setting
+
+	mkdir --parents "${file_settings_saved%/*}"
+
+	for item_setting in "${list_settings[@]}"
+	do
+		if [ "${values_setting[${item_setting}]}" != "${defaults_setting[${item_setting}]}" ]
+		then
+			printf '%s%s%s\n' "${item_setting}" "${separator_saved}" "${values_setting[${item_setting}]}"
+		fi
+	done > "${file_settings_saved}"
+
+}
+
+settings_resources_load () {
+
+	# use to hand every setting to i3 as x resources i3.setting.<name>, i3 keeps its fallbacks without xrdb
+
+	local item_setting
+
+	if ! command -v "${name_resources}" > "${sink}"
+	then
+		return
+	fi
+
+	for item_setting in "${list_settings[@]}"
+	do
+		printf "${format_resource_setting}" "${item_setting}" "${values_setting[${item_setting}]}"
+	done | "${name_resources}" -nocpp -merge
+
+}
+
+settings_windows_apply () {
+
+	# use to carry the values with a command to the open windows
+
+	local item_setting
+	local text_command
+
+	for item_setting in "${list_settings[@]}"
+	do
+		if [ -n "${commands_setting[${item_setting}]}" ]
+		then
+			printf -v text_command "${commands_setting[${item_setting}]}" "${values_setting[${item_setting}]}"
+
+			i3-msg "${text_command}" > "${sink}" 2>&1
+		fi
+	done
+
+}
+
+settings_apply () {
+
+	# use to keep the values and reload i3 with them
+
+	settings_saved_write
+
+	settings_resources_load
+
+	i3-msg reload > "${sink}" 2>&1
+
+	settings_windows_apply
+
+}
+
+setting_set () {
+
+	# use to set one setting and apply it
+
+	values_setting[${1}]="${2}"
+
+	settings_apply
+
+}
+
+settings_reset () {
+
+	# use to return every setting to its default
+
+	local item_setting
+
+	for item_setting in "${list_settings[@]}"
+	do
+		values_setting[${item_setting}]="${defaults_setting[${item_setting}]}"
+	done
+
+	settings_apply
+
+}
+
+groups_list () {
+
+	# use to fill list_groups with the groups in registry order
+
+	local item_setting
+	local item_group
+	local state_group_listed
+
+	list_groups=()
+
+	for item_setting in "${list_settings[@]}"
+	do
+		state_group_listed=0
+
+		for item_group in "${list_groups[@]}"
+		do
+			if [ "${item_group}" = "${groups_setting[${item_setting}]}" ]
+			then
+				state_group_listed=1
+			fi
+		done
+
+		if [ "${state_group_listed}" -eq 0 ]
+		then
+			list_groups+=( "${groups_setting[${item_setting}]}" )
+		fi
+	done
+
+}
+
+width_labels_measure () {
+
+	# use to set width_labels to the longest label so values line up
+
+	local item_setting
+
+	width_labels="${#label_color_scheme}"
+
+	for item_setting in "${list_settings[@]}"
+	do
+		if [ "${#labels_setting[${item_setting}]}" -gt "${width_labels}" ]
+		then
+			width_labels="${#labels_setting[${item_setting}]}"
+		fi
+	done
+
+}
+
+setting_row_format () {
+
+	# use to print one group menu row, label then value
+
+	printf "${format_row_setting}" "${width_labels}" "${labels_setting[${1}]}" "${values_setting[${1}]}"
+
+}
+
+color_scheme_row_format () {
+
+	# use to print the colour scheme row of its group
+
+	printf "${format_row_setting}" "${width_labels}" "${label_color_scheme}" "${color_scheme}"
+
+}
+
+value_row_format () {
+
+	# use to print one value menu row, the current value marked
+
+	local name_setting="${1}"
+	local value_setting="${2}"
+	local marker_row="${marker_value_other}"
+
+	if [ "${value_setting}" = "${values_setting[${name_setting}]}" ]
+	then
+		marker_row="${marker_value_current}"
+	fi
+
+	printf "${format_row_value}" "${marker_row}" "${value_setting}"
+
+}
+
+value_menu_show () {
+
+	# use to pick or type a value for one setting, escape or an invalid value changes nothing
+
+	local name_setting="${1}"
+	local item_choice
+	local selection
+
+	setting_choices_list "${name_setting}"
+
+	prompt="${label_prompt}${separator}${groups_setting[${name_setting}]}${separator}${labels_setting[${name_setting}]}${separator}"
+
+	selection="$(
+		for item_choice in "${list_choices[@]}"
+		do
+			printf "${format_line}" "$(value_row_format "${name_setting}" "${item_choice}")"
+		done | menu_show
+	)"
+
+	if [ -z "${selection}" ]
+	then
+		return
+	fi
+
+	for item_choice in "${list_choices[@]}"
+	do
+		if [ "${selection}" = "$(value_row_format "${name_setting}" "${item_choice}")" ]
+		then
+			selection="${item_choice}"
+		fi
+	done
+
+	if setting_value_valid "${name_setting}" "${selection}"
+	then
+		setting_set "${name_setting}" "${selection}"
+	fi
+
+}
+
+group_menu_show () {
+
+	# use to pick a setting of one group, the menu opens again with the new value until escape
+
+	local name_group="${1}"
+	local item_setting
+	local selection
+	local name_setting_picked
+
+	while :
+	do
+		prompt="${label_prompt}${separator}${name_group}${separator}"
+
+		selection="$(
+			{
+				for item_setting in "${list_settings[@]}"
+				do
+					if [ "${groups_setting[${item_setting}]}" = "${name_group}" ]
+					then
+						printf "${format_line}" "$(setting_row_format "${item_setting}")"
+					fi
+				done
+
+				if [ "${name_group}" = "${group_color_scheme}" ]
+				then
+					printf "${format_line}" "$(color_scheme_row_format)"
+				fi
+			} | menu_show
+		)"
+
+		if [ -z "${selection}" ]
+		then
+			return
+		fi
+
+		if [ "${name_group}" = "${group_color_scheme}" ] &&
+		   [ "${selection}" = "$(color_scheme_row_format)" ]
+		then
+			"${directory_script}/${name_script_colors}" "${option_colors_menu}"
+
+			return
+		fi
+
+		name_setting_picked=""
+
+		for item_setting in "${list_settings[@]}"
+		do
+			if [ "${groups_setting[${item_setting}]}" = "${name_group}" ] &&
+			   [ "${selection}" = "$(setting_row_format "${item_setting}")" ]
+			then
+				name_setting_picked="${item_setting}"
+			fi
+		done
+
+		if [ -z "${name_setting_picked}" ]
+		then
+			return
+		fi
+
+		value_menu_show "${name_setting_picked}"
+	done
+
+}
+
+settings_menu_show () {
+
+	# use to pick a group, reset everything after a confirmation, escape closes
+
+	local item_group
+	local selection
+	local name_group_picked
+
+	groups_list
+
+	width_labels_measure
+
+	while :
+	do
+		prompt="${label_prompt}${separator}"
+
+		selection="$(
+			{
+				printf "${format_line}" "${list_groups[@]}"
+
+				options_show "${label_reset}"
+			} | menu_show
+		)"
+
+		if [ -z "${selection}" ]
+		then
+			return
+		fi
+
+		if [ "${selection}" = "${label_reset}" ]
+		then
+			if "${file_confirm}" "${label_prompt_reset}${separator}" "${name_command_confirmed}"
+			then
+				settings_reset
+			fi
+
+			continue
+		fi
+
+		name_group_picked=""
+
+		for item_group in "${list_groups[@]}"
+		do
+			if [ "${selection}" = "${item_group}" ]
+			then
+				name_group_picked="${item_group}"
+			fi
+		done
+
+		if [ -z "${name_group_picked}" ]
+		then
+			return
+		fi
+
+		group_menu_show "${name_group_picked}"
+	done
+
+}
+
+# setting and value check against the registry
+
+if [ "${option}" = "set" ] &&
+   ! setting_known "${name_setting_requested}"
+then
+	echo
+	echo -e "Usage: ./${script} -s [${list_settings[*]}] [Value]"
+	echo
+	echo -e "Unknown setting: '${name_setting_requested}':"
+	echo -e "Type './${script} -h' for help and usage information."
+	echo
+
+	exit 1
+fi
+
+if [ "${option}" = "set" ] &&
+   ! setting_value_valid "${name_setting_requested}" "${value_setting_requested}"
+then
+	setting_choices_list "${name_setting_requested}"
+
+	echo
+	echo -e "Usage: ./${script} -s ${name_setting_requested} [$(IFS="${separator_choices}"; printf '%s' "${list_choices[*]}")]"
+	echo
+	echo -e "Unknown value for ${name_setting_requested}: '${value_setting_requested}':"
+	echo -e "Type './${script} -h' for help and usage information."
+	echo
+
+	exit 1
+fi
+
+# main
+
+settings_saved_read
+
+if [ "${option}" = "list" ]
+then
+	for item_setting in "${list_settings[@]}"
+	do
+		printf "${format_list}" "${item_setting}" "${values_setting[${item_setting}]}"
+	done
+
+elif [ "${option}" = "set" ]
+then
+	setting_set "${name_setting_requested}" "${value_setting_requested}"
+
+elif [ "${option}" = "reset" ]
+then
+	settings_reset
+
+elif [ "${option}" = "apply" ]
+then
+	settings_resources_load
+else
+	settings_menu_show
+fi

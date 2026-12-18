@@ -17,6 +17,7 @@ shortcuts='
 [ Backgrounds ]         Change back[g]round image                               @$execute i3-backgrounds
 
 [ Colors ]              Switch colo[u]r scheme                                  @$execute i3-colors --menu
+[ Settings ]            Change i3 [s]ettings by group                           @$execute i3-settings --menu
 
 [ Files ]               Open file manager - places, folders, files              @$execute i3-file-manager --menu
                         Open [f]ile                                             @$execute i3-file-manager --list files
@@ -124,7 +125,7 @@ shortcuts='
                         Move workspace to [o]utput                              @$execute i3-outputs
 
 [ Gaps ]                Enter [g]aps management mode                            @mode "$mode_gaps"
-                        Toggle [g]aps on every workspace                        @gaps inner all toggle $size_gaps_pixels; gaps outer all toggle $size_gaps_pixels
+                        Toggle [g]aps on every workspace                        @gaps inner all toggle $setting_gaps_inner; gaps outer all toggle $setting_gaps_outer
 
 [ Resize Mode ]         Enter tile resi[z]e mode                                @mode "resize"
 

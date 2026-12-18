@@ -146,7 +146,9 @@ export I3_COLOR_SCHEME="${color_scheme}"
 
 name_window_manager="i3"
 name_scheme="i3"
-name_style="Fusion"
+name_style="Breeze"
+name_script_settings="i3-settings"
+option_settings_apply="--apply"
 name_browser="org.kde.konqueror.desktop"
 name_cursor="breeze_cursors"
 name_platform_theme="kde"
@@ -687,6 +689,8 @@ desktops_session_export
 color_scheme_saved_write "${color_scheme}"
 
 colors_resources_load
+
+"${directory_script}/${name_script_settings}" "${option_settings_apply}" > "${sink}" 2>&1
 
 services_start
 

@@ -33,8 +33,6 @@
 
 set $font_name	Monospace
 
-set $font_size	10
-
 # main modifier is the windows key, alt stays free for applications
 
 set $modifier	Mod4
@@ -107,6 +105,30 @@ set_from_resource $color_secondary           i3.color.secondary           #66666
 set_from_resource $color_urgent              i3.color.urgent              #FF0000
 set_from_resource $color_placeholder         i3.color.placeholder         #815FA3
 
+# settings from i3-settings as x resources i3.setting.<name>, registry defaults when i3 starts without them
+
+set_from_resource $setting_gaps_inner            i3.setting.gaps_inner             10
+set_from_resource $setting_gaps_outer            i3.setting.gaps_outer             10
+set_from_resource $setting_gaps_smart            i3.setting.gaps_smart             inverse_outer
+set_from_resource $setting_border_tiled          i3.setting.border_tiled           normal 0
+set_from_resource $setting_border_floating       i3.setting.border_floating        normal 2
+set_from_resource $setting_borders_edge_hidden   i3.setting.borders_edge_hidden    none
+set_from_resource $setting_title_align           i3.setting.title_align            center
+set_from_resource $setting_floating_size_minimum i3.setting.floating_size_minimum  800 x 600
+set_from_resource $setting_floating_size_maximum i3.setting.floating_size_maximum  -1 x -1
+set_from_resource $setting_focus_follows_mouse   i3.setting.focus_follows_mouse    yes
+set_from_resource $setting_mouse_warping         i3.setting.mouse_warping          output
+set_from_resource $setting_focus_wrapping        i3.setting.focus_wrapping         yes
+set_from_resource $setting_focus_activation      i3.setting.focus_activation       smart
+set_from_resource $setting_workspace_back_forth  i3.setting.workspace_back_forth   no
+set_from_resource $setting_workspace_layout      i3.setting.workspace_layout       default
+set_from_resource $setting_fullscreen_popup      i3.setting.fullscreen_popup       smart
+set_from_resource $setting_bar_mode              i3.setting.bar_mode               hide
+set_from_resource $setting_bar_position          i3.setting.bar_position           bottom
+set_from_resource $setting_bar_workspace_buttons i3.setting.bar_workspace_buttons  yes
+set_from_resource $setting_bar_mode_indicator    i3.setting.bar_mode_indicator     yes
+set_from_resource $setting_font_size             i3.setting.font_size              10
+
 # A - border
 # B - background
 # C - text
@@ -124,13 +146,15 @@ client.background          $color_background
 
 # fonts
 
-font pango:$font_name $font_size
+font pango:$font_name $setting_font_size
 
 # windows
 
-# window border
+# window border - tiled, floating, edges hidden
 
-default_border normal 0
+default_border            $setting_border_tiled
+default_floating_border   $setting_border_floating
+hide_edge_borders         $setting_borders_edge_hidden
 
 # masked input window - top edge, full width
 
@@ -138,28 +162,42 @@ for_window [title="^i3-prompt$"] floating enable, border none, resize set width 
 
 # window title alignment - left | center | right
 
-title_align center
+title_align $setting_title_align
 
 # window size - floating
 
-floating_minimum_size 800 x 600
-floating_maximum_size -1 x -1
+floating_minimum_size $setting_floating_size_minimum
+floating_maximum_size $setting_floating_size_maximum
 
 # window modifier - floating - mouse drag
 
 floating_modifier $modifier
 
-# gaps - size in pixels shared by the defaults and the gaps toggle
+# gaps - sizes in pixels shared by the defaults and the gaps toggle
 
-set $size_gaps_pixels 10
+gaps inner      $setting_gaps_inner
+gaps outer      $setting_gaps_outer
 
-gaps inner      $size_gaps_pixels
-gaps outer      $size_gaps_pixels
+gaps horizontal $setting_gaps_outer
+gaps vertical   $setting_gaps_outer
 
-gaps horizontal $size_gaps_pixels
-gaps vertical   $size_gaps_pixels
+smart_gaps $setting_gaps_smart
 
-smart_gaps inverse_outer
+# focus
+
+focus_follows_mouse           $setting_focus_follows_mouse
+mouse_warping                 $setting_mouse_warping
+focus_wrapping                $setting_focus_wrapping
+focus_on_window_activation    $setting_focus_activation
+workspace_auto_back_and_forth $setting_workspace_back_forth
+
+# layout of new workspaces
+
+workspace_layout $setting_workspace_layout
+
+# popups of fullscreen windows
+
+popup_during_fullscreen $setting_fullscreen_popup
 
 # bindings - applications ──────────────────────────────────────────────────────
 
@@ -182,6 +220,10 @@ bindsym $modifier+g $execute i3-backgrounds
 # colo[u]r schemes - switch the session colours
 
 bindsym $modifier+Shift+u $execute i3-colors --menu
+
+# [s]ettings - menu of every i3 setting by group
+
+bindsym $modifier+Control+s $execute i3-settings --menu
 
 # files - menu with places, folders and files
 
@@ -446,7 +488,7 @@ bindsym $modifier+Shift+g mode "$mode_gaps"
 
 # gaps on or off on every workspace
 
-bindsym $modifier+Control+g gaps inner all toggle $size_gaps_pixels; gaps outer all toggle $size_gaps_pixels
+bindsym $modifier+Control+g gaps inner all toggle $setting_gaps_inner; gaps outer all toggle $setting_gaps_outer
 
 mode "$mode_gaps" {
 	bindsym o      mode "$mode_gaps_outer"
@@ -585,15 +627,15 @@ bindsym $modifier+Shift+e $execute i3-exit
 bar {
 	status_command $status
 
-	font pango:$font_name $font_size
+	font pango:$font_name $setting_font_size
 
-	binding_mode_indicator yes
+	binding_mode_indicator $setting_bar_mode_indicator
 
-	mode hide
+	mode $setting_bar_mode
 	hidden_state hide
 	modifier $modifier
 
-	position bottom
+	position $setting_bar_position
 
 	separator_symbol " // "
 
@@ -604,7 +646,7 @@ bar {
 
 	bindsym button3 $execute i3-status --menu
 
-	workspace_buttons yes
+	workspace_buttons $setting_bar_workspace_buttons
 	workspace_min_width 20
 
 	strip_workspace_name no
