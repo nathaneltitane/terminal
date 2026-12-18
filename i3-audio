@@ -14,7 +14,7 @@ fi
 
 # version
 
-version="2026-12-16"
+version="2026-12-18"
 
 # defaults
 
@@ -100,7 +100,7 @@ state_toggle="toggle"
 step_volume=5
 limit_volume=100
 unit_percentage="%"
-marker_connected="●"
+marker_connected="${marker_circle_full}"
 format_line='%s\n'
 format_row="%s %s"
 

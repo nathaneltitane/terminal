@@ -16,7 +16,7 @@ fi
 
 # version
 
-version="2026-12-17"
+version="2026-12-18"
 
 # defaults
 
@@ -103,8 +103,8 @@ prompt="${label_prompt}${separator}"
 prefix_function_block="status_"
 directory_state="${HOME}/.local/state/i3"
 file_blocks_hidden="${directory_state}/status-hidden"
-marker_block_shown="●"
-marker_block_hidden="○"
+marker_block_shown="${marker_circle_full}"
+marker_block_hidden="${marker_circle_empty}"
 format_block_row="%s %s\n"
 format_line='%s\n'
 

@@ -176,10 +176,15 @@ lines_menu_fallback=15
 level_signal_full=75
 level_signal_high=50
 level_signal_low=25
-bars_signal_full="▂▄▆█"
-bars_signal_high="▂▄▆_"
-bars_signal_low="▂▄__"
-bars_signal_weak="▂___"
+# filled and empty circles shared by the signal bars and the menu markers
+
+marker_circle_full="●"
+marker_circle_empty="○"
+
+bars_signal_full="${marker_circle_full}${marker_circle_full}${marker_circle_full}${marker_circle_full}"
+bars_signal_high="${marker_circle_full}${marker_circle_full}${marker_circle_full}${marker_circle_empty}"
+bars_signal_low="${marker_circle_full}${marker_circle_full}${marker_circle_empty}${marker_circle_empty}"
+bars_signal_weak="${marker_circle_full}${marker_circle_empty}${marker_circle_empty}${marker_circle_empty}"
 
 # rule between menu rows and option entries, longer than any display so dmenu cuts it at the menu width
 

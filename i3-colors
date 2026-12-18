@@ -14,7 +14,7 @@ fi
 
 # version
 
-version="2026-12-17"
+version="2026-12-18"
 
 # defaults
 
@@ -107,8 +107,8 @@ fi
 # variables
 
 label_prompt="COLORS"
-marker_scheme_active="●"
-marker_scheme_other="○"
+marker_scheme_active="${marker_circle_full}"
+marker_scheme_other="${marker_circle_empty}"
 format_row_scheme="%s %s"
 format_line='%s\n'
 name_script_session="i3-session"

@@ -14,7 +14,7 @@ fi
 
 # version
 
-version="2026-12-17"
+version="2026-12-18"
 
 # defaults
 
@@ -137,7 +137,7 @@ fi
 
 label_prompt="MEDIA"
 label_no_player="NO PLAYER"
-marker_player_picked="●"
+marker_player_picked="${marker_circle_full}"
 format_line='%s\n'
 format_row_player="%s %s"
 
