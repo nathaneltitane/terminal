@@ -1,0 +1,1235 @@
+#!/bin/bash
+
+# dependencies ─────────────────────────────────────────────────────────────────
+
+script="$(basename -- "${BASH_SOURCE[0]}")"
+
+# script arguments for escalation
+
+self_arguments=("${@}")
+
+if [ "${frobulator_loaded}" != "true" ]
+then
+	echo
+	echo "[  >  ] Checking..."
+	echo
+
+	# root through sudo keeps using the user's frobulator
+
+	if [ -n "${SUDO_USER}" ]
+	then
+		USER="${SUDO_USER}"
+		HOME="$(getent passwd "${SUDO_USER}" | cut -d ':' -f 6)"
+	fi
+
+	frobulator="${HOME}/.local/bin/frobulator"
+	frobulator_download="$(mktemp)"
+
+	mkdir -p "${HOME}/.local/bin"
+
+	# latest release - curl or wget - local copy replaced only by a newer one
+
+	curl -s -L -o "${frobulator_download}" get.frbltr.app 2> /dev/null ||
+	wget -q -O "${frobulator_download}" get.frbltr.app 2> /dev/null
+
+	version_online="$(grep -m 1 '^update=' "${frobulator_download}")"
+	version_local="$(grep -m 1 '^update=' "${frobulator}" 2> /dev/null)"
+
+	if [[ "${version_online}" > "${version_local}" ]]
+	then
+		mv -f "${frobulator_download}" "${frobulator}"
+
+		chmod +x "${frobulator}"
+	fi
+
+	rm -f "${frobulator_download}"
+
+	if [ ! -f "${frobulator}" ]
+	then
+		echo "[  !  ] Unable to fetch frobulator ── [ get.frbltr.app ]"
+		echo
+
+		exit 1
+	fi
+
+	source "${frobulator}"
+fi
+
+# superuser ────────────────────────────────────────────────────────────────────
+
+frobulator.escalate
+
+# script ───────────────────────────────────────────────────────────────────────
+
+frobulator.script
+
+# version ──────────────────────────────────────────────────────────────────────
+
+version="2026-12-18"
+
+# usage ────────────────────────────────────────────────────────────────────────
+
+# backend registry, each name has <name>_detect, _ssid_read, _networks_list, _connect, _list and _uninstall functions, the first one found running is the default
+
+list_backends=(
+	networkmanager
+	wpa-supplicant
+)
+
+# credentials in order, the first readable one wins, the file option goes first
+
+list_files_credentials=(
+	"/media/internal/.wifi"
+	"/media/external/.wifi"
+	"${HOME}/.wifi"
+)
+
+option_connect="connect"
+option_list="list"
+option_uninstall="uninstall"
+format_help_value="                   %-19s%s\n"
+format_help_value_plain="                   %s\n"
+label_backend_default="[ Default when running ]"
+
+while (( $# ))
+do
+	case "${1}"
+	in
+		-c|--connect)
+			option="${option_connect}"
+		;;
+
+		-l|--list)
+			option="${option_list}"
+		;;
+
+		-s|--ssid)
+			name_ssid_requested="${2}"
+
+			shift
+		;;
+
+		-f|--file)
+			file_credentials_requested="${2}"
+
+			shift
+		;;
+
+		-b|--backend)
+			name_backend_requested="${2}"
+
+			shift
+		;;
+
+		-u|--uninstall)
+			option="${option_uninstall}"
+		;;
+
+		-h|--help)
+			echo
+			echo -e "Usage: ./${script} -c | -l | -s [SSID] | -f [File] | -b [Backend] | -u | -h"
+			echo
+			echo -e "Options:"
+			echo
+			echo -e "Note:              The password is the first line of the first file found:"
+			echo -e "                   ${list_files_credentials[*]}"
+			echo -e "                   Connections keep it as a system secret, no desktop wallet or agent."
+			echo
+			echo -e "-c, --connect      Set up and [c]onnect the network in use (default)."
+			echo
+			echo -e "-l, --list         Show the credentials and saved networks as a [l]ist, never passwords."
+			echo
+			echo -e "-s, --ssid         Set the network name, the [s]sid, instead of the one in use."
+			echo
+			echo -e "-f, --file         Read the password from this [f]ile first."
+			echo
+			echo -e "-b, --backend      Use this [b]ackend for the connections."
+			echo
+
+			for item_backend in "${list_backends[@]}"
+			do
+				if [ "${item_backend}" = "${list_backends[0]}" ]
+				then
+					printf "${format_help_value}" "${item_backend}" "${label_backend_default}"
+				else
+					printf "${format_help_value_plain}" "${item_backend}"
+				fi
+			done
+
+			echo
+			echo -e "-u, --uninstall    Restore and remove the connections set [u]p here."
+			echo
+			echo -e "-h, --help         Show [h]elp and usage information."
+			echo
+			echo -e "'${script}' [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
+			echo
+
+			exit
+		;;
+
+		"")
+			# handle empty argument:
+			# use default values specified in script
+
+			:
+		;;
+
+		*)
+			echo
+			echo -e "Usage: ./${script} -c | -l | -s [SSID] | -f [File] | -b [Backend] | -u | -h"
+			echo
+			echo -e "Unknown option: '${script} ${1}':"
+			echo -e "Type './${script} -h' for help and usage information."
+			echo
+
+			exit 1
+
+		;;
+
+		esac
+
+	shift
+
+done
+
+# variables ────────────────────────────────────────────────────────────────────
+
+# system locations
+
+directory_connections_networkmanager="/etc/NetworkManager/system-connections"
+directory_wpa_supplicant="/etc/wpa_supplicant"
+directory_interfaces="/sys/class/net"
+directory_records="/var/lib/utility-wireless"
+file_records="${directory_records}/records"
+
+# programs
+
+name_networkmanager="nmcli"
+name_wpa_supplicant="wpa_supplicant"
+name_wpa_passphrase="wpa_passphrase"
+name_wpa_control="wpa_cli"
+name_service_control="systemctl"
+
+# networkmanager fields and values
+
+type_connection_wireless="802-11-wireless"
+field_ssid="802-11-wireless.ssid"
+field_flags_secret="802-11-wireless-security.psk-flags"
+field_permissions="connection.permissions"
+state_networkmanager_running="running"
+state_active="yes"
+section_connection="connection"
+section_security="wifi-security"
+key_permissions="permissions"
+key_autoconnect="autoconnect"
+key_flags_secret="psk-flags"
+key_secret="psk"
+key_management="key-mgmt"
+value_autoconnect="true"
+value_flags_secret_system=0
+value_management_default="wpa-psk"
+extension_connection=".nmconnection"
+
+declare -A labels_flags_secret=(
+	[0]="system secret, connects at boot"
+	[1]="desktop wallet or agent"
+	[2]="asked every time"
+	[4]="no secret needed"
+)
+
+# wpa_supplicant files and markers
+
+prefix_file_wpa="wpa_supplicant-"
+extension_wpa=".conf"
+prefix_service_wpa="wpa_supplicant@"
+extension_service=".service"
+directory_control_wpa="/run/wpa_supplicant"
+marker_block_begin="# utility-wireless begin"
+marker_block_end="# utility-wireless end"
+pattern_psk_hexadecimal='^[[:space:]]*psk=([0-9a-f]{64})$'
+
+# record kinds
+
+kind_created="created"
+kind_converted="converted"
+kind_block="block"
+
+# password rules
+
+length_password_minimum=8
+length_password_maximum=63
+pattern_password_hexadecimal='^[0-9A-Fa-f]{64}$'
+
+# shared characters and masks
+
+character_tab=$'\t'
+character_newline=$'\n'
+character_return=$'\r'
+mask_private="077"
+mask_permissions_others="077"
+reply_yes="y"
+
+# defaults ─────────────────────────────────────────────────────────────────────
+
+if [ -z "${option}" ]
+then
+	option="${option_connect}"
+fi
+
+if [ -n "${file_credentials_requested}" ]
+then
+	list_files_credentials=( "${file_credentials_requested}" "${list_files_credentials[@]}" )
+fi
+
+# private files only, the password and backups never readable by others
+
+umask "${mask_private}"
+
+# functions ────────────────────────────────────────────────────────────────────
+
+text_terse_unescape () {
+
+	# use to turn nmcli terse output back into plain text
+
+	local text="${1}"
+
+	text="${text//\\:/:}"
+	text="${text//\\\\/\\}"
+
+	printf '%s' "${text}"
+
+}
+
+text_keyfile_escape () {
+
+	# use to escape a value for a networkmanager keyfile, backslashes, tabs and a leading space
+
+	local text="${1}"
+
+	text="${text//\\/\\\\}"
+	text="${text//${character_tab}/\\t}"
+
+	if [ "${text:0:1}" = " " ]
+	then
+		text="\\s${text:1}"
+	fi
+
+	printf '%s' "${text}"
+
+}
+
+text_hexadecimal_format () {
+
+	# use to print text as lowercase hexadecimal bytes
+
+	local text="${1}"
+	local index_character
+	local LC_ALL=C
+
+	for (( index_character = 0 ; index_character < ${#text} ; index_character ++ ))
+	do
+		printf '%02x' "'${text:index_character:1}"
+	done
+
+}
+
+backend_known_check () {
+
+	# use to test a backend name against the registry, answer in state_backend_known
+
+	local item_backend
+
+	state_backend_known=0
+
+	for item_backend in "${list_backends[@]}"
+	do
+		if [ "${item_backend}" = "${1}" ]
+		then
+			state_backend_known=1
+		fi
+	done
+
+}
+
+backend_choose () {
+
+	# use to pick the requested backend, otherwise the first one running
+
+	local item_backend
+	local name_function_detect
+
+	unset name_backend
+
+	if [ -n "${name_backend_requested}" ]
+	then
+		name_backend="${name_backend_requested}"
+
+		return
+	fi
+
+	for item_backend in "${list_backends[@]}"
+	do
+		name_function_detect="${item_backend//-/_}_detect"
+
+		state_backend_running=0
+
+		"${name_function_detect}"
+
+		if [ "${state_backend_running}" -eq 1 ] &&
+		   [ -z "${name_backend}" ]
+		then
+			name_backend="${item_backend}"
+		fi
+	done
+
+}
+
+backend_call () {
+
+	# use to run the chosen backend's function for an action
+
+	local name_action="${1}"
+	local name_function="${name_backend//-/_}_${name_action}"
+
+	"${name_function}" "${@:2}"
+
+}
+
+credentials_read () {
+
+	# use to read the password from the first readable credentials file, the file lands in file_credentials
+
+	local item_file
+	local line_first
+
+	unset file_credentials
+	unset password_wireless
+
+	for item_file in "${list_files_credentials[@]}"
+	do
+		if [ -z "${file_credentials}" ] &&
+		   [ -f "${item_file}" ] &&
+		   [ -r "${item_file}" ]
+		then
+			line_first=""
+
+			IFS= read -r line_first < "${item_file}"
+
+			line_first="${line_first%${character_return}}"
+
+			if [ -n "${line_first}" ]
+			then
+				file_credentials="${item_file}"
+				password_wireless="${line_first}"
+			fi
+		fi
+	done
+
+}
+
+password_check () {
+
+	# use to test the password against wpa rules, answer in state_password_valid
+
+	state_password_valid=0
+
+	if [ "${#password_wireless}" -ge "${length_password_minimum}" ] &&
+	   [ "${#password_wireless}" -le "${length_password_maximum}" ]
+	then
+		state_password_valid=1
+
+	elif [[ "${password_wireless}" =~ ${pattern_password_hexadecimal} ]]
+	then
+		state_password_valid=1
+	fi
+
+}
+
+credentials_permissions_check () {
+
+	# use to warn when others can read the credentials file and offer owner only access
+
+	local mode_file
+	local reply
+
+	mode_file="$(stat --format=%a "${file_credentials}")"
+
+	if (( 8#${mode_file} & 8#${mask_permissions_others} ))
+	then
+		frobulator.wrn "Credentials readable by other users" "[ ${file_credentials}${marker_spc}${marker_hnt}${marker_spc}${mode_file} ]"
+	else
+		return
+	fi
+
+	if [ ! -t 0 ]
+	then
+		return
+	fi
+
+	frobulator.qst "Restrict it to its owner? [y/n]"
+
+	frobulator.read reply
+
+	if [ "${reply,,}" != "${reply_yes}" ]
+	then
+		return
+	fi
+
+	frobulator.permissions private "${file_credentials}"
+
+	mode_file="$(stat --format=%a "${file_credentials}")"
+
+	if (( 8#${mode_file} & 8#${mask_permissions_others} ))
+	then
+		frobulator.wrn "The drive keeps its permissions fixed" "[ ${file_credentials}${marker_spc}${marker_hnt}${marker_spc}${mode_file} ]"
+	fi
+
+}
+
+ssid_choose () {
+
+	# use to pick the requested network name, otherwise the one in use
+
+	unset name_ssid
+
+	if [ -n "${name_ssid_requested}" ]
+	then
+		name_ssid="${name_ssid_requested}"
+
+		return
+	fi
+
+	backend_call ssid_read
+
+}
+
+record_find () {
+
+	# use to find a record line by backend, kind and id, the line lands in line_record
+
+	local line
+
+	unset line_record
+
+	if [ ! -f "${file_records}" ]
+	then
+		return
+	fi
+
+	while IFS= read -r line
+	do
+		if [[ "${line}" == "${1}${character_tab}${2}${character_tab}${3}${character_tab}"* ]]
+		then
+			line_record="${line}"
+		fi
+	done < "${file_records}"
+
+}
+
+record_add () {
+
+	# use to keep what was set up, backend, kind, id, file and backup separated by tabs
+
+	local line_new
+
+	record_find "${1}" "${2}" "${3}"
+
+	if [ -n "${line_record}" ]
+	then
+		return
+	fi
+
+	printf -v line_new '%s\t%s\t%s\t%s\t%s' "${1}" "${2}" "${3}" "${4}" "${5}"
+
+	frobulator.write append "${line_new}" "${directory_records}" "${file_records##*/}"
+
+}
+
+interface_wireless_find () {
+
+	# use to find the first wireless interface, the name lands in name_interface
+
+	local path_interface
+
+	unset name_interface
+
+	for path_interface in "${directory_interfaces}"/*
+	do
+		if [ -d "${path_interface}/wireless" ] &&
+		   [ -z "${name_interface}" ]
+		then
+			name_interface="${path_interface##*/}"
+		fi
+	done
+
+}
+
+# networkmanager backend
+
+networkmanager_detect () {
+
+	# use to tell whether networkmanager runs
+
+	local path_program
+	local state_general
+
+	path_program="$(command -v "${name_networkmanager}")"
+
+	if [ -z "${path_program}" ]
+	then
+		return
+	fi
+
+	state_general="$("${name_networkmanager}" -t -f RUNNING general 2> "${sink}")"
+
+	if [ "${state_general}" = "${state_networkmanager_running}" ]
+	then
+		state_backend_running=1
+	fi
+
+}
+
+networkmanager_ssid_read () {
+
+	# use to read the network in use
+
+	local line
+
+	while IFS= read -r line
+	do
+		if [[ "${line}" == "${state_active}:"* ]] &&
+		   [ -z "${name_ssid}" ]
+		then
+			name_ssid="$(text_terse_unescape "${line#${state_active}:}")"
+		fi
+	done < <("${name_networkmanager}" -t -f ACTIVE,SSID device wifi list 2> "${sink}")
+
+}
+
+networkmanager_networks_list () {
+
+	# use to show the networks in range
+
+	local line
+	local name_network
+
+	while IFS= read -r line
+	do
+		name_network="$(text_terse_unescape "${line}")"
+
+		if [ -n "${name_network}" ]
+		then
+			frobulator.ind "${name_network}"
+		fi
+	done < <("${name_networkmanager}" -t -f SSID device wifi list 2> "${sink}")
+
+}
+
+networkmanager_range_check () {
+
+	# use to tell whether the network is in range, answer in state_ssid_in_range
+
+	local line
+
+	state_ssid_in_range=0
+
+	while IFS= read -r line
+	do
+		line="$(text_terse_unescape "${line}")"
+
+		if [ "${line}" = "${name_ssid}" ]
+		then
+			state_ssid_in_range=1
+		fi
+	done < <("${name_networkmanager}" -t -f SSID device wifi list 2> "${sink}")
+
+}
+
+networkmanager_connection_find () {
+
+	# use to find the saved wireless connection for the network, uuid and file land in id_connection and file_connection
+
+	local line
+	local id_item
+	local type_item
+	local file_item
+	local name_ssid_item
+
+	unset id_connection
+	unset file_connection
+
+	while IFS= read -r line
+	do
+		id_item="${line%%:*}"
+		line="${line#*:}"
+		type_item="${line%%:*}"
+		file_item="$(text_terse_unescape "${line#*:}")"
+
+		if [ "${type_item}" != "${type_connection_wireless}" ] ||
+		   [ -n "${id_connection}" ]
+		then
+			continue
+		fi
+
+		name_ssid_item="$("${name_networkmanager}" -g "${field_ssid}" connection show "${id_item}" 2> "${sink}")"
+		name_ssid_item="$(text_terse_unescape "${name_ssid_item}")"
+
+		if [ "${name_ssid_item}" = "${name_ssid}" ]
+		then
+			id_connection="${id_item}"
+			file_connection="${file_item}"
+		fi
+	done < <("${name_networkmanager}" -t -f UUID,TYPE,FILENAME connection show 2> "${sink}")
+
+}
+
+networkmanager_keyfile_write () {
+
+	# use to rewrite a keyfile with the password as a system secret, autoconnect on and no user limit, other settings kept
+
+	local file_keyfile="${1}"
+	local secret_escaped
+	local name_section
+	local line
+	local state_security_written=0
+
+	local -a lines_keyfile
+	local -a lines_output
+
+	secret_escaped="$(text_keyfile_escape "${password_wireless}")"
+
+	mapfile -t lines_keyfile < "${file_keyfile}"
+
+	for line in "${lines_keyfile[@]}"
+	do
+		if [[ "${line}" =~ ^\[(.*)\]$ ]]
+		then
+			name_section="${BASH_REMATCH[1]}"
+
+			lines_output+=( "${line}" )
+
+			if [ "${name_section}" = "${section_connection}" ]
+			then
+				lines_output+=( "${key_autoconnect}=${value_autoconnect}" )
+
+			elif [ "${name_section}" = "${section_security}" ]
+			then
+				lines_output+=( "${key_flags_secret}=${value_flags_secret_system}" "${key_secret}=${secret_escaped}" )
+
+				state_security_written=1
+			fi
+
+			continue
+		fi
+
+		# replaced keys leave, everything else stays
+
+		if [ "${name_section}" = "${section_connection}" ] &&
+		   [[ "${line}" == "${key_permissions}="* || "${line}" == "${key_autoconnect}="* ]]
+		then
+			continue
+		fi
+
+		if [ "${name_section}" = "${section_security}" ] &&
+		   [[ "${line}" == "${key_secret}="* || "${line}" == "${key_flags_secret}="* ]]
+		then
+			continue
+		fi
+
+		lines_output+=( "${line}" )
+	done
+
+	# open networks get a security section
+
+	if [ "${state_security_written}" -eq 0 ]
+	then
+		lines_output+=( "" "[${section_security}]" "${key_management}=${value_management_default}" "${key_flags_secret}=${value_flags_secret_system}" "${key_secret}=${secret_escaped}" )
+	fi
+
+	frobulator.write write "$(printf '%s\n' "${lines_output[@]}")" "${file_keyfile%/*}" "${file_keyfile##*/}"
+
+	frobulator.permissions private "${file_keyfile}"
+
+}
+
+networkmanager_connect () {
+
+	# use to save the network as a system connection and connect
+
+	local file_backup
+
+	networkmanager_connection_find
+
+	if [ -z "${id_connection}" ]
+	then
+		"${name_networkmanager}" connection add type wifi con-name "${name_ssid}" ssid "${name_ssid}" "${key_autoconnect}" no > "${sink}" 2>&1
+
+		frobulator.complete halt "Connection not created" "[ ${name_ssid} ]"
+
+		networkmanager_connection_find
+
+		record_add "${name_backend}" "${kind_created}" "${id_connection}" "${file_connection}" ""
+	else
+		record_find "${name_backend}" "${kind_created}" "${id_connection}"
+
+		if [ -z "${line_record}" ]
+		then
+			file_backup="${directory_records}/${id_connection}${extension_connection}"
+
+			if [ ! -f "${file_backup}" ]
+			then
+				frobulator.directory "${directory_records}"
+
+				cp --preserve=mode "${file_connection}" "${file_backup}"
+			fi
+
+			record_add "${name_backend}" "${kind_converted}" "${id_connection}" "${file_connection}" "${file_backup}"
+		fi
+	fi
+
+	# only keyfiles in the system folder can hold the secret
+
+	if [[ "${file_connection}" != "${directory_connections_networkmanager}/"* ]] ||
+	   [ ! -f "${file_connection}" ]
+	then
+		frobulator.err "Connection is not a system keyfile" "[ ${file_connection:-${name_ssid}} ]"
+
+		exit 1
+	fi
+
+	networkmanager_keyfile_write "${file_connection}"
+
+	"${name_networkmanager}" connection load "${file_connection}" > "${sink}" 2>&1
+
+	frobulator.complete halt "Connection not loaded" "[ ${file_connection} ]"
+
+	# connecting to a network out of range would drop the current one
+
+	networkmanager_range_check
+
+	if [ "${state_ssid_in_range}" -eq 0 ]
+	then
+		frobulator.inf "Saved, connects when in range" "[ ${name_ssid} ]"
+
+		return
+	fi
+
+	"${name_networkmanager}" connection up "${id_connection}" > "${sink}" 2>&1
+
+	frobulator.complete continue "Not connected" "[ ${name_ssid} ]"
+
+}
+
+networkmanager_list () {
+
+	# use to show every saved wireless connection and where its secret lives
+
+	local line
+	local id_item
+	local type_item
+	local name_item
+	local name_ssid_item
+	local flags_secret
+	local text_permissions
+	local label_storage
+
+	while IFS= read -r line
+	do
+		id_item="${line%%:*}"
+		line="${line#*:}"
+		type_item="${line%%:*}"
+		name_item="$(text_terse_unescape "${line#*:}")"
+
+		if [ "${type_item}" != "${type_connection_wireless}" ]
+		then
+			continue
+		fi
+
+		name_ssid_item="$("${name_networkmanager}" -g "${field_ssid}" connection show "${id_item}" 2> "${sink}")"
+		name_ssid_item="$(text_terse_unescape "${name_ssid_item}")"
+		flags_secret="$("${name_networkmanager}" -g "${field_flags_secret}" connection show "${id_item}" 2> "${sink}")"
+		text_permissions="$("${name_networkmanager}" -g "${field_permissions}" connection show "${id_item}" 2> "${sink}")"
+
+		label_storage="${labels_flags_secret[${flags_secret:-0}]:-${flags_secret}}"
+
+		if [ -n "${text_permissions}" ]
+		then
+			label_storage+=", only for ${text_permissions}"
+		fi
+
+		frobulator.ind "${name_item}${marker_spc}${marker_hnt}${marker_spc}${name_ssid_item}${marker_spc}${marker_hnt}${marker_spc}${label_storage}"
+	done < <("${name_networkmanager}" -t -f UUID,TYPE,NAME connection show 2> "${sink}")
+
+}
+
+networkmanager_uninstall () {
+
+	# use to undo one record, created connections leave, converted ones get their old file back
+
+	local name_kind="${1}"
+	local id_item="${2}"
+	local file_item="${3}"
+	local file_backup="${4}"
+
+	if [ "${name_kind}" = "${kind_created}" ]
+	then
+		"${name_networkmanager}" connection delete "${id_item}" > "${sink}" 2>&1
+
+		frobulator.complete continue "Connection not removed" "[ ${id_item} ]"
+
+	elif [ "${name_kind}" = "${kind_converted}" ] &&
+	     [ -f "${file_backup}" ]
+	then
+		cp --preserve=mode "${file_backup}" "${file_item}"
+
+		"${name_networkmanager}" connection load "${file_item}" > "${sink}" 2>&1
+
+		frobulator.complete continue "Connection not restored" "[ ${file_item} ]"
+
+		frobulator.delete "${file_backup%/*}" "${file_backup##*/}"
+	fi
+
+}
+
+# wpa_supplicant backend
+
+wpa_supplicant_detect () {
+
+	# use to tell whether wpa_supplicant is installed
+
+	local path_program
+
+	path_program="$(command -v "${name_wpa_supplicant}")"
+
+	if [ -n "${path_program}" ]
+	then
+		state_backend_running=1
+	fi
+
+}
+
+wpa_supplicant_ssid_read () {
+
+	# use to read the network in use from the running wpa_supplicant
+
+	local line
+
+	interface_wireless_find
+
+	if [ -z "${name_interface}" ]
+	then
+		return
+	fi
+
+	while IFS= read -r line
+	do
+		if [[ "${line}" == "ssid="* ]]
+		then
+			name_ssid="${line#ssid=}"
+		fi
+	done < <("${name_wpa_control}" -i "${name_interface}" status 2> "${sink}")
+
+}
+
+wpa_supplicant_networks_list () {
+
+	# use to show the networks in range from the last scan
+
+	local name_network
+
+	interface_wireless_find
+
+	while IFS="${character_tab}" read -r _ _ _ _ name_network
+	do
+		if [ -n "${name_network}" ]
+		then
+			frobulator.ind "${name_network}"
+		fi
+	done < <("${name_wpa_control}" -i "${name_interface}" scan_results 2> "${sink}" | tail -n +2)
+
+}
+
+wpa_supplicant_block_strip () {
+
+	# use to print a configuration without the block of one network
+
+	local file_configuration="${1}"
+	local id_block="${2}"
+	local line
+	local state_inside=0
+
+	while IFS= read -r line
+	do
+		if [ "${line}" = "${marker_block_begin} ${id_block}" ]
+		then
+			state_inside=1
+
+			continue
+		fi
+
+		if [ "${line}" = "${marker_block_end} ${id_block}" ]
+		then
+			state_inside=0
+
+			continue
+		fi
+
+		if [ "${state_inside}" -eq 0 ]
+		then
+			printf '%s\n' "${line}"
+		fi
+	done < "${file_configuration}"
+
+}
+
+wpa_supplicant_connect () {
+
+	# use to write the network block with a hashed key, then start the interface service
+
+	local file_configuration
+	local id_block
+	local line
+	local psk_hexadecimal
+	local text_configuration
+	local text_block
+
+	interface_wireless_find
+
+	if [ -z "${name_interface}" ]
+	then
+		frobulator.err "No wireless interface found" "[ ${directory_interfaces} ]"
+
+		exit 1
+	fi
+
+	file_configuration="${directory_wpa_supplicant}/${prefix_file_wpa}${name_interface}${extension_wpa}"
+	id_block="$(text_hexadecimal_format "${name_ssid}")"
+
+	# the key is hashed from the password on standard input, the plain password stays out of the file
+
+	while IFS= read -r line
+	do
+		if [[ "${line}" =~ ${pattern_psk_hexadecimal} ]]
+		then
+			psk_hexadecimal="${BASH_REMATCH[1]}"
+		fi
+	done < <("${name_wpa_passphrase}" "${name_ssid}" <<< "${password_wireless}" 2> "${sink}")
+
+	if [ -z "${psk_hexadecimal}" ]
+	then
+		frobulator.err "Key not derived from the password" "[ ${name_wpa_passphrase} ]"
+
+		exit 1
+	fi
+
+	if [ -f "${file_configuration}" ]
+	then
+		text_configuration="$(wpa_supplicant_block_strip "${file_configuration}" "${id_block}")"
+	else
+		text_configuration="ctrl_interface=${directory_control_wpa}"
+
+		record_add "${name_backend}" "${kind_created}" "${name_interface}" "${file_configuration}" ""
+	fi
+
+	record_add "${name_backend}" "${kind_block}" "${id_block}" "${file_configuration}" ""
+
+	text_block="$(printf '%s\n' "${marker_block_begin} ${id_block}" "network={" "${character_tab}ssid=${id_block}" "${character_tab}psk=${psk_hexadecimal}" "}" "${marker_block_end} ${id_block}")"
+
+	text_configuration+="${character_newline}${text_block}"
+
+	frobulator.write write "${text_configuration}" "${directory_wpa_supplicant}" "${file_configuration##*/}"
+
+	frobulator.permissions private "${file_configuration}"
+
+	"${name_service_control}" enable --now "${prefix_service_wpa}${name_interface}${extension_service}" > "${sink}" 2>&1
+
+	frobulator.complete continue "Service not started" "[ ${prefix_service_wpa}${name_interface}${extension_service} ]"
+
+	"${name_wpa_control}" -i "${name_interface}" reconfigure > "${sink}" 2>&1
+
+	frobulator.inf "Addresses come from the system DHCP client" "[ ${name_interface} ]"
+
+}
+
+wpa_supplicant_list () {
+
+	# use to show the networks set up here
+
+	local name_backend_item
+	local name_kind
+	local id_item
+	local file_item
+
+	if [ ! -f "${file_records}" ]
+	then
+		return
+	fi
+
+	while IFS="${character_tab}" read -r name_backend_item name_kind id_item file_item _
+	do
+		if [ "${name_backend_item}" = "${name_backend}" ] &&
+		   [ "${name_kind}" = "${kind_block}" ]
+		then
+			frobulator.ind "${id_item}${marker_spc}${marker_hnt}${marker_spc}${file_item}"
+		fi
+	done < "${file_records}"
+
+}
+
+wpa_supplicant_uninstall () {
+
+	# use to undo one record, blocks leave their file, created files leave with their service
+
+	local name_kind="${1}"
+	local id_item="${2}"
+	local file_item="${3}"
+	local text_configuration
+
+	if [ "${name_kind}" = "${kind_block}" ] &&
+	   [ -f "${file_item}" ]
+	then
+		text_configuration="$(wpa_supplicant_block_strip "${file_item}" "${id_item}")"
+
+		frobulator.write write "${text_configuration}" "${file_item%/*}" "${file_item##*/}"
+
+	elif [ "${name_kind}" = "${kind_created}" ]
+	then
+		"${name_service_control}" disable --now "${prefix_service_wpa}${id_item}${extension_service}" > "${sink}" 2>&1
+
+		frobulator.delete "${file_item%/*}" "${file_item##*/}"
+	fi
+
+}
+
+# requirements ─────────────────────────────────────────────────────────────────
+
+list=(
+
+)
+
+frobulator.require ${list[@]}
+
+list=()
+
+# wireless ─────────────────────────────────────────────────────────────────────
+
+if [ -n "${name_backend_requested}" ]
+then
+	backend_known_check "${name_backend_requested}"
+
+	if [ "${state_backend_known}" -eq 0 ]
+	then
+		frobulator.err "Unknown backend" "[ ${name_backend_requested} ]"
+		frobulator.nul "Backends: ${list_backends[*]}"
+
+		exit 1
+	fi
+fi
+
+backend_choose
+
+if [ -z "${name_backend}" ]
+then
+	frobulator.err "No wireless backend found" "[ ${list_backends[*]} ]"
+
+	exit 1
+fi
+
+frobulator.inf "Backend" "[ ${name_backend} ]"
+
+# undo every record, newest first
+
+if [ "${option}" = "${option_uninstall}" ]
+then
+	if [ ! -f "${file_records}" ]
+	then
+		frobulator.inf "Nothing set up here" "[ ${file_records} ]"
+
+		exit 0
+	fi
+
+	mapfile -t list_records < "${file_records}"
+
+	for (( index_record = ${#list_records[@]} - 1 ; index_record >= 0 ; index_record -- ))
+	do
+		IFS="${character_tab}" read -r name_backend_record name_kind_record id_record file_record file_backup_record <<< "${list_records[index_record]}"
+
+		name_backend="${name_backend_record}"
+
+		backend_call uninstall "${name_kind_record}" "${id_record}" "${file_record}" "${file_backup_record}"
+	done
+
+	frobulator.delete "${directory_records}" "${file_records##*/}"
+
+	frobulator.result "${script}"
+
+	exit
+fi
+
+credentials_read
+
+if [ "${option}" = "${option_list}" ]
+then
+	if [ -n "${file_credentials}" ]
+	then
+		frobulator.inf "Credentials" "[ ${file_credentials} ]"
+
+		credentials_permissions_check
+	else
+		frobulator.wrn "No credentials file" "[ ${list_files_credentials[*]} ]"
+	fi
+
+	ssid_choose
+
+	frobulator.inf "Network" "[ ${name_ssid:-none in use} ]"
+
+	frobulator.inf "Saved networks"
+
+	backend_call list
+
+	exit 0
+fi
+
+# connect
+
+if [ -z "${file_credentials}" ]
+then
+	frobulator.err "No credentials file" "[ ${list_files_credentials[*]} ]"
+
+	exit 1
+fi
+
+frobulator.inf "Credentials" "[ ${file_credentials} ]"
+
+credentials_permissions_check
+
+password_check
+
+if [ "${state_password_valid}" -eq 0 ]
+then
+	frobulator.err "Password must hold ${length_password_minimum} to ${length_password_maximum} characters or 64 hexadecimal digits" "[ ${file_credentials} ]"
+
+	exit 1
+fi
+
+ssid_choose
+
+# never guess a network, the password could go to the wrong one
+
+if [ -z "${name_ssid}" ]
+then
+	frobulator.err "No network in use" "[ --ssid ]"
+	frobulator.nul "Networks in range:"
+
+	backend_call networks_list
+
+	exit 1
+fi
+
+frobulator.inf "Network" "[ ${name_ssid} ]"
+
+backend_call connect
+
+frobulator.result "${script}"
+
+frobulator.scs "Done" "[ ${name_ssid} ]"

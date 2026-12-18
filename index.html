@@ -250,6 +250,7 @@
 						<tr class="table-row"><td class="table-cell"><code class="table-code">bash utility-session -r [Type]</code></td><td class="table-cell">Set up sto<span class="marker">r</span>age under windows subsystem for linux, chromeos, chromeos android, or removable media.<div class="values"><span class="value">wsl</span><span class="value">chromeos</span><span class="value">android</span><span class="value">removable</span></div></td></tr>
 						<tr class="table-row"><td class="table-cell"><code class="table-code">bash utility-session -m</code></td><td class="table-cell">Set up drive <span class="marker">m</span>ounts at boot.</td></tr>
 						<tr class="table-row"><td class="table-cell"><code class="table-code">bash utility-session -f</code></td><td class="table-cell">Link known <span class="marker">f</span>iles from storage.</td></tr>
+						<tr class="table-row"><td class="table-cell"><code class="table-code">bash utility-session -s</code></td><td class="table-cell">Set up the wireles<span class="marker">s</span> network in use from the .wifi file.</td></tr>
 						<tr class="table-row"><td class="table-cell"><code class="table-code">bash utility-session -o</code></td><td class="table-cell">Set up h<span class="marker">o</span>me directory structure.</td></tr>
 						<tr class="table-row"><td class="table-cell"><code class="table-code">bash utility-session -t</code></td><td class="table-cell">Set up <span class="marker">t</span>hemes.</td></tr>
 						<tr class="table-row"><td class="table-cell"><code class="table-code">bash utility-session -v</code></td><td class="table-cell">Set up media packages - audio and <span class="marker">v</span>ideo.</td></tr>
@@ -257,6 +258,7 @@
 						<tr class="table-row"><td class="table-cell"><code class="table-code">bash utility-session -i</code></td><td class="table-cell">Set up the kde file <span class="marker">i</span>ndexer to run only when the system is idle.</td></tr>
 						<tr class="table-row"><td class="table-cell"><code class="table-code">bash utility-session -w</code></td><td class="table-cell">Set up the kde <a class="section-link" href="#plasma">plasma</a> <span class="marker">w</span>orkspace - taskbar, sensor style and memory settings.</td></tr>
 						<tr class="table-row"><td class="table-cell"><code class="table-code">bash utility-session -d [State]</code></td><td class="table-cell">Turn the plasma <span class="marker">d</span>esktop on or off from the next login - off keeps kwin and its windows only.<div class="values"><span class="value">on</span><span class="value">off <i class="value-note">// Default</i></span></div></td></tr>
+						<tr class="table-row"><td class="table-cell"><code class="table-code">bash utility-session -y</code></td><td class="table-cell">Set up the pl<span class="marker">y</span>mouth boot splash.</td></tr>
 						<tr class="table-row"><td class="table-cell"><code class="table-code">bash utility-session -e</code></td><td class="table-cell">Set up r<span class="marker">e</span>find and efi boot theme.</td></tr>
 						<tr class="table-row"><td class="table-cell"><code class="table-code">bash utility-session -a</code></td><td class="table-cell">Run <span class="marker">a</span>ll modules explicitly.</td></tr>
 						<tr class="table-row"><td class="table-cell"><code class="table-code">bash utility-session -n</code></td><td class="table-cell">Run u<span class="marker">n</span>installation of the session links - files and storage.</td></tr>
@@ -459,7 +461,7 @@
 				<h2 class="section-title">COMMANDS // EVERY UTILITY AND OPTION</h2>
 			</header>
 
-			<p class="lead">The help of all 77 Terminal scripts, read from the scripts themselves: 264 options with their values. The marked letter is the short option. Search them, or pick a group.</p>
+			<p class="lead">The help of all 78 Terminal scripts, read from the scripts themselves: 273 options with their values. The marked letter is the short option. Search them, or pick a group.</p>
 
 			<div class="search-tools">
 				<input id="search" class="search-input" type="search" placeholder="Search commands and options" aria-label="Search commands and options">
@@ -594,9 +596,9 @@
 
 				<article class="command" id="command-utility-session" data-group="Setup">
 					<div class="command-body">
-						<div class="command-head"><h3 class="command-title">utility-session</h3><span class="command-meta">Setup // 2026-12-14</span></div>
+						<div class="command-head"><h3 class="command-title">utility-session</h3><span class="command-meta">Setup // 2026-12-18</span></div>
 						<p class="command-paragraph">The session setup: applications, python, pipx, storage, mounts, files, home directories, themes, media, KRunner, the file indexer, the desktop manager and the boot theme, one or all of them, and the uninstall of its links.</p>
-						<pre class="command-example"><code class="command-example-code">utility-session -l | -p | -x | -r [Type] | -m | -f | -o | -t | -v | -k | -i | -w | -d [State] | -e | -a | -n | -h</code></pre>
+						<pre class="command-example"><code class="command-example-code">utility-session -l | -p | -x | -r [Type] | -m | -f | -s | -o | -t | -v | -k | -i | -w | -d [State] | -y | -e | -a | -n | -h</code></pre>
 					</div>
 
 					<div class="option">
@@ -628,6 +630,11 @@
 					<div class="option">
 						<code class="option-code">-f, --files</code>
 						<p class="option-paragraph">Link known <span class="marker">f</span>iles from storage.</p>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-s, --wireless</code>
+						<p class="option-paragraph">Set up the wireles<span class="marker">s</span> network in use from the .wifi file.</p>
 					</div>
 
 					<div class="option">
@@ -664,6 +671,11 @@
 						<code class="option-code">-d, --desktop-manager <span class="argument">[State]</span></code>
 						<p class="option-paragraph">Turn the plasma <span class="marker">d</span>esktop on or off from the next login - off keeps kwin and its windows only.</p>
 						<div class="values"><span class="value">on</span><span class="value">off <i class="value-note">// Default</i></span></div>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-y, --plymouth</code>
+						<p class="option-paragraph">Set up the pl<span class="marker">y</span>mouth boot splash.</p>
 					</div>
 
 					<div class="option">
@@ -1799,6 +1811,49 @@
 						<div class="command-head"><h3 class="command-title">utility-dns-dynamic</h3><span class="command-meta">Network // 2026-12-10</span></div>
 						<p class="command-paragraph">Sets up dynamic DNS with ddclient from a .dns-dynamic file.</p>
 						<pre class="command-example"><code class="command-example-code">utility-dns-dynamic -h</code></pre>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-h, --help</code>
+						<p class="option-paragraph">Show <span class="marker">h</span>elp and usage information.</p>
+					</div>
+				</article>
+
+				<article class="command" id="command-utility-wireless" data-group="Network">
+					<div class="command-body">
+						<div class="command-head"><h3 class="command-title">utility-wireless</h3><span class="command-meta">Network // 2026-12-18</span></div>
+						<p class="command-paragraph">Sets up the wireless network in use from a .wifi file, the password kept as a system secret for any desktop.</p>
+						<pre class="command-example"><code class="command-example-code">utility-wireless -c | -l | -s [SSID] | -f [File] | -b [Backend] | -u | -h</code></pre>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-c, --connect</code>
+						<p class="option-paragraph">Set up and <span class="marker">c</span>onnect the network in use (default).</p>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-l, --list</code>
+						<p class="option-paragraph">Show the credentials and saved networks as a <span class="marker">l</span>ist, never passwords.</p>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-s, --ssid <span class="argument">[SSID]</span></code>
+						<p class="option-paragraph">Set the network name, the <span class="marker">s</span>sid, instead of the one in use.</p>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-f, --file <span class="argument">[File]</span></code>
+						<p class="option-paragraph">Read the password from this <span class="marker">f</span>ile first.</p>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-b, --backend <span class="argument">[Backend]</span></code>
+						<p class="option-paragraph">Use this <span class="marker">b</span>ackend for the connections.</p>
+					</div>
+
+					<div class="option">
+						<code class="option-code">-u, --uninstall</code>
+						<p class="option-paragraph">Restore and remove the connections set <span class="marker">u</span>p here.</p>
 					</div>
 
 					<div class="option">

@@ -65,7 +65,7 @@ frobulator.script
 
 # version ──────────────────────────────────────────────────────────────────────
 
-version="2026-12-14"
+version="2026-12-18"
 
 # usage ────────────────────────────────────────────────────────────────────────
 
@@ -108,6 +108,10 @@ do
 			name_utility="utility-files"
 		;;
 
+		-s|--wireless)
+			name_utility="utility-wireless"
+		;;
+
 		-o|--home)
 			name_utility="utility-home"
 		;;
@@ -146,6 +150,10 @@ do
 			fi
 		;;
 
+		-y|--plymouth)
+			name_utility="utility-plymouth"
+		;;
+
 		-e|--efi)
 			name_utility="utility-refind"
 		;;
@@ -160,7 +168,7 @@ do
 
 		-h|--help)
 			echo
-			echo -e "Usage: ./${script} -l | -p | -x | -r [Type] | -m | -f | -o | -t | -v | -k | -i | -w | -d [State] | -e | -a | -n | -h"
+			echo -e "Usage: ./${script} -l | -p | -x | -r [Type] | -m | -f | -s | -o | -t | -v | -k | -i | -w | -d [State] | -y | -e | -a | -n | -h"
 			echo
 			echo -e "Options:"
 			echo
@@ -183,6 +191,8 @@ do
 			echo
 			echo -e "-f, --files              Link known [f]iles from storage."
 			echo
+			echo -e "-s, --wireless           Set up the wireles[s] network in use from the .wifi file."
+			echo
 			echo -e "-o, --home               Set up h[o]me directory structure."
 			echo
 			echo -e "-t, --themes             Set up [t]hemes."
@@ -199,6 +209,8 @@ do
 			echo
 			echo -e "                         [ on ]"
 			echo -e "                         [ off ] [ Default ]"
+			echo
+			echo -e "-y, --plymouth           Set up the pl[y]mouth boot splash."
 			echo
 			echo -e "-e, --efi                Set up r[e]find and efi boot theme."
 			echo
@@ -223,7 +235,7 @@ do
 
 		*)
 			echo
-			echo -e "Usage: ./${script} -l | -p | -x | -r [Type] | -m | -f | -o | -t | -v | -k | -i | -w | -d [State] | -e | -a | -n | -h"
+			echo -e "Usage: ./${script} -l | -p | -x | -r [Type] | -m | -f | -s | -o | -t | -v | -k | -i | -w | -d [State] | -y | -e | -a | -n | -h"
 			echo
 			echo -e "Unknown option: '${script} ${1}':"
 			echo -e "Type './${script} -h' for help and usage information."
@@ -253,12 +265,14 @@ list_utilities_all=(
 	utility-storage
 	utility-mounts
 	utility-files
+	utility-wireless
 	utility-home
 	utility-themes
 	utility-media
 	utility-kde-runner
 	utility-kde-indexer
 	utility-kde-plasma
+	utility-plymouth
 	utility-refind
 )
 
