@@ -149,13 +149,15 @@ floating_maximum_size -1 x -1
 
 floating_modifier $modifier
 
-# gaps
+# gaps - size in pixels shared by the defaults and the gaps toggle
 
-gaps inner      10px
-gaps outer      10px
+set $size_gaps_pixels 10
 
-gaps horizontal 10px
-gaps vertical   10px
+gaps inner      $size_gaps_pixels
+gaps outer      $size_gaps_pixels
+
+gaps horizontal $size_gaps_pixels
+gaps vertical   $size_gaps_pixels
 
 smart_gaps inverse_outer
 
@@ -441,6 +443,10 @@ bindsym $modifier+o $execute i3-outputs
 # mouse can also be used
 
 bindsym $modifier+Shift+g mode "$mode_gaps"
+
+# gaps on or off on every workspace
+
+bindsym $modifier+Control+g gaps inner all toggle $size_gaps_pixels; gaps outer all toggle $size_gaps_pixels
 
 mode "$mode_gaps" {
 	bindsym o      mode "$mode_gaps_outer"

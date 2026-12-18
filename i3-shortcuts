@@ -124,6 +124,7 @@ shortcuts='
                         Move workspace to [o]utput                              @$execute i3-outputs
 
 [ Gaps ]                Enter [g]aps management mode                            @mode "$mode_gaps"
+                        Toggle [g]aps on every workspace                        @gaps inner all toggle $size_gaps_pixels; gaps outer all toggle $size_gaps_pixels
 
 [ Resize Mode ]         Enter tile resi[z]e mode                                @mode "resize"
 
