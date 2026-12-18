@@ -65,7 +65,7 @@ frobulator.script
 
 # version ──────────────────────────────────────────────────────────────────────
 
-version="2026-12-17"
+version="2026-12-18"
 
 # usage ────────────────────────────────────────────────────────────────────────
 
@@ -396,12 +396,16 @@ fi
 
 for item_color in "${list_colors_session[@]}"
 do
-	printf -v comment_session "${format_comment_session}" "${item_color}"
+	# entry name with spaced capitalised words, breeze-light as Breeze Light
+
+	read -r -a list_words_color <<< "${item_color//-/ }"
+
+	printf -v comment_session "${format_comment_session}" "${item_color//-/ }"
 
 	text_session="$(
 		printf "${format_line}"										\
 			"[Desktop Entry]"										\
-			"Name=${prefix_name_session}${item_color^}"				\
+			"Name=${prefix_name_session}${list_words_color[*]^}"	\
 			"Comment=${comment_session}"							\
 			"Exec=${path_session} ${option_color} ${item_color}"	\
 			"TryExec=${name_window_manager}"						\

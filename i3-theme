@@ -26,6 +26,19 @@ color_grey_dark="#222222"
 color_red="#FF0000"
 color_purple="#815FA3"
 
+# kde breeze palettes from BreezeLight.colors and BreezeDark.colors
+
+color_breeze_light_window="#EFF0F1"
+color_breeze_light_text="#232629"
+color_breeze_light_inactive="#707D8A"
+color_breeze_light_selected_text="#FFFFFF"
+color_breeze_dark_window="#2A2E32"
+color_breeze_dark_text="#FCFCFC"
+color_breeze_dark_inactive="#A1A9B1"
+color_breeze_highlight="#3DAEE9"
+color_breeze_negative="#DA4453"
+color_breeze_visited="#9B59B6"
+
 # interface colour names, set from the active scheme and handed to i3 as x resources i3.color.<name>
 
 list_colors_interface=(
@@ -38,11 +51,13 @@ list_colors_interface=(
 	placeholder
 )
 
-# colour schemes, the first one is the default, each name has a colors_scheme_<name> map of the interface colours and its dark or light variant
+# colour schemes, the first one is the default, each name has a colors_scheme_<name> map of the interface colours and its dark or light variant, dashes of the name as underscores in the map name
 
 list_color_schemes=(
 	black
 	grey
+	breeze-light
+	breeze-dark
 )
 
 declare -gA colors_scheme_black=(
@@ -67,6 +82,32 @@ declare -gA colors_scheme_grey=(
 	[urgent]="${color_red}"
 	[placeholder]="${color_purple}"
 	[variant]="light"
+)
+
+# kde breeze light window, text, selection and inactive text
+
+declare -gA colors_scheme_breeze_light=(
+	[background]="${color_breeze_light_window}"
+	[foreground]="${color_breeze_light_text}"
+	[selected_background]="${color_breeze_highlight}"
+	[selected_foreground]="${color_breeze_light_selected_text}"
+	[secondary]="${color_breeze_light_inactive}"
+	[urgent]="${color_breeze_negative}"
+	[placeholder]="${color_breeze_visited}"
+	[variant]="light"
+)
+
+# kde breeze dark window, text, selection and inactive text
+
+declare -gA colors_scheme_breeze_dark=(
+	[background]="${color_breeze_dark_window}"
+	[foreground]="${color_breeze_dark_text}"
+	[selected_background]="${color_breeze_highlight}"
+	[selected_foreground]="${color_breeze_dark_text}"
+	[secondary]="${color_breeze_dark_inactive}"
+	[urgent]="${color_breeze_negative}"
+	[placeholder]="${color_breeze_visited}"
+	[variant]="dark"
 )
 
 # scheme kept by the colour menu and the session start, ahead of the session variable
@@ -262,7 +303,7 @@ colors_scheme_apply () {
 		color_scheme="${list_color_schemes[0]}"
 	fi
 
-	name_map="colors_scheme_${color_scheme}"
+	name_map="colors_scheme_${color_scheme//-/_}"
 
 	local -n colors_scheme="${name_map}"
 
