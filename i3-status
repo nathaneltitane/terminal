@@ -89,13 +89,13 @@ list_blocks=(
 	time
 	date
 	battery
-	cpu_temperature
-	memory_information
-	network_information
-	wifi
-	media
+	temperature
+	memory
+	network
 	bluetooth
 	volume
+	devices
+	media
 )
 
 label_prompt="STATUS BLOCKS"
@@ -116,6 +116,20 @@ factor_memory="1024"
 delay_refresh=1
 factor_temperature_battery=10
 factor_temperature_cpu=1000
+factor_temperature_gpu=1000
+factor_temperature_nvidia_milli=1000
+factor_memory_nvidia_bytes=1048576
+name_nvidia_smi="nvidia-smi"
+separator_nvidia_smi=", "
+field_nvidia_address="pci.bus_id"
+field_nvidia_temperature="temperature.gpu"
+field_nvidia_memory_total="memory.total"
+field_nvidia_memory_used="memory.used"
+format_nvidia_query="--query-gpu=%s,%s"
+format_nvidia_output="--format=csv,noheader,nounits"
+label_memory_video="VRAM"
+file_memory_video_total="mem_info_vram_total"
+file_memory_video_used="mem_info_vram_used"
 factor_percentage=100
 unit_memory_source="KB"
 unit_memory_target="GB"
@@ -129,15 +143,40 @@ user_default="termux"
 directory_battery="/sys/class/power_supply/battery"
 directory_power="/sys/class/power_supply"
 pattern_battery_laptop="BAT*"
+label_devices="DEVICES"
+file_scope_power="scope"
+file_model_power="model_name"
+file_capacity_level="capacity_level"
+scope_power_device="Device"
 directory_thermal="/sys/class/thermal"
 file_meminfo="/proc/meminfo"
 file_capacity="capacity"
 file_temperature="temp"
 prefix_thermal="thermal_zone"
+file_type_thermal="type"
+directory_hwmon="/sys/class/hwmon"
+pattern_label_package="^Package id ([0-9]+)$"
+pattern_hwmon="^hwmon([0-9]+)$"
+number_cpu_unnumbered="-"
+pattern_type_thermal_cpu="cpu|x86_pkg_temp"
 label_cpu="CPU"
+label_gpu="GPU"
+directory_drm="/sys/class/drm"
+prefix_card_drm="card"
+pattern_card_drm="^${prefix_card_drm}([0-9]+)$"
+name_link_device="device"
+name_link_driver="driver"
+name_directory_hwmon="hwmon"
+prefix_hwmon="hwmon"
+prefix_sensor_temperature="temp"
+suffix_sensor_input="_input"
+suffix_sensor_label="_label"
 pattern_number="^-?[0-9]+$"
 name_memory_total="MemTotal:"
 name_memory_available="MemAvailable:"
+directory_node="/sys/devices/system/node"
+pattern_node="^node([0-9]+)$"
+file_meminfo_node="meminfo"
 keyword_route="default"
 keyword_gateway="via"
 keyword_device="dev"
@@ -149,9 +188,10 @@ delimiter_prefix="/"
 sign_negative="-"
 label_battery="BATTERY"
 label_temperature="TEMPERATURE"
-label_memory_total="MEMORY TOTAL"
-label_memory_used="MEMORY USED"
-label_memory_available="MEMORY AVAILABLE"
+label_memory="MEMORY"
+label_memory_system="DRAM"
+label_memory_used="USED"
+label_memory_available="FREE"
 label_interface="INTERFACE"
 label_gateway="GATEWAY"
 label_address="IP"
@@ -189,6 +229,55 @@ list_types_address_bluetooth=(
 	le_random
 )
 
+
+# peripheral battery levels of the kernel power supply class as percentages, for devices that report a level instead of a capacity
+
+declare -A percentages_level_power=(
+	[Full]=100
+	[High]=75
+	[Normal]=50
+	[Low]=25
+	[Critical]=5
+)
+
+# per node fields whose sum estimates the reclaimable share of a node, the system available memory is split in these proportions
+
+list_names_memory_node_available=(
+	MemFree:
+	'Active(file):'
+	'Inactive(file):'
+	SReclaimable:
+)
+
+# cpu package sensor labels picked per sensor device in this order, Package id N is the intel coretemp package and numbers the cpu
+# Tdie is the amd die reading and Tctl its fan control reading, offset on some models, devices with these labels are numbered in order
+
+list_labels_sensor_cpu=(
+	"Package id"
+	Tdie
+	Tctl
+)
+
+# gpu sensor labels picked first in this order, edge is the amdgpu die reading its tools show, pkg the xe package and gpu the generic name
+# a card without a listed label shows its lowest numbered sensor
+
+list_labels_sensor_gpu=(
+	edge
+	pkg
+	gpu
+)
+
+# adapters for drivers without a hardware monitor temperature, keyed by driver name, each prints the millidegrees of one card from its device path
+
+declare -A functions_temperature_driver=(
+	[nvidia]="temperature_nvidia_read"
+)
+
+# adapters for drivers without the drm video memory attributes, keyed by driver name, each prints total and used bytes of one card from its device path
+
+declare -A functions_memory_video_driver=(
+	[nvidia]="memory_video_nvidia_read"
+)
 
 list_units=(
 	KB
@@ -305,12 +394,6 @@ memory_convert () {
 		if [ "${index_to}" -lt "${index_from}" ]
 		then
 			echo "$(( value * factor_total ))"
-
-		# kilobytes keep whole numbers
-
-		elif [ "${index_from}" -eq 0 ]
-		then
-			echo "$(( value / factor_total ))"
 
 		else
 			decimal_calculate "${value}" "${factor_total}"
@@ -467,91 +550,592 @@ status_battery () {
 
 }
 
-status_cpu_temperature () {
+temperature_hwmon_read () {
 
-	# use to show every thermal zone
+	# use to print the millidegrees of the device sensor with the first listed label, else of its lowest numbered sensor, nothing without one
+
+	local directory_device="${1}"
+	local path_input
+	local path_input_chosen
+	local path_label
+	local label_sensor
+	local item_label
+	local number_sensor
+	local number_sensor_lowest
+	local value_temperature
+
+	local -A paths_label=()
+
+	for path_input in "${directory_device}/${name_directory_hwmon}/${prefix_hwmon}"*"/${prefix_sensor_temperature}"*"${suffix_sensor_input}"
+	do
+		if [ ! -f "${path_input}" ]
+		then
+			continue
+		fi
+
+		number_sensor="${path_input##*/${prefix_sensor_temperature}}"
+		number_sensor="${number_sensor%"${suffix_sensor_input}"}"
+
+		if [ -z "${number_sensor_lowest}" ] ||
+		   [ "${number_sensor}" -lt "${number_sensor_lowest}" ]
+		then
+			number_sensor_lowest="${number_sensor}"
+			path_input_chosen="${path_input}"
+		fi
+
+		unset label_sensor
+
+		path_label="${path_input%"${suffix_sensor_input}"}${suffix_sensor_label}"
+
+		if [ -f "${path_label}" ]
+		then
+			read -r label_sensor < "${path_label}"
+		fi
+
+		if [ -n "${label_sensor}" ] &&
+		   [ -z "${paths_label[${label_sensor}]}" ]
+		then
+			paths_label[${label_sensor}]="${path_input}"
+		fi
+	done
+
+	for item_label in "${list_labels_sensor_gpu[@]}"
+	do
+		if [ -n "${paths_label[${item_label}]}" ]
+		then
+			path_input_chosen="${paths_label[${item_label}]}"
+
+			break
+		fi
+	done
+
+	if [ -z "${path_input_chosen}" ]
+	then
+		return
+	fi
+
+	read -r value_temperature < "${path_input_chosen}" 2> "${sink}"
+
+	printf '%s' "${value_temperature}"
+
+}
+
+nvidia_value_read () {
+
+	# use to print the value of one nvidia-smi field for the card at this pci address, nothing without nvidia-smi, a match or a number
+
+	local name_field="${1}"
+	local address_device="${2##*/}"
+	local line_gpu
+	local address_gpu
+	local value_field
+	local text_query
+
+	local -a list_gpus
+
+	if [ -z "${path_nvidia_smi}" ]
+	then
+		return
+	fi
+
+	printf -v text_query -- "${format_nvidia_query}" "${field_nvidia_address}" "${name_field}"
+
+	mapfile -t list_gpus < <("${name_nvidia_smi}" "${text_query}" "${format_nvidia_output}" 2> "${sink}")
+
+	# pci domains differ in width and nvidia-smi writes hexadecimal in capitals, bus, device and function are compared in lowercase
+
+	address_device="${address_device#*:}"
+
+	for line_gpu in "${list_gpus[@]}"
+	do
+		address_gpu="${line_gpu%%"${separator_nvidia_smi}"*}"
+		address_gpu="${address_gpu#*:}"
+		value_field="${line_gpu#*"${separator_nvidia_smi}"}"
+
+		if [ "${address_gpu,,}" = "${address_device,,}" ] &&
+		   [[ "${value_field}" =~ ^[0-9]+$ ]]
+		then
+			printf '%s' "${value_field}"
+
+			return
+		fi
+	done
+
+}
+
+temperature_nvidia_read () {
+
+	# use to print the millidegrees of one nvidia card from its device path
+
+	local value_temperature
+
+	value_temperature="$(nvidia_value_read "${field_nvidia_temperature}" "${1}")"
+
+	if [ -n "${value_temperature}" ]
+	then
+		printf '%s' "$(( value_temperature * factor_temperature_nvidia_milli ))"
+	fi
+
+}
+
+memory_video_nvidia_read () {
+
+	# use to print total and used video memory bytes of one nvidia card from its device path
+
+	local memory_total_mebibytes
+	local memory_used_mebibytes
+
+	memory_total_mebibytes="$(nvidia_value_read "${field_nvidia_memory_total}" "${1}")"
+	memory_used_mebibytes="$(nvidia_value_read "${field_nvidia_memory_used}" "${1}")"
+
+	if [ -n "${memory_total_mebibytes}" ] &&
+	   [ -n "${memory_used_mebibytes}" ]
+	then
+		printf '%s %s' "$(( memory_total_mebibytes * factor_memory_nvidia_bytes ))" "$(( memory_used_mebibytes * factor_memory_nvidia_bytes ))"
+	fi
+
+}
+
+memory_video_drm_read () {
+
+	# use to print total and used video memory bytes from the drm attributes of a device, nothing when either is missing
+
+	local directory_device="${1}"
+	local memory_total_bytes
+	local memory_used_bytes
+
+	if [ ! -f "${directory_device}/${file_memory_video_total}" ] ||
+	   [ ! -f "${directory_device}/${file_memory_video_used}" ]
+	then
+		return
+	fi
+
+	read -r memory_total_bytes < "${directory_device}/${file_memory_video_total}"
+	read -r memory_used_bytes < "${directory_device}/${file_memory_video_used}"
+
+	if [[ "${memory_total_bytes}" =~ ^[0-9]+$ ]] &&
+	   [[ "${memory_used_bytes}" =~ ^[0-9]+$ ]] &&
+	   [ "${memory_total_bytes}" -gt 0 ]
+	then
+		printf '%s %s' "${memory_total_bytes}" "${memory_used_bytes}"
+	fi
+
+}
+
+gpu_devices_list () {
+
+	# use to fill the caller's devices_gpu with the device path of every drm card by card number, one card per device
+
+	local path_card
+	local name_card
+	local number_card
+	local directory_device
+
+	local -a list_cards
+	local -A states_device=()
+
+	for path_card in "${directory_drm}/${prefix_card_drm}"*
+	do
+		name_card="${path_card##*/}"
+
+		if [[ "${name_card}" =~ ${pattern_card_drm} ]]
+		then
+			list_cards[${BASH_REMATCH[1]}]="${path_card}"
+		fi
+	done
+
+	for number_card in "${!list_cards[@]}"
+	do
+		directory_device="$(readlink -f "${list_cards[number_card]}/${name_link_device}")"
+
+		if [ -z "${directory_device}" ] ||
+		   [ -n "${states_device[${directory_device}]}" ]
+		then
+			continue
+		fi
+
+		states_device[${directory_device}]=1
+		devices_gpu[${number_card}]="${directory_device}"
+	done
+
+}
+
+gpu_driver_read () {
+
+	# use to print the driver name of a device
+
+	local path_driver
+
+	path_driver="$(readlink -f "${1}/${name_link_driver}")"
+
+	printf '%s' "${path_driver##*/}"
+
+}
+
+status_temperature_gpu () {
+
+	# use to show the temperature of every drm card in number order, from its hardware monitor or the adapter of its driver, cards without a reading left out
+
+	local number_card
+	local function_driver
+	local temperature_gpu
+
+	local -a devices_gpu
+
+	gpu_devices_list
+
+	for number_card in "${!devices_gpu[@]}"
+	do
+		function_driver=""
+		temperature_gpu="$(temperature_hwmon_read "${devices_gpu[number_card]}")"
+
+		if [ -z "${temperature_gpu}" ]
+		then
+			function_driver="${functions_temperature_driver[$(gpu_driver_read "${devices_gpu[number_card]}")]}"
+		fi
+
+		if [ -z "${temperature_gpu}" ] &&
+		   [ -n "${function_driver}" ]
+		then
+			temperature_gpu="$("${function_driver}" "${devices_gpu[number_card]}")"
+		fi
+
+		temperature_gpu=$(decimal_calculate "${temperature_gpu}" "${factor_temperature_gpu}")
+
+		if [ -n "${temperature_gpu}" ]
+		then
+			status+="${label_gpu}${number_card} ${temperature_gpu}${unit_temperature}${separator}"
+		fi
+	done
+
+}
+
+temperature_cpu_package_read () {
+
+	# use to print the number and millidegrees of the package sensor of one hardware monitor, nothing without a listed label
+
+	local directory_monitor="${1}"
+	local path_input
+	local path_label
+	local label_sensor
+	local item_label
+	local value_temperature
+
+	for item_label in "${list_labels_sensor_cpu[@]}"
+	do
+		for path_input in "${directory_monitor}/${prefix_sensor_temperature}"*"${suffix_sensor_input}"
+		do
+			path_label="${path_input%"${suffix_sensor_input}"}${suffix_sensor_label}"
+
+			if [ ! -f "${path_input}" ] ||
+			   [ ! -f "${path_label}" ]
+			then
+				continue
+			fi
+
+			read -r label_sensor < "${path_label}"
+
+			if [[ "${label_sensor}" != "${item_label}"* ]]
+			then
+				continue
+			fi
+
+			read -r value_temperature < "${path_input}"
+
+			if [[ "${label_sensor}" =~ ${pattern_label_package} ]]
+			then
+				printf '%s %s' "${BASH_REMATCH[1]}" "${value_temperature}"
+			else
+				printf '%s %s' "${number_cpu_unnumbered}" "${value_temperature}"
+			fi
+
+			return
+		done
+	done
+
+}
+
+temperature_cpu_zones_list () {
+
+	# use to fill the caller's temperatures_cpu from the thermal zones whose type names the cpu, zones in number order until the first gap
 
 	local directory_zone
-	local path_temperature
 	local index_zone
-	local temperature_zone
-
-	# zones in number order until the first gap
+	local type_zone
+	local value_temperature
 
 	for (( index_zone = 0 ; ; index_zone ++ ))
 	do
 		directory_zone="${directory_thermal}/${prefix_thermal}${index_zone}"
-		path_temperature="${directory_zone}/${file_temperature}"
 
 		if [ ! -d "${directory_zone}" ]
 		then
 			break
 		fi
 
-		# skip zones without a reading
+		unset type_zone
 
-		if [ ! -f "${path_temperature}" ]
+		if [ -f "${directory_zone}/${file_type_thermal}" ]
+		then
+			read -r type_zone < "${directory_zone}/${file_type_thermal}"
+		fi
+
+		if [[ ! "${type_zone}" =~ ${pattern_type_thermal_cpu} ]] ||
+		   [ ! -f "${directory_zone}/${file_temperature}" ]
 		then
 			continue
 		fi
 
-		unset temperature_zone
+		read -r value_temperature < "${directory_zone}/${file_temperature}"
 
-		read -r temperature_zone < "${path_temperature}" 2> "${sink}"
-
-		temperature_zone=$(decimal_calculate "${temperature_zone}" "${factor_temperature_cpu}")
-
-		if [ -n "${temperature_zone}" ]
-		then
-			status+="${label_cpu}${index_zone} ${temperature_zone}${unit_temperature}${separator}"
-		fi
+		temperatures_cpu+=( "${value_temperature}" )
 	done
 
 }
 
-status_memory_information () {
+status_temperature () {
 
-	# use to show memory use
+	# use to show the package temperature of every cpu, then every gpu card with a reading
+	# package sensors are found by label on every hardware monitor, without one the thermal zones whose type names the cpu stand in
+
+	local path_monitor
+	local name_monitor
+	local number_monitor
+	local text_package
+	local number_cpu
+	local index_cpu=0
+	local value_temperature
+
+	local -a list_monitors
+	local -a temperatures_cpu
+
+	# monitors in number order, a plain listing puts hwmon10 before hwmon2
+
+	for path_monitor in "${directory_hwmon}/${prefix_hwmon}"*
+	do
+		name_monitor="${path_monitor##*/}"
+
+		if [[ "${name_monitor}" =~ ${pattern_hwmon} ]]
+		then
+			list_monitors[${BASH_REMATCH[1]}]="${path_monitor}"
+		fi
+	done
+
+	for number_monitor in "${!list_monitors[@]}"
+	do
+		text_package="$(temperature_cpu_package_read "${list_monitors[number_monitor]}")"
+
+		if [ -z "${text_package}" ]
+		then
+			continue
+		fi
+
+		read -r number_cpu value_temperature <<< "${text_package}"
+
+		if [ "${number_cpu}" = "${number_cpu_unnumbered}" ]
+		then
+			number_cpu="${index_cpu}"
+		fi
+
+		temperatures_cpu[number_cpu]="${value_temperature}"
+
+		index_cpu=$(( number_cpu + 1 ))
+	done
+
+	if [ "${#temperatures_cpu[@]}" -eq 0 ]
+	then
+		temperature_cpu_zones_list
+	fi
+
+	for number_cpu in "${!temperatures_cpu[@]}"
+	do
+		value_temperature=$(decimal_calculate "${temperatures_cpu[number_cpu]}" "${factor_temperature_cpu}")
+
+		if [ -n "${value_temperature}" ]
+		then
+			status+="${label_cpu}${number_cpu} ${value_temperature}${unit_temperature}${separator}"
+		fi
+	done
+
+	status_temperature_gpu
+
+}
+
+status_memory () {
+
+	# use to show system memory by numa node, then video memory by card
+	# nodes have no available figure, the system one is split by each node's free, file cache and reclaimable pages, one node keeps it whole
 
 	local name_line
 	local value_line
-	local value_scaled_available
-	local value_scaled_used
+	local path_node
+	local name_node
+	local number_node
+	local item_name
+	local memory_total_system
+	local memory_available_system
+	local memory_estimate_sum=0
+	local memory_total_node
+	local memory_available_node
+	local memory_used_node
+	local percentage_available
+	local percentage_used
 
-	unit_memory="${unit_memory_target}"
+	local -a list_nodes
+	local -a totals_node
+	local -a estimates_node
 
 	while read -r name_line value_line _
 	do
 		if [ "${name_line}" = "${name_memory_total}" ]
 		then
-			memory_total="${value_line}"
+			memory_total_system="${value_line}"
 
 		elif [ "${name_line}" = "${name_memory_available}" ]
 		then
-			memory_available="${value_line}"
+			memory_available_system="${value_line}"
 		fi
 
 	done < "${file_meminfo}"
 
-	memory_used=$(( memory_total - memory_available ))
+	for path_node in "${directory_node}/"*
+	do
+		name_node="${path_node##*/}"
 
-	# percentages from the exact values
+		if [[ "${name_node}" =~ ${pattern_node} ]] &&
+		   [ -f "${path_node}/${file_meminfo_node}" ]
+		then
+			list_nodes[${BASH_REMATCH[1]}]="${path_node}/${file_meminfo_node}"
+		fi
+	done
 
-	value_scaled_available=$(( memory_available * factor_percentage ))
-	value_scaled_used=$(( memory_used * factor_percentage ))
+	# kernels without numa nodes count as one node 0
 
-	percentage_memory_available=$(decimal_calculate "${value_scaled_available}" "${memory_total}")
-	percentage_memory_used=$(decimal_calculate "${value_scaled_used}" "${memory_total}")
+	if [ "${#list_nodes[@]}" -eq 0 ]
+	then
+		totals_node[0]="${memory_total_system}"
+		estimates_node[0]=1
+		memory_estimate_sum=1
+	fi
 
-	memory_total=$(memory_convert "${memory_total}" "${unit_memory_source}" "${unit_memory}")
-	memory_available=$(memory_convert "${memory_available}" "${unit_memory_source}" "${unit_memory}")
-	memory_used=$(memory_convert "${memory_used}" "${unit_memory_source}" "${unit_memory}")
+	for number_node in "${!list_nodes[@]}"
+	do
+		estimates_node[number_node]=0
 
-	unit_memory="${unit_memory^^}"
+		while read -r _ _ name_line value_line _
+		do
+			if [ "${name_line}" = "${name_memory_total}" ]
+			then
+				totals_node[number_node]="${value_line}"
+			fi
 
-	status+="${label_memory_total} ${memory_total}${unit_memory}${joiner}"
-	status+="${label_memory_used} ${memory_used}${unit_memory} [ ${percentage_memory_used}${unit_percentage} ]${joiner}"
-	status+="${label_memory_available} ${memory_available}${unit_memory} [ ${percentage_memory_available}${unit_percentage} ]${separator}"
+			for item_name in "${list_names_memory_node_available[@]}"
+			do
+				if [ "${name_line}" = "${item_name}" ]
+				then
+					estimates_node[number_node]=$(( estimates_node[number_node] + value_line ))
+				fi
+			done
+
+		done < "${list_nodes[number_node]}"
+
+		memory_estimate_sum=$(( memory_estimate_sum + estimates_node[number_node] ))
+	done
+
+	status+="${label_memory}"
+
+	for number_node in "${!totals_node[@]}"
+	do
+		memory_total_node="${totals_node[number_node]}"
+		memory_available_node="${memory_available_system}"
+
+		if [ "${memory_estimate_sum}" -gt 0 ]
+		then
+			memory_available_node=$(( memory_available_system * estimates_node[number_node] / memory_estimate_sum ))
+		fi
+
+		if [ "${memory_available_node}" -gt "${memory_total_node}" ]
+		then
+			memory_available_node="${memory_total_node}"
+		fi
+
+		memory_used_node=$(( memory_total_node - memory_available_node ))
+
+		# percentages from the exact values
+
+		percentage_available=$(decimal_calculate "$(( memory_available_node * factor_percentage ))" "${memory_total_node}")
+		percentage_used=$(decimal_calculate "$(( memory_used_node * factor_percentage ))" "${memory_total_node}")
+
+		status+="${joiner}${label_memory_system}${number_node} $(memory_convert "${memory_total_node}" "${unit_memory_source}" "${unit_memory_target}")${unit_memory_target}${joiner}"
+		status+="${label_memory_used} $(memory_convert "${memory_used_node}" "${unit_memory_source}" "${unit_memory_target}")${unit_memory_target} [ ${percentage_used}${unit_percentage} ]${joiner}"
+		status+="${label_memory_available} $(memory_convert "${memory_available_node}" "${unit_memory_source}" "${unit_memory_target}")${unit_memory_target} [ ${percentage_available}${unit_percentage} ]"
+	done
+
+	memory_video_format
+
+	status+="${separator}"
+
+}
+
+memory_video_format () {
+
+	# use to add the video memory of every drm card in number order, from its drm attributes or the adapter of its driver, cards without both values left out
+
+	local number_card
+	local function_driver
+	local text_memory_video
+	local memory_total_bytes
+	local memory_used_bytes
+	local memory_free_bytes
+	local percentage_used
+	local percentage_free
+	local memory_total_shown
+	local memory_used_shown
+	local memory_free_shown
+
+	local -a devices_gpu
+
+	gpu_devices_list
+
+	for number_card in "${!devices_gpu[@]}"
+	do
+		text_memory_video="$(memory_video_drm_read "${devices_gpu[number_card]}")"
+
+		if [ -z "${text_memory_video}" ]
+		then
+			function_driver="${functions_memory_video_driver[$(gpu_driver_read "${devices_gpu[number_card]}")]}"
+		fi
+
+		if [ -z "${text_memory_video}" ] &&
+		   [ -n "${function_driver}" ]
+		then
+			text_memory_video="$("${function_driver}" "${devices_gpu[number_card]}")"
+		fi
+
+		function_driver=""
+
+		if [ -z "${text_memory_video}" ]
+		then
+			continue
+		fi
+
+		read -r memory_total_bytes memory_used_bytes <<< "${text_memory_video}"
+
+		memory_free_bytes=$(( memory_total_bytes - memory_used_bytes ))
+
+		# percentages from the exact values, sizes in the unit of the system memory
+
+		percentage_used=$(decimal_calculate "$(( memory_used_bytes * factor_percentage ))" "${memory_total_bytes}")
+		percentage_free=$(decimal_calculate "$(( memory_free_bytes * factor_percentage ))" "${memory_total_bytes}")
+
+		memory_total_shown=$(memory_convert "$(( memory_total_bytes / factor_memory ))" "${unit_memory_source}" "${unit_memory_target}")
+		memory_used_shown=$(memory_convert "$(( memory_used_bytes / factor_memory ))" "${unit_memory_source}" "${unit_memory_target}")
+		memory_free_shown=$(memory_convert "$(( memory_free_bytes / factor_memory ))" "${unit_memory_source}" "${unit_memory_target}")
+
+		status+="${joiner}${label_memory_video}${number_card} ${memory_total_shown}${unit_memory_target}${joiner}"
+		status+="${label_memory_used} ${memory_used_shown}${unit_memory_target} [ ${percentage_used}${unit_percentage} ]${joiner}"
+		status+="${label_memory_available} ${memory_free_shown}${unit_memory_target} [ ${percentage_free}${unit_percentage} ]"
+	done
 
 }
 
@@ -566,13 +1150,14 @@ address_list () {
 
 }
 
-status_network_information () {
+status_network () {
 
-	# use to show the default route
+	# use to show the default route, then the joined wireless network
 
 	local line_route
 	local line_address
 	local index_field
+	local text_wireless
 
 	local -a list_routes
 	local -a list_fields
@@ -640,7 +1225,16 @@ status_network_information () {
 
 		status+="${label_interface} ${device_interface_network}${joiner}"
 		status+="${label_gateway} ${gateway_interface_network}${joiner}"
-		status+="${label_address} ${address_interface_network}${separator}"
+		status+="${label_address} ${address_interface_network}"
+
+		text_wireless="$(network_wireless_format)"
+
+		if [ -n "${text_wireless}" ]
+		then
+			status+="${joiner}${text_wireless}"
+		fi
+
+		status+="${separator}"
 	else
 		status+="${label_disconnected}${separator}"
 	fi
@@ -678,6 +1272,80 @@ dots_percentage_format () {
 	done
 
 	printf '%s' "${text_dots}"
+
+}
+
+status_devices () {
+
+	# use to show every peripheral battery the kernel reports with device scope, named by the first word of its model, capacity or level as dots
+
+	local path_supply
+	local scope_supply
+	local name_supply
+	local capacity_supply
+	local level_supply
+	local percentage_supply
+	local text_devices
+
+	for path_supply in "${directory_power}/"*
+	do
+		unset scope_supply
+		unset name_supply
+		unset capacity_supply
+		unset level_supply
+
+		if [ ! -f "${path_supply}/${file_scope_power}" ]
+		then
+			continue
+		fi
+
+		read -r scope_supply < "${path_supply}/${file_scope_power}"
+
+		if [ "${scope_supply}" != "${scope_power_device}" ]
+		then
+			continue
+		fi
+
+		if [ -f "${path_supply}/${file_model_power}" ]
+		then
+			read -r name_supply _ < "${path_supply}/${file_model_power}"
+		fi
+
+		if [ -z "${name_supply}" ]
+		then
+			name_supply="${path_supply##*/}"
+		fi
+
+		if [ -f "${path_supply}/${file_capacity}" ]
+		then
+			read -r capacity_supply < "${path_supply}/${file_capacity}" 2> "${sink}"
+		fi
+
+		if [ -f "${path_supply}/${file_capacity_level}" ]
+		then
+			read -r level_supply < "${path_supply}/${file_capacity_level}"
+		fi
+
+		percentage_supply="${capacity_supply}"
+
+		if [[ ! "${percentage_supply}" =~ ^[0-9]+$ ]] &&
+		   [ -n "${level_supply}" ]
+		then
+			percentage_supply="${percentages_level_power[${level_supply}]}"
+		fi
+
+		text_devices+="${joiner}${name_supply}"
+
+		if [ -n "${percentage_supply}" ]
+		then
+			text_devices+=" $(dots_percentage_format "${percentage_supply}")"
+		fi
+	done
+
+	if [ -n "${text_devices}" ]
+	then
+		status+="${label_devices}${text_devices}${separator}"
+	fi
 
 }
 
@@ -725,9 +1393,9 @@ status_volume () {
 
 }
 
-status_wifi () {
+network_wireless_format () {
 
-	# use to show the joined network
+	# use to print the joined wireless network with its signal bars, nothing without one
 
 	local line_network
 	local active
@@ -757,7 +1425,7 @@ status_wifi () {
 		then
 			bars_network="$(signal_bars "${signal}")"
 
-			status+="${name_network} ${bars_network}${separator}"
+			printf '%s' "${name_network} ${bars_network}"
 
 			return
 		fi
@@ -787,6 +1455,8 @@ status_media () {
 	fi
 
 	text_media="$(media_playing_format "${list_arguments_player[@]}")"
+
+	(( index_frame_media ++ ))
 
 	if [ -n "${text_media}" ]
 	then
@@ -1113,8 +1783,13 @@ path_pactl="$(command -v pactl)"
 path_nmcli="$(command -v nmcli)"
 path_bluetoothctl="$(command -v bluetoothctl)"
 path_btmgmt="$(command -v "${name_btmgmt}")"
+path_nvidia_smi="$(command -v "${name_nvidia_smi}")"
 path_script_terminal="$(command -v "${name_script_terminal}")"
 path_playerctl="$(command -v "${name_playerctl}")"
+
+# media ticker shown in the bar only
+
+state_ticker_media=1
 
 # main
 

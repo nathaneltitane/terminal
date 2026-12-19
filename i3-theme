@@ -211,8 +211,17 @@ name_playerctl="playerctl"
 file_player_picked="${HOME}/.local/state/i3/media-player"
 status_player_playing="Playing"
 status_player_paused="Paused"
+status_player_stopped="Stopped"
 marker_media_playing="▶"
 marker_media_paused="⏸"
+marker_media_stopped="⏹"
+
+# media ticker from the frobulator heads-up display frames ahead of the player symbol, working while playing, waiting while paused or stopped
+# only the status bar sets state_ticker_media, shows stopped players and steps index_frame_media every refresh, the menus keep playing and paused with the symbol alone, as does a missing frobulator
+
+format_marker_media="${marker_brl}${marker_spc}%s${marker_spc}${marker_brr}${marker_spc}%s"
+index_frame_media=0
+state_ticker_media=0
 joiner_media=" - "
 length_media_maximum_characters=40
 marker_media_cut="…"
@@ -507,7 +516,7 @@ player_picked_write () {
 
 media_playing_format () {
 
-	# use to print the playing or paused track with its marker, nothing without a player, arguments go to playerctl
+	# use to print the playing or paused track with its marker, the status bar also the stopped track and the ticker frame index_frame_media, nothing without a player, arguments go to playerctl
 
 	local status_player
 	local marker_media
@@ -515,17 +524,33 @@ media_playing_format () {
 	local text_title
 	local text_media
 
+	local -a list_frames_media
+
 	status_player="$("${name_playerctl}" "${@}" status 2> "${sink}")"
 
 	if [ "${status_player}" = "${status_player_playing}" ]
 	then
 		marker_media="${marker_media_playing}"
+		list_frames_media=( "${list_ticker_hud_work[@]}" )
 
 	elif [ "${status_player}" = "${status_player_paused}" ]
 	then
 		marker_media="${marker_media_paused}"
+		list_frames_media=( "${list_ticker_hud_wait[@]}" )
+
+	elif [ "${status_player}" = "${status_player_stopped}" ] &&
+	     [ "${state_ticker_media}" -eq 1 ]
+	then
+		marker_media="${marker_media_stopped}"
+		list_frames_media=( "${list_ticker_hud_wait[@]}" )
 	else
 		return
+	fi
+
+	if [ "${state_ticker_media}" -eq 1 ] &&
+	   [ "${#list_frames_media[@]}" -gt 0 ]
+	then
+		printf -v marker_media "${format_marker_media}" "${list_frames_media[index_frame_media % ${#list_frames_media[@]}]}" "${marker_media}"
 	fi
 
 	text_artist="$("${name_playerctl}" "${@}" metadata artist 2> "${sink}")"
