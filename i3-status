@@ -165,7 +165,7 @@ name_setting_date="bar_date"
 name_setting_temperature="bar_temperature"
 value_temperature_detailed="detailed"
 name_setting_labels="bar_labels"
-value_labels_hidden="hidden"
+value_labels_shown="shown"
 
 declare -A formats_time=(
 	[12-hour]="%r"
@@ -2014,7 +2014,7 @@ settings_bar_read () {
 	time_format="${time_format_fallback}"
 	date_format="${date_format_fallback}"
 	state_temperature_detailed=0
-	state_labels_shown=1
+	state_labels_shown=0
 
 	if [ -n "${formats_time[${settings_current[${name_setting_time}]}]}" ]
 	then
@@ -2031,9 +2031,9 @@ settings_bar_read () {
 		state_temperature_detailed=1
 	fi
 
-	if [ "${settings_current[${name_setting_labels}]}" = "${value_labels_hidden}" ]
+	if [ "${settings_current[${name_setting_labels}]}" = "${value_labels_shown}" ]
 	then
-		state_labels_shown=0
+		state_labels_shown=1
 	fi
 
 }
@@ -2141,9 +2141,9 @@ path_playerctl="$(command -v "${name_playerctl}")"
 state_ticker_media=1
 
 # package temperatures only unless the settings ask for the cores
-# package temperatures only unless the settings ask for the cores, block labels shown unless the settings hide them
+# package temperatures only unless the settings ask for the cores, block labels hidden unless the settings show them
 state_temperature_detailed=0
-state_labels_shown=1
+state_labels_shown=0
 
 # main
 
