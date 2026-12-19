@@ -76,9 +76,9 @@ set $mode_gaps_right      Right Gaps:      + | - | 0 [local] / Shift + + | - | 0
 
 $execute i3-backgrounds --restore
 
-# lock screen - when idle and before sleep
+# screensaver and lock screen - screensaver when idle, lock after its cycle and before sleep, timings from i3-settings
 
-$execute xss-lock --transfer-sleep-lock -- i3-lock
+$execute xss-lock --notifier i3-screensaver --transfer-sleep-lock -- i3-lock
 
 # notifications
 

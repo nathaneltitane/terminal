@@ -14,7 +14,7 @@ fi
 
 # version
 
-version="2026-12-18"
+version="2026-12-19"
 
 # settings registry, one entry per i3 setting in menu order, read by the menus, the options, the checks and the i3 configuration fallbacks
 # lowercase throughout, the menus show groups, labels and values in caps and turn picked or typed text back to lowercase
@@ -44,6 +44,10 @@ list_settings=(
 	bar_workspace_buttons
 	bar_mode_indicator
 	font_size
+	screensaver
+	screensaver_delay_minutes
+	lock_delay_minutes
+	standby_delay_minutes
 )
 
 declare -A groups_setting=(
@@ -68,6 +72,10 @@ declare -A groups_setting=(
 	[bar_workspace_buttons]="bar"
 	[bar_mode_indicator]="bar"
 	[font_size]="appearance"
+	[screensaver]="idle"
+	[screensaver_delay_minutes]="idle"
+	[lock_delay_minutes]="idle"
+	[standby_delay_minutes]="idle"
 )
 
 declare -A labels_setting=(
@@ -92,6 +100,10 @@ declare -A labels_setting=(
 	[bar_workspace_buttons]="bar workspace buttons"
 	[bar_mode_indicator]="bar mode indicator"
 	[font_size]="font size"
+	[screensaver]="screensaver"
+	[screensaver_delay_minutes]="screensaver minutes"
+	[lock_delay_minutes]="lock minutes"
+	[standby_delay_minutes]="standby minutes"
 )
 
 declare -A choices_setting=(
@@ -116,6 +128,10 @@ declare -A choices_setting=(
 	[bar_workspace_buttons]="yes|no"
 	[bar_mode_indicator]="yes|no"
 	[font_size]="5|10|15|20|25|30"
+	[screensaver]="turntable|none"
+	[screensaver_delay_minutes]="1|5|10|15|20|30|45|60"
+	[lock_delay_minutes]="5|10|15|20|30|45|60"
+	[standby_delay_minutes]="5|10|15|20|30|45|60|none"
 )
 
 # typed values beyond the choices, settings without a pattern take their choices only
@@ -128,6 +144,9 @@ declare -A patterns_setting=(
 	[floating_size_minimum]='^[0-9]+ x [0-9]+$'
 	[floating_size_maximum]='^(-1|[0-9]+) x (-1|[0-9]+)$'
 	[font_size]='^[1-9][0-9]*$'
+	[screensaver_delay_minutes]='^[1-9][0-9]*$'
+	[lock_delay_minutes]='^[1-9][0-9]*$'
+	[standby_delay_minutes]='^[1-9][0-9]*$'
 )
 
 declare -A defaults_setting=(
@@ -152,6 +171,10 @@ declare -A defaults_setting=(
 	[bar_workspace_buttons]="yes"
 	[bar_mode_indicator]="yes"
 	[font_size]="10"
+	[screensaver]="turntable"
+	[screensaver_delay_minutes]="5"
+	[lock_delay_minutes]="10"
+	[standby_delay_minutes]="15"
 )
 
 # defaults only reach new windows, these commands carry the value to open ones
@@ -159,6 +182,15 @@ declare -A defaults_setting=(
 declare -A commands_setting=(
 	[border_tiled]="[tiling] border %s"
 	[border_floating]="[floating] border %s"
+)
+
+# settings outside i3, applied by their function instead of x resources, counted from the last input
+
+declare -A appliers_setting=(
+	[screensaver]="idle_timers_apply"
+	[screensaver_delay_minutes]="idle_timers_apply"
+	[lock_delay_minutes]="idle_timers_apply"
+	[standby_delay_minutes]="idle_timers_apply"
 )
 
 # defaults
@@ -212,7 +244,7 @@ do
 			echo
 			echo -e "-r, --reset      [R]eset every setting to its default."
 			echo
-			echo -e "-a, --apply      [A]pply the kept settings without reloading i3, used at session start."
+			echo -e "-a, --apply      [A]pply the kept settings without reloading i3, used at session start, idle timers included."
 			echo
 			echo -e "-h, --help       Show [h]elp and usage information."
 			echo
@@ -267,6 +299,10 @@ file_confirm="${directory_script}/i3-confirm"
 name_script_colors="i3-colors"
 option_colors_menu="--menu"
 name_command_confirmed="true"
+name_program_idle="xset"
+value_screensaver_none="none"
+value_standby_none="none"
+seconds_minute=60
 
 declare -A values_setting=()
 
@@ -395,7 +431,10 @@ settings_resources_load () {
 
 	for item_setting in "${list_settings[@]}"
 	do
-		printf "${format_resource_setting}" "${item_setting}" "${values_setting[${item_setting}]}"
+		if [ -z "${appliers_setting[${item_setting}]}" ]
+		then
+			printf "${format_resource_setting}" "${item_setting}" "${values_setting[${item_setting}]}"
+		fi
 	done | "${name_resources}" -nocpp -merge
 
 }
@@ -419,6 +458,62 @@ settings_windows_apply () {
 
 }
 
+idle_timers_apply () {
+
+	# use to set the x screensaver that xss-lock follows, the screensaver runs for the cycle before the lock, and the standby
+
+	local seconds_screensaver=$(( values_setting[screensaver_delay_minutes] * seconds_minute ))
+	local seconds_lock=$(( values_setting[lock_delay_minutes] * seconds_minute ))
+	local seconds_standby=0
+	local seconds_cycle=$(( seconds_lock - seconds_screensaver ))
+
+	# without a screensaver, or a lock at or before it, a cycle of 0 locks at the lock delay
+
+	if [ "${values_setting[screensaver]}" = "${value_screensaver_none}" ] ||
+	   [ "${seconds_cycle}" -le 0 ]
+	then
+		seconds_screensaver="${seconds_lock}"
+		seconds_cycle=0
+	fi
+
+	if [ "${values_setting[standby_delay_minutes]}" != "${value_standby_none}" ]
+	then
+		seconds_standby=$(( values_setting[standby_delay_minutes] * seconds_minute ))
+	fi
+
+	if ! command -v "${name_program_idle}" > "${sink}"
+	then
+		return
+	fi
+
+	"${name_program_idle}" s "${seconds_screensaver}" "${seconds_cycle}"
+
+	"${name_program_idle}" +dpms
+
+	"${name_program_idle}" dpms 0 0 "${seconds_standby}"
+
+}
+
+settings_appliers_run () {
+
+	# use to run each applier of the registry once
+
+	local item_setting
+	local list_appliers_run=" "
+
+	for item_setting in "${list_settings[@]}"
+	do
+		if [ -n "${appliers_setting[${item_setting}]}" ] &&
+		   [[ "${list_appliers_run}" != *" ${appliers_setting[${item_setting}]} "* ]]
+		then
+			"${appliers_setting[${item_setting}]}"
+
+			list_appliers_run+="${appliers_setting[${item_setting}]} "
+		fi
+	done
+
+}
+
 settings_apply () {
 
 	# use to keep the values and reload i3 with them
@@ -430,6 +525,8 @@ settings_apply () {
 	i3-msg reload > "${sink}" 2>&1
 
 	settings_windows_apply
+
+	settings_appliers_run
 
 }
 
@@ -756,6 +853,8 @@ then
 elif [ "${option}" = "apply" ]
 then
 	settings_resources_load
+
+	settings_appliers_run
 else
 	settings_menu_show
 fi

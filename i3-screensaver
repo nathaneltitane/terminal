@@ -1,0 +1,116 @@
+#!/bin/bash
+
+script=$(basename -- "${BASH_SOURCE[0]}")
+
+# variables
+
+# shared theme
+
+directory_script="$(dirname -- "${BASH_SOURCE[0]}")"
+file_theme="${directory_script}/i3-theme"
+
+if [ -f "${file_theme}" ]
+then
+	source "${file_theme}"
+fi
+
+name_script_settings="i3-settings"
+option_settings_list="--list"
+name_setting_screensaver="screensaver"
+value_screensaver_turntable="turntable"
+name_program_turntable="studworx"
+option_program_turntable="--turntable"
+
+# version
+
+version="2026-12-19"
+
+# defaults
+
+option="start"
+
+# usage
+
+while (( $# ))
+do
+	case "${1}"
+	in
+		-s|--start)
+			option="start"
+		;;
+
+		-h|--help)
+			echo
+			echo -e "Usage: ./${script} -s | -h"
+			echo
+			echo -e "Options:"
+			echo
+			echo -e "Note:             Without an option, the screensaver starts, xss-lock runs it when the session is idle."
+			echo -e "                  The screensaver setting of ${name_script_settings} picks it, the StudWorx preferences pick the models."
+			echo
+			echo -e "-s, --start       [S]tart the screensaver until any input, nothing when it is off or StudWorx is missing."
+			echo
+			echo -e "-h, --help        Show [h]elp and usage information."
+			echo
+			echo -e "'${script}'       [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
+			echo
+
+			exit
+		;;
+
+		"")
+			# handle empty argument:
+			# use default values specified in script
+
+			:
+		;;
+
+		*)
+			echo
+			echo -e "Usage: ./${script} -s | -h"
+			echo
+			echo -e "Unknown option: '${script} ${1}':"
+			echo -e "Type './${script} -h' for help and usage information."
+			echo
+
+			exit 1
+
+		;;
+
+		esac
+
+	shift
+
+done
+
+# functions
+
+screensaver_setting_read () {
+
+	# use to print the kept screensaver setting
+
+	"${directory_script}/${name_script_settings}" "${option_settings_list}" |
+	while read -r name_setting value_setting
+	do
+		if [ "${name_setting}" = "${name_setting_screensaver}" ]
+		then
+			printf '%s\n' "${value_setting}"
+		fi
+	done
+
+}
+
+# main
+
+if [ "${option}" = "start" ]
+then
+	if [ "$(screensaver_setting_read)" != "${value_screensaver_turntable}" ] ||
+	   ! command -v "${name_program_turntable}" > "${sink}"
+	then
+		exit
+	fi
+
+	# exec keeps the process xss-lock stops on input and before locking
+
+	exec "${name_program_turntable}" "${option_program_turntable}" > "${sink}" 2>&1
+fi
