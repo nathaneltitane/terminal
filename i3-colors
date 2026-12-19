@@ -112,6 +112,8 @@ marker_scheme_other="${marker_circle_empty}"
 format_row_scheme="%s %s"
 format_line='%s\n'
 name_script_session="i3-session"
+name_script_backgrounds="i3-backgrounds"
+option_backgrounds_restore="--restore"
 name_script_notifications="i3-notifications"
 option_session_theme="--theme"
 option_session_color="--color"
@@ -168,6 +170,8 @@ color_scheme_switch () {
 	colors_resources_load
 
 	i3-msg reload > "${sink}" 2>&1
+
+	"${directory_script}/${name_script_backgrounds}" "${option_backgrounds_restore}" > "${sink}" 2>&1
 
 	"${directory_script}/${name_script_session}" "${option_session_theme}" "${option_session_color}" "${name_scheme}" > "${sink}" 2>&1
 

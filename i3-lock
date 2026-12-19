@@ -14,7 +14,7 @@ fi
 
 # version
 
-version="2026-12-17"
+version="2026-12-19"
 
 # defaults
 
@@ -86,6 +86,31 @@ prompt="${label_prompt}${separator}"
 format_line='%s\n'
 name_locker="i3lock"
 color_lock="${color_background#\#}"
+symbol_lock="◌"
+color_symbol_lock="${color_foreground}"
+color_image_lock="${color_background}"
+percentage_symbol_lock=25
+size_render_symbol=1000
+size_canvas_symbol=2000
+command_font="fc-match"
+command_fonts="fc-list"
+format_font_file="%{file}"
+format_font_charset="%s:charset=%x"
+locale_symbol="C.UTF-8"
+command_display="xrandr"
+argument_monitors_display="--listmonitors"
+argument_screen_display="--current"
+command_image="convert"
+command_trash="gio"
+list_arguments_trash=(
+	trash
+	--force
+)
+directory_image_lock="${XDG_RUNTIME_DIR:-/tmp}"
+prefix_image_lock="i3-lock-symbol"
+extension_image_lock=".png"
+pattern_monitor_display="([0-9]+)/[0-9]+x([0-9]+)/[0-9]+\+([0-9]+)\+([0-9]+)"
+pattern_screen_display="current ([0-9]+) x ([0-9]+)"
 command_power="systemctl"
 action_suspend="suspend"
 command_screen="xset"
@@ -99,6 +124,166 @@ label_suspend="LOCK AND SUSPEND"
 label_screen_off="LOCK AND TURN SCREEN OFF"
 
 # functions
+
+lock_image_create () {
+
+	# use to print the path of a screen sized image with the lock symbol centred on every monitor, nothing when it cannot be made
+	# the symbol is drawn in the theme font, or a font that has it, trimmed to its ink and sized to a share of the shorter monitor side
+	# the image is kept per screen layout, symbol, font, colours and size and made again only when one of them changes
+
+	local text_screen
+	local text_monitors
+	local line_monitor
+	local width_screen
+	local height_screen
+	local width_monitor
+	local height_monitor
+	local offset_x_monitor
+	local offset_y_monitor
+	local size_symbol
+	local offset_x_symbol
+	local offset_y_symbol
+	local pattern_font
+	local file_font
+	local key_layout
+	local path_image
+	local path_image_temporary
+
+	local -a list_composites
+
+	# code point of the symbol read as utf-8 whatever the caller's locale
+
+	local LC_ALL="${locale_symbol}"
+
+	if ! command -v "${command_display}" > "${sink}" ||
+	   ! command -v "${command_image}" > "${sink}" ||
+	   ! command -v "${command_font}" > "${sink}"
+	then
+		return 1
+	fi
+
+	# font with the symbol, the theme font first, nothing when no installed font has it
+
+	printf -v pattern_font -- "${format_font_charset}" "${name_font}" "'${symbol_lock}"
+
+	if [ -z "$("${command_fonts}" ":${pattern_font#*:}" file 2> "${sink}")" ]
+	then
+		return 1
+	fi
+
+	file_font="$("${command_font}" -f "${format_font_file}" "${pattern_font}" 2> "${sink}")"
+
+	if [ ! -f "${file_font}" ]
+	then
+		return 1
+	fi
+
+	text_screen="$("${command_display}" "${argument_screen_display}" 2> "${sink}")"
+
+	if [[ ! "${text_screen}" =~ ${pattern_screen_display} ]]
+	then
+		return 1
+	fi
+
+	width_screen="${BASH_REMATCH[1]}"
+	height_screen="${BASH_REMATCH[2]}"
+
+	text_monitors="$("${command_display}" "${argument_monitors_display}" 2> "${sink}")"
+
+	while read -r line_monitor
+	do
+		if [[ ! "${line_monitor}" =~ ${pattern_monitor_display} ]]
+		then
+			continue
+		fi
+
+		width_monitor="${BASH_REMATCH[1]}"
+		height_monitor="${BASH_REMATCH[2]}"
+		offset_x_monitor="${BASH_REMATCH[3]}"
+		offset_y_monitor="${BASH_REMATCH[4]}"
+
+		# symbol size as a share of the shorter monitor side
+
+		if (( width_monitor < height_monitor ))
+		then
+			size_symbol=$(( width_monitor * percentage_symbol_lock / 100 ))
+		else
+			size_symbol=$(( height_monitor * percentage_symbol_lock / 100 ))
+		fi
+
+		offset_x_symbol=$(( offset_x_monitor + ( width_monitor - size_symbol ) / 2 ))
+		offset_y_symbol=$(( offset_y_monitor + ( height_monitor - size_symbol ) / 2 ))
+
+		# drawn on a canvas twice the point size, a label clips glyphs reaching past the font line height
+
+		list_composites+=(
+			"("
+				-size "${size_canvas_symbol}x${size_canvas_symbol}"
+				xc:none
+				-fill "${color_symbol_lock}"
+				-font "${file_font}"
+				-pointsize "${size_render_symbol}"
+				-gravity center
+				-annotate +0+0 "${symbol_lock}"
+				-trim
+				+repage
+				-resize "${size_symbol}x${size_symbol}"
+				-background none
+				-extent "${size_symbol}x${size_symbol}"
+			")"
+			-gravity northwest
+			-geometry "+${offset_x_symbol}+${offset_y_symbol}"
+			-composite
+		)
+	done <<< "${text_monitors}"
+
+	if [ "${#list_composites[@]}" -eq 0 ]
+	then
+		return 1
+	fi
+
+	key_layout="$(printf '%s' "${width_screen}x${height_screen} ${file_font} ${list_composites[*]} ${color_image_lock}" | md5sum)"
+	path_image="${directory_image_lock}/${prefix_image_lock}-${key_layout%% *}${extension_image_lock}"
+
+	if [ ! -s "${path_image}" ]
+	then
+		path_image_temporary="${path_image%"${extension_image_lock}"}.${BASHPID}${extension_image_lock}"
+
+		if ! "${command_image}"							\
+			-size "${width_screen}x${height_screen}"	\
+			"xc:${color_image_lock}"					\
+			"${list_composites[@]}"						\
+			"${path_image_temporary}" 2> "${sink}"
+		then
+			"${command_trash}" "${list_arguments_trash[@]}" "${path_image_temporary}" 2> "${sink}"
+
+			return 1
+		fi
+
+		mv -f -- "${path_image_temporary}" "${path_image}"
+	fi
+
+	printf '%s' "${path_image}"
+
+}
+
+lock_arguments_set () {
+
+	# use to fill the caller's list_arguments_lock, the plain colour always as the fallback and the symbol image when it can be made
+
+	local path_image
+
+	list_arguments_lock=(
+		--no-unlock-indicator
+		--color "${color_lock}"
+	)
+
+	if path_image="$(lock_image_create)"
+	then
+		list_arguments_lock+=( --image "${path_image}" )
+	fi
+
+}
 
 locker_running_check () {
 
@@ -117,10 +302,13 @@ lock_wait () {
 		exit 0
 	fi
 
+	local -a list_arguments_lock
+
+	lock_arguments_set
+
 	exec "${name_locker}"	\
 		--nofork				\
-		--no-unlock-indicator	\
-		--color "${color_lock}"
+		"${list_arguments_lock[@]}"
 
 }
 
@@ -133,9 +321,12 @@ lock_start () {
 		return
 	fi
 
+	local -a list_arguments_lock
+
+	lock_arguments_set
+
 	"${name_locker}"			\
-		--no-unlock-indicator	\
-		--color "${color_lock}"
+		"${list_arguments_lock[@]}"
 
 }
 

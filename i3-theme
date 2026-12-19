@@ -13,6 +13,17 @@ fi
 
 separator="${marker_spc}${marker_hnt}${marker_spc}"
 sink="${sink:-/dev/null}"
+file_background="${HOME}/.fehbg"
+command_background="feh"
+list_arguments_background_solid=(
+	--no-fehbg
+	--bg-tile
+)
+command_image_solid="convert"
+size_image_solid="1x1"
+directory_image_solid="${XDG_RUNTIME_DIR:-/tmp}"
+prefix_image_solid="i3-background-"
+extension_image_solid=".png"
 name_font="Monospace"
 size_font=10
 font="${name_font}:size=${size_font}"
@@ -378,6 +389,29 @@ colors_resources_load () {
 
 		printf "${format_resource}" "${item_color}" "${!name_color}"
 	done | "${name_resources}" -nocpp -merge
+
+}
+
+background_draw () {
+
+	# use to show the last picked background image, or without one a solid fill in the menu highlight colour of the active scheme
+	# the fill is a tiled one pixel image set through feh, which publishes the root pixmap the compositor paints
+
+	local path_image_solid="${directory_image_solid}/${prefix_image_solid}${color_selected_background#\#}${extension_image_solid}"
+
+	if [ -x "${file_background}" ]
+	then
+		"${file_background}"
+
+		return
+	fi
+
+	if [ ! -s "${path_image_solid}" ]
+	then
+		"${command_image_solid}" -size "${size_image_solid}" "xc:${color_selected_background}" "${path_image_solid}" || return 1
+	fi
+
+	"${command_background}" "${list_arguments_background_solid[@]}" "${path_image_solid}"
 
 }
 

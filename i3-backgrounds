@@ -35,6 +35,73 @@ list_options_display=(
 	zoom
 )
 
+# version
+
+version="2026-12-19"
+
+# defaults
+
+option="menu"
+
+# usage
+
+while (( $# ))
+do
+	case "${1}"
+	in
+		-m|--menu)
+			option="menu"
+		;;
+
+		-r|--restore)
+			option="restore"
+		;;
+
+		-h|--help)
+			echo
+			echo -e "Usage: ./${script} -m | -r | -h"
+			echo
+			echo -e "Options:"
+			echo
+			echo -e "Note:             Without an option, the background menu opens."
+			echo
+			echo -e "-m, --menu        Open the background [m]enu to pick an image and its display method."
+			echo
+			echo -e "-r, --restore     [R]estore the last picked image, or without one a solid fill in the menu highlight colour."
+			echo
+			echo -e "-h, --help        Show [h]elp and usage information."
+			echo
+			echo -e "'${script}'       [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
+			echo
+
+			exit
+		;;
+
+		"")
+			# handle empty argument:
+			# use default values specified in script
+
+			:
+		;;
+
+		*)
+			echo
+			echo -e "Usage: ./${script} -m | -r | -h"
+			echo
+			echo -e "Unknown option: '${script} ${1}':"
+			echo -e "Type './${script} -h' for help and usage information."
+			echo
+
+			exit 1
+
+		;;
+
+		esac
+
+	shift
+
+done
+
 # functions
 
 image_list () {
@@ -58,6 +125,13 @@ image_list () {
 }
 
 # main
+
+if [ "${option}" = "restore" ]
+then
+	background_draw
+
+	exit
+fi
 
 images="$(image_list | sort)"
 

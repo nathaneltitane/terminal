@@ -21,10 +21,11 @@ label_extend_left="[ Extend Left ]"
 label_mirror="[ Mirror ]"
 format_only="[ %s Only ]"
 format_line='%s\n'
+name_script_backgrounds="i3-backgrounds"
+option_backgrounds_restore="--restore"
 state_connected="connected"
 state_disconnected="disconnected"
 marker_primary="primary"
-file_background="${HOME}/.fehbg"
 
 # functions
 
@@ -88,10 +89,7 @@ layout_apply () {
 
 	xrandr "${list_arguments[@]}"
 
-	if [ -x "${file_background}" ]
-	then
-		"${file_background}"
-	fi
+	"${directory_script}/${name_script_backgrounds}" "${option_backgrounds_restore}" > "${sink}" 2>&1
 
 }
 

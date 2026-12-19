@@ -41,7 +41,6 @@ set $execute exec --no-startup-id
 
 set $browser konqueror
 
-set $image "${HOME}"/.dextop/logo-dextop-grey.png
 
 set $launcher i3-launch --applications
 
@@ -73,9 +72,9 @@ set $mode_gaps_right      Right Gaps:      + | - | 0 [local] / Shift + + | - | 0
 
 # startup ──────────────────────────────────────────────────────────────────────
 
-# background - last pick or default
+# background - last pick or a solid fill in the menu highlight colour
 
-$execute test -x "${HOME}/.fehbg" && "${HOME}/.fehbg" || feh --no-fehbg --bg-center $image
+$execute i3-backgrounds --restore
 
 # lock screen - when idle and before sleep
 
