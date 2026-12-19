@@ -90,6 +90,9 @@ symbol_lock="◌"
 color_symbol_lock="${color_foreground}"
 color_image_lock="${color_background}"
 percentage_symbol_lock=25
+name_setting_symbol="lock_symbol"
+name_setting_size="lock_symbol_size_percent"
+value_symbol_none="none"
 size_render_symbol=1000
 size_canvas_symbol=2000
 command_font="fc-match"
@@ -267,6 +270,17 @@ lock_image_create () {
 
 }
 
+lock_settings_read () {
+
+	# use to take the symbol and its size from i3-settings, the values above without them
+
+	settings_current_read
+
+	symbol_lock="${settings_current[${name_setting_symbol}]:-${symbol_lock}}"
+	percentage_symbol_lock="${settings_current[${name_setting_size}]:-${percentage_symbol_lock}}"
+
+}
+
 lock_arguments_set () {
 
 	# use to fill the caller's list_arguments_lock, the plain colour always as the fallback and the symbol image when it can be made
@@ -278,7 +292,8 @@ lock_arguments_set () {
 		--color "${color_lock}"
 	)
 
-	if path_image="$(lock_image_create)"
+	if [ "${symbol_lock}" != "${value_symbol_none}" ] &&
+	   path_image="$(lock_image_create)"
 	then
 		list_arguments_lock+=( --image "${path_image}" )
 	fi
@@ -360,6 +375,8 @@ lock_menu_show () {
 }
 
 # main
+
+lock_settings_read
 
 if [ "${option}" = "menu" ]
 then

@@ -43,11 +43,29 @@ list_settings=(
 	bar_position
 	bar_workspace_buttons
 	bar_mode_indicator
+	bar_time
+	bar_date
+	bar_temperature
 	font_size
+	color_scheme
+	background_image
+	background_display
 	screensaver
 	screensaver_delay_minutes
+	screensaver_folder
+	screensaver_subfolders
+	screensaver_order
+	screensaver_change_seconds
+	screensaver_turn_seconds
+	screensaver_axis
+	screensaver_screens
+	screensaver_models
+	screensaver_frame_rate
 	lock_delay_minutes
+	lock_symbol
+	lock_symbol_size_percent
 	standby_delay_minutes
+	volume_step_percent
 )
 
 declare -A groups_setting=(
@@ -71,11 +89,29 @@ declare -A groups_setting=(
 	[bar_position]="bar"
 	[bar_workspace_buttons]="bar"
 	[bar_mode_indicator]="bar"
+	[bar_time]="bar"
+	[bar_date]="bar"
+	[bar_temperature]="bar"
 	[font_size]="appearance"
-	[screensaver]="idle"
-	[screensaver_delay_minutes]="idle"
-	[lock_delay_minutes]="idle"
-	[standby_delay_minutes]="idle"
+	[color_scheme]="colors"
+	[background_image]="colors"
+	[background_display]="colors"
+	[screensaver]="screensaver"
+	[screensaver_delay_minutes]="screensaver"
+	[screensaver_folder]="screensaver"
+	[screensaver_subfolders]="screensaver"
+	[screensaver_order]="screensaver"
+	[screensaver_change_seconds]="screensaver"
+	[screensaver_turn_seconds]="screensaver"
+	[screensaver_axis]="screensaver"
+	[screensaver_screens]="screensaver"
+	[screensaver_models]="screensaver"
+	[screensaver_frame_rate]="screensaver"
+	[lock_delay_minutes]="lock"
+	[lock_symbol]="lock"
+	[lock_symbol_size_percent]="lock"
+	[standby_delay_minutes]="lock"
+	[volume_step_percent]="audio"
 )
 
 declare -A labels_setting=(
@@ -99,11 +135,29 @@ declare -A labels_setting=(
 	[bar_position]="bar position"
 	[bar_workspace_buttons]="bar workspace buttons"
 	[bar_mode_indicator]="bar mode indicator"
+	[bar_time]="bar time"
+	[bar_date]="bar date"
+	[bar_temperature]="bar temperature"
 	[font_size]="font size"
+	[color_scheme]="color scheme"
+	[background_image]="background image"
+	[background_display]="background display"
 	[screensaver]="screensaver"
 	[screensaver_delay_minutes]="screensaver minutes"
+	[screensaver_folder]="folder"
+	[screensaver_subfolders]="subfolders"
+	[screensaver_order]="order"
+	[screensaver_change_seconds]="change seconds"
+	[screensaver_turn_seconds]="turn seconds"
+	[screensaver_axis]="axis"
+	[screensaver_screens]="screens"
+	[screensaver_models]="models per screen"
+	[screensaver_frame_rate]="frame rate"
 	[lock_delay_minutes]="lock minutes"
+	[lock_symbol]="lock symbol"
+	[lock_symbol_size_percent]="lock symbol size"
 	[standby_delay_minutes]="standby minutes"
+	[volume_step_percent]="volume step"
 )
 
 declare -A choices_setting=(
@@ -127,11 +181,29 @@ declare -A choices_setting=(
 	[bar_position]="bottom|top"
 	[bar_workspace_buttons]="yes|no"
 	[bar_mode_indicator]="yes|no"
+	[bar_time]="12-hour|24-hour"
+	[bar_date]="month-day-year|day-month-year|year-month-day"
+	[bar_temperature]="grouped|detailed"
 	[font_size]="5|10|15|20|25|30"
-	[screensaver]="turntable|none"
+	[color_scheme]="$(IFS="${separator_choices}"; printf '%s' "${list_color_schemes[*]}")"
+	[background_image]="solid"
+	[background_display]="center|fill|scale|tile|zoom"
+	[screensaver]="on|off"
 	[screensaver_delay_minutes]="1|5|10|15|20|30|45|60"
+	[screensaver_folder]="preferences"
+	[screensaver_subfolders]="preferences|top|all"
+	[screensaver_order]="preferences|random|name"
+	[screensaver_change_seconds]="preferences|0|30|60|120|300|600"
+	[screensaver_turn_seconds]="preferences|10|20|30|60|120"
+	[screensaver_axis]="preferences|z|y|x"
+	[screensaver_screens]="preferences|primary|all"
+	[screensaver_models]="preferences|same|different"
+	[screensaver_frame_rate]="preferences|15|30|60"
 	[lock_delay_minutes]="5|10|15|20|30|45|60"
+	[lock_symbol]="◌|${marker_circle_empty}|${marker_circle_full}|◯|none"
+	[lock_symbol_size_percent]="10|15|20|25|30|40|50"
 	[standby_delay_minutes]="5|10|15|20|30|45|60|none"
+	[volume_step_percent]="1|2|5|10|20"
 )
 
 # typed values beyond the choices, settings without a pattern take their choices only
@@ -144,9 +216,17 @@ declare -A patterns_setting=(
 	[floating_size_minimum]='^[0-9]+ x [0-9]+$'
 	[floating_size_maximum]='^(-1|[0-9]+) x (-1|[0-9]+)$'
 	[font_size]='^[1-9][0-9]*$'
+	[background_image]='^/.+'
 	[screensaver_delay_minutes]='^[1-9][0-9]*$'
+	[screensaver_folder]='^/.+'
+	[screensaver_change_seconds]='^[0-9]+$'
+	[screensaver_turn_seconds]='^[1-9][0-9]*$'
+	[screensaver_frame_rate]='^[1-9][0-9]*$'
 	[lock_delay_minutes]='^[1-9][0-9]*$'
+	[lock_symbol]='^.$'
+	[lock_symbol_size_percent]='^([1-9]|[1-9][0-9])$'
 	[standby_delay_minutes]='^[1-9][0-9]*$'
+	[volume_step_percent]='^([1-9]|[1-4][0-9]|50)$'
 )
 
 declare -A defaults_setting=(
@@ -170,11 +250,29 @@ declare -A defaults_setting=(
 	[bar_position]="bottom"
 	[bar_workspace_buttons]="yes"
 	[bar_mode_indicator]="yes"
+	[bar_time]="12-hour"
+	[bar_date]="month-day-year"
+	[bar_temperature]="grouped"
 	[font_size]="10"
-	[screensaver]="turntable"
+	[color_scheme]="${list_color_schemes[0]}"
+	[background_image]="solid"
+	[background_display]="fill"
+	[screensaver]="on"
 	[screensaver_delay_minutes]="5"
+	[screensaver_folder]="preferences"
+	[screensaver_subfolders]="preferences"
+	[screensaver_order]="preferences"
+	[screensaver_change_seconds]="preferences"
+	[screensaver_turn_seconds]="preferences"
+	[screensaver_axis]="preferences"
+	[screensaver_screens]="preferences"
+	[screensaver_models]="preferences"
+	[screensaver_frame_rate]="preferences"
 	[lock_delay_minutes]="10"
+	[lock_symbol]="◌"
+	[lock_symbol_size_percent]="25"
 	[standby_delay_minutes]="15"
+	[volume_step_percent]="5"
 )
 
 # defaults only reach new windows, these commands carry the value to open ones
@@ -193,6 +291,83 @@ declare -A appliers_setting=(
 	[standby_delay_minutes]="idle_timers_apply"
 )
 
+# settings another script reads from the list, kept here and not handed to i3, the bar reads them again when the kept file changes
+
+declare -A scripts_setting=(
+	[bar_time]="i3-status"
+	[bar_date]="i3-status"
+	[bar_temperature]="i3-status"
+	[screensaver_folder]="i3-screensaver"
+	[screensaver_subfolders]="i3-screensaver"
+	[screensaver_order]="i3-screensaver"
+	[screensaver_change_seconds]="i3-screensaver"
+	[screensaver_turn_seconds]="i3-screensaver"
+	[screensaver_axis]="i3-screensaver"
+	[screensaver_screens]="i3-screensaver"
+	[screensaver_models]="i3-screensaver"
+	[screensaver_frame_rate]="i3-screensaver"
+	[lock_symbol]="i3-lock"
+	[lock_symbol_size_percent]="i3-lock"
+	[volume_step_percent]="i3-audio"
+)
+
+# settings another script keeps, read and written through it so each value has one home, the store names its <store>_store_read and <store>_store_write
+
+declare -A stores_setting=(
+	[color_scheme]="colors"
+	[background_image]="background"
+	[background_display]="background"
+)
+
+# typed values kept as typed, paths and symbols, every other value goes to lowercase
+
+declare -A cases_kept_setting=(
+	[background_image]=1
+	[screensaver_folder]=1
+	[lock_symbol]=1
+)
+
+# bar blocks from the status script, one shown or hidden setting each, kept by the status script
+
+name_script_status="i3-status"
+option_status_list="--list"
+option_status_block="--block"
+prefix_setting_block="block_"
+group_blocks="blocks"
+suffix_label_block=" block"
+choices_block="shown|hidden"
+default_block="shown"
+store_blocks="blocks"
+
+blocks_settings_add () {
+
+	# use to add a setting for every block the status script lists, none without it
+
+	local name_block
+	local state_block
+	local name_setting
+
+	if [ ! -x "${directory_script}/${name_script_status}" ]
+	then
+		return
+	fi
+
+	while read -r name_block state_block
+	do
+		name_setting="${prefix_setting_block}${name_block}"
+
+		list_settings+=( "${name_setting}" )
+		groups_setting[${name_setting}]="${group_blocks}"
+		labels_setting[${name_setting}]="${name_block//_/ }${suffix_label_block}"
+		choices_setting[${name_setting}]="${choices_block}"
+		defaults_setting[${name_setting}]="${default_block}"
+		stores_setting[${name_setting}]="${store_blocks}"
+	done < <("${directory_script}/${name_script_status}" "${option_status_list}" 2> "${sink}")
+
+}
+
+blocks_settings_add
+
 # defaults
 
 option="menu"
@@ -210,7 +385,7 @@ do
 		-s|--set)
 			option="set"
 			name_setting_requested="${2,,}"
-			value_setting_requested="${3,,}"
+			value_setting_requested="${3}"
 
 			shift 2
 		;;
@@ -245,6 +420,7 @@ do
 			echo -e "-r, --reset      [R]eset every setting to its default."
 			echo
 			echo -e "-a, --apply      [A]pply the kept settings without reloading i3, used at session start, idle timers included."
+			echo -e "                 Colors, background and bar blocks stay with their own scripts, which restore them."
 			echo
 			echo -e "-h, --help       Show [h]elp and usage information."
 			echo
@@ -284,8 +460,6 @@ done
 label_prompt="SETTINGS"
 label_reset="[ Reset All ]"
 label_prompt_reset="RESET ALL SETTINGS?"
-label_color_scheme="color scheme"
-group_color_scheme="appearance"
 marker_value_current="${marker_circle_full}"
 marker_value_other="${marker_circle_empty}"
 format_row_value="%s %s"
@@ -294,13 +468,18 @@ format_line='%s\n'
 format_list="%s %s\n"
 format_resource_setting="i3.setting.%s: %s\n"
 separator_saved="="
-file_settings_saved="${HOME}/.local/state/i3/settings"
 file_confirm="${directory_script}/i3-confirm"
 name_script_colors="i3-colors"
-option_colors_menu="--menu"
+option_colors_color="--color"
+name_script_backgrounds="i3-backgrounds"
+option_backgrounds_list="--list"
+option_backgrounds_image="--image"
+option_backgrounds_display="--display"
+name_list_image="image"
+name_list_display="display"
 name_command_confirmed="true"
 name_program_idle="xset"
-value_screensaver_none="none"
+value_screensaver_off="off"
 value_standby_none="none"
 seconds_minute=60
 
@@ -381,6 +560,8 @@ settings_saved_read () {
 		values_setting[${item_setting}]="${defaults_setting[${item_setting}]}"
 	done
 
+	stores_read
+
 	if [ ! -f "${file_settings_saved}" ]
 	then
 		return
@@ -392,6 +573,7 @@ settings_saved_read () {
 		value_setting="${line_saved#*"${separator_saved}"}"
 
 		if setting_known "${name_setting}" &&
+		   [ -z "${stores_setting[${name_setting}]}" ] &&
 		   setting_value_valid "${name_setting}" "${value_setting}"
 		then
 			values_setting[${name_setting}]="${value_setting}"
@@ -402,7 +584,7 @@ settings_saved_read () {
 
 settings_saved_write () {
 
-	# use to keep the values that differ from their defaults, nothing kept means defaults
+	# use to keep the values that differ from their defaults, nothing kept means defaults, values with a store stay with their script
 
 	local item_setting
 
@@ -410,7 +592,8 @@ settings_saved_write () {
 
 	for item_setting in "${list_settings[@]}"
 	do
-		if [ "${values_setting[${item_setting}]}" != "${defaults_setting[${item_setting}]}" ]
+		if [ -z "${stores_setting[${item_setting}]}" ] &&
+		   [ "${values_setting[${item_setting}]}" != "${defaults_setting[${item_setting}]}" ]
 		then
 			printf '%s%s%s\n' "${item_setting}" "${separator_saved}" "${values_setting[${item_setting}]}"
 		fi
@@ -420,7 +603,8 @@ settings_saved_write () {
 
 settings_resources_load () {
 
-	# use to hand every setting to i3 as x resources i3.setting.<name>, i3 keeps its fallbacks without xrdb
+	# use to hand the i3 settings to i3 as x resources i3.setting.<name>, i3 keeps its fallbacks without xrdb
+	# settings with an applier, a reading script or a store are not for i3
 
 	local item_setting
 
@@ -431,7 +615,9 @@ settings_resources_load () {
 
 	for item_setting in "${list_settings[@]}"
 	do
-		if [ -z "${appliers_setting[${item_setting}]}" ]
+		if [ -z "${appliers_setting[${item_setting}]}" ] &&
+		   [ -z "${scripts_setting[${item_setting}]}" ] &&
+		   [ -z "${stores_setting[${item_setting}]}" ]
 		then
 			printf "${format_resource_setting}" "${item_setting}" "${values_setting[${item_setting}]}"
 		fi
@@ -469,7 +655,7 @@ idle_timers_apply () {
 
 	# without a screensaver, or a lock at or before it, a cycle of 0 locks at the lock delay
 
-	if [ "${values_setting[screensaver]}" = "${value_screensaver_none}" ] ||
+	if [ "${values_setting[screensaver]}" = "${value_screensaver_off}" ] ||
 	   [ "${seconds_cycle}" -le 0 ]
 	then
 		seconds_screensaver="${seconds_lock}"
@@ -491,6 +677,155 @@ idle_timers_apply () {
 	"${name_program_idle}" +dpms
 
 	"${name_program_idle}" dpms 0 0 "${seconds_standby}"
+
+}
+
+colors_store_read () {
+
+	# use to take the colour scheme the theme loaded
+
+	values_setting[color_scheme]="${color_scheme}"
+
+}
+
+colors_store_write () {
+
+	# use to switch the colour scheme through its script, which reloads i3
+
+	"${directory_script}/${name_script_colors}" "${option_colors_color}" "${2}" > "${sink}" 2>&1
+
+}
+
+background_store_read () {
+
+	# use to take the background image and display method its script keeps
+
+	local name_line
+	local value_line
+
+	while read -r name_line value_line
+	do
+		if [ "${name_line}" = "${name_list_image}" ]
+		then
+			values_setting[background_image]="${value_line}"
+
+		elif [ "${name_line}" = "${name_list_display}" ]
+		then
+			values_setting[background_display]="${value_line}"
+		fi
+	done < <("${directory_script}/${name_script_backgrounds}" "${option_backgrounds_list}" 2> "${sink}")
+
+}
+
+background_store_write () {
+
+	# use to set the background image or its display method through its script
+
+	if [ "${1}" = "background_image" ]
+	then
+		"${directory_script}/${name_script_backgrounds}" "${option_backgrounds_image}" "${2}" > "${sink}" 2>&1
+	else
+		"${directory_script}/${name_script_backgrounds}" "${option_backgrounds_display}" "${2}" > "${sink}" 2>&1
+	fi
+
+}
+
+blocks_store_read () {
+
+	# use to take the state of every bar block from the status script
+
+	local name_block
+	local state_block
+
+	while read -r name_block state_block
+	do
+		if setting_known "${prefix_setting_block}${name_block}"
+		then
+			values_setting[${prefix_setting_block}${name_block}]="${state_block}"
+		fi
+	done < <("${directory_script}/${name_script_status}" "${option_status_list}" 2> "${sink}")
+
+}
+
+blocks_store_write () {
+
+	# use to show or hide one bar block through the status script, the bar reads it again on its next refresh
+
+	"${directory_script}/${name_script_status}" "${option_status_block}" "${1#"${prefix_setting_block}"}" "${2}" > "${sink}" 2>&1
+
+}
+
+stores_read () {
+
+	# use to run the read of each store once, a store whose script is missing keeps the defaults
+
+	local item_setting
+	local list_stores_read=" "
+
+	for item_setting in "${list_settings[@]}"
+	do
+		if [ -n "${stores_setting[${item_setting}]}" ] &&
+		   [[ "${list_stores_read}" != *" ${stores_setting[${item_setting}]} "* ]]
+		then
+			"${stores_setting[${item_setting}]}_store_read"
+
+			list_stores_read+="${stores_setting[${item_setting}]} "
+		fi
+	done
+
+}
+
+value_case_set () {
+
+	# use to print a typed or given value in lowercase, a value of a setting that keeps its case as typed unless it names a choice
+
+	local item_choice
+
+	if [ -n "${cases_kept_setting[${1}]}" ]
+	then
+		setting_choices_list "${1}"
+
+		for item_choice in "${list_choices[@]}"
+		do
+			if [ "${item_choice}" = "${2,,}" ]
+			then
+				printf '%s' "${2,,}"
+
+				return
+			fi
+		done
+
+		printf '%s' "${2}"
+	else
+		printf '%s' "${2,,}"
+	fi
+
+}
+
+value_display_format () {
+
+	# use to print a value for the menus in caps, a typed value of a setting that keeps its case as typed
+
+	local item_choice
+
+	if [ -n "${cases_kept_setting[${1}]}" ]
+	then
+		setting_choices_list "${1}"
+
+		for item_choice in "${list_choices[@]}"
+		do
+			if [ "${item_choice}" = "${2}" ]
+			then
+				printf '%s' "${2^^}"
+
+				return
+			fi
+		done
+
+		printf '%s' "${2}"
+	else
+		printf '%s' "${2^^}"
+	fi
 
 }
 
@@ -532,9 +867,16 @@ settings_apply () {
 
 setting_set () {
 
-	# use to set one setting and apply it
+	# use to set one setting and apply it, a setting with a store through its script only
 
 	values_setting[${1}]="${2}"
+
+	if [ -n "${stores_setting[${1}]}" ]
+	then
+		"${stores_setting[${1}]}_store_write" "${1}" "${2}"
+
+		return
+	fi
 
 	settings_apply
 
@@ -542,12 +884,18 @@ setting_set () {
 
 settings_reset () {
 
-	# use to return every setting to its default
+	# use to return every setting to its default, the ones with a store through their script when they differ
 
 	local item_setting
 
 	for item_setting in "${list_settings[@]}"
 	do
+		if [ -n "${stores_setting[${item_setting}]}" ] &&
+		   [ "${values_setting[${item_setting}]}" != "${defaults_setting[${item_setting}]}" ]
+		then
+			"${stores_setting[${item_setting}]}_store_write" "${item_setting}" "${defaults_setting[${item_setting}]}"
+		fi
+
 		values_setting[${item_setting}]="${defaults_setting[${item_setting}]}"
 	done
 
@@ -591,7 +939,7 @@ width_labels_measure () {
 
 	local item_setting
 
-	width_labels="${#label_color_scheme}"
+	width_labels=0
 
 	for item_setting in "${list_settings[@]}"
 	do
@@ -607,15 +955,7 @@ setting_row_format () {
 
 	# use to print one group menu row, label then value
 
-	printf "${format_row_setting}" "${width_labels}" "${labels_setting[${1}]^^}" "${values_setting[${1}]^^}"
-
-}
-
-color_scheme_row_format () {
-
-	# use to print the colour scheme row of its group
-
-	printf "${format_row_setting}" "${width_labels}" "${label_color_scheme^^}" "${color_scheme^^}"
+	printf "${format_row_setting}" "${width_labels}" "${labels_setting[${1}]^^}" "$(value_display_format "${1}" "${values_setting[${1}]}")"
 
 }
 
@@ -632,7 +972,7 @@ value_row_format () {
 		marker_row="${marker_value_current}"
 	fi
 
-	printf "${format_row_value}" "${marker_row}" "${value_setting^^}"
+	printf "${format_row_value}" "${marker_row}" "$(value_display_format "${name_setting}" "${value_setting}")"
 
 }
 
@@ -661,7 +1001,7 @@ value_menu_show () {
 		return
 	fi
 
-	value_selection="${selection,,}"
+	value_selection="$(value_case_set "${name_setting}" "${selection}")"
 
 	for item_choice in "${list_choices[@]}"
 	do
@@ -692,32 +1032,17 @@ group_menu_show () {
 		prompt="${label_prompt}${separator}${name_group^^}${separator}"
 
 		selection="$(
-			{
-				for item_setting in "${list_settings[@]}"
-				do
-					if [ "${groups_setting[${item_setting}]}" = "${name_group}" ]
-					then
-						printf "${format_line}" "$(setting_row_format "${item_setting}")"
-					fi
-				done
-
-				if [ "${name_group}" = "${group_color_scheme}" ]
+			for item_setting in "${list_settings[@]}"
+			do
+				if [ "${groups_setting[${item_setting}]}" = "${name_group}" ]
 				then
-					printf "${format_line}" "$(color_scheme_row_format)"
+					printf "${format_line}" "$(setting_row_format "${item_setting}")"
 				fi
-			} | menu_show
+			done | menu_show
 		)"
 
 		if [ -z "${selection}" ]
 		then
-			return
-		fi
-
-		if [ "${name_group}" = "${group_color_scheme}" ] &&
-		   [ "${selection}" = "$(color_scheme_row_format)" ]
-		then
-			"${directory_script}/${name_script_colors}" "${option_colors_menu}"
-
 			return
 		fi
 
@@ -801,7 +1126,12 @@ settings_menu_show () {
 
 }
 
-# setting and value check against the registry
+# setting and value check against the registry, the value in lowercase unless its setting keeps its case
+
+if [ "${option}" = "set" ]
+then
+	value_setting_requested="$(value_case_set "${name_setting_requested}" "${value_setting_requested}")"
+fi
 
 if [ "${option}" = "set" ] &&
    ! setting_known "${name_setting_requested}"

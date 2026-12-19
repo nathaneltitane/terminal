@@ -14,7 +14,7 @@ fi
 
 # version
 
-version="2026-12-18"
+version="2026-12-19"
 
 # defaults
 
@@ -98,6 +98,7 @@ prompt="${label_prompt}${separator}"
 sink_default="@DEFAULT_SINK@"
 state_toggle="toggle"
 step_volume=5
+name_setting_step="volume_step_percent"
 limit_volume=100
 unit_percentage="%"
 marker_connected="${marker_circle_full}"
@@ -236,6 +237,12 @@ output_select () {
 }
 
 # main
+
+# volume step from i3-settings, the value above without it
+
+settings_current_read
+
+step_volume="${settings_current[${name_setting_step}]:-${step_volume}}"
 
 if [ "${option}" = "raise" ]
 then

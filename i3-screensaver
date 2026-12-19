@@ -14,12 +14,25 @@ then
 	source "${file_theme}"
 fi
 
-name_script_settings="i3-settings"
-option_settings_list="--list"
 name_setting_screensaver="screensaver"
-value_screensaver_turntable="turntable"
+value_screensaver_on="on"
+name_setting_folder="screensaver_folder"
+value_setting_preferences="preferences"
 name_program_turntable="studworx"
 option_program_turntable="--turntable"
+
+# turntable options by i3-settings name, a setting left at preferences passes nothing and studworx keeps its own preference
+
+declare -A options_turntable_setting=(
+	[screensaver_turn_seconds]="--turntable-turn-time"
+	[screensaver_axis]="--turntable-axis"
+	[screensaver_subfolders]="--turntable-folders"
+	[screensaver_order]="--turntable-order"
+	[screensaver_change_seconds]="--turntable-change"
+	[screensaver_screens]="--turntable-screens"
+	[screensaver_models]="--turntable-models"
+	[screensaver_frame_rate]="--turntable-frame-rate"
+)
 
 # version
 
@@ -46,7 +59,8 @@ do
 			echo -e "Options:"
 			echo
 			echo -e "Note:             Without an option, the screensaver starts, xss-lock runs it when the session is idle."
-			echo -e "                  The screensaver setting of ${name_script_settings} picks it, the StudWorx preferences pick the models."
+			echo -e "                  The screensaver settings of ${name_script_settings} turn it on or off and pick its folder, order and motion,"
+			echo -e "                  each one left at preferences follows the StudWorx turntable preferences."
 			echo
 			echo -e "-s, --start       [S]tart the screensaver until any input, nothing when it is off or StudWorx is missing."
 			echo
@@ -85,16 +99,26 @@ done
 
 # functions
 
-screensaver_setting_read () {
+turntable_arguments_list () {
 
-	# use to print the kept screensaver setting
+	# use to fill list_arguments_turntable with the folder and the options of the settings that are not left at preferences
 
-	"${directory_script}/${name_script_settings}" "${option_settings_list}" |
-	while read -r name_setting value_setting
+	local name_setting
+
+	list_arguments_turntable=( "${option_program_turntable}" )
+
+	if [ -n "${settings_current[${name_setting_folder}]}" ] &&
+	   [ "${settings_current[${name_setting_folder}]}" != "${value_setting_preferences}" ]
+	then
+		list_arguments_turntable+=( "${settings_current[${name_setting_folder}]}" )
+	fi
+
+	for name_setting in "${!options_turntable_setting[@]}"
 	do
-		if [ "${name_setting}" = "${name_setting_screensaver}" ]
+		if [ -n "${settings_current[${name_setting}]}" ] &&
+		   [ "${settings_current[${name_setting}]}" != "${value_setting_preferences}" ]
 		then
-			printf '%s\n' "${value_setting}"
+			list_arguments_turntable+=( "${options_turntable_setting[${name_setting}]}" "${settings_current[${name_setting}]}" )
 		fi
 	done
 
@@ -104,13 +128,17 @@ screensaver_setting_read () {
 
 if [ "${option}" = "start" ]
 then
-	if [ "$(screensaver_setting_read)" != "${value_screensaver_turntable}" ] ||
+	settings_current_read
+
+	if [ "${settings_current[${name_setting_screensaver}]}" != "${value_screensaver_on}" ] ||
 	   ! command -v "${name_program_turntable}" > "${sink}"
 	then
 		exit
 	fi
 
+	turntable_arguments_list
+
 	# exec keeps the process xss-lock stops on input and before locking
 
-	exec "${name_program_turntable}" "${option_program_turntable}" > "${sink}" 2>&1
+	exec "${name_program_turntable}" "${list_arguments_turntable[@]}" > "${sink}" 2>&1
 fi

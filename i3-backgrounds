@@ -35,6 +35,20 @@ list_options_display=(
 	zoom
 )
 
+value_image_solid="solid"
+display_default="fill"
+pattern_background_kept="${prefix_method}([a-z]+) '(.*)'"
+quote_escaped="'\\''"
+quote_single="'"
+format_list="%s %s\n"
+name_list_image="image"
+name_list_display="display"
+command_trash="gio"
+list_arguments_trash=(
+	trash
+	--force
+)
+
 # version
 
 version="2026-12-19"
@@ -57,9 +71,27 @@ do
 			option="restore"
 		;;
 
+		-i|--image)
+			option="image"
+			image_requested="${2}"
+
+			shift
+		;;
+
+		-d|--display)
+			option="display"
+			display_requested="${2,,}"
+
+			shift
+		;;
+
+		-l|--list)
+			option="list"
+		;;
+
 		-h|--help)
 			echo
-			echo -e "Usage: ./${script} -m | -r | -h"
+			echo -e "Usage: ./${script} -m | -r | -i [Path] | -d [Method] | -l | -h"
 			echo
 			echo -e "Options:"
 			echo
@@ -68,6 +100,12 @@ do
 			echo -e "-m, --menu        Open the background [m]enu to pick an image and its display method."
 			echo
 			echo -e "-r, --restore     [R]estore the last picked image, or without one a solid fill in the menu highlight colour."
+			echo
+			echo -e "-i, --image       Set the background [i]mage, ${value_image_solid} for the solid fill."
+			echo
+			echo -e "-d, --display     Set the [d]isplay method of the image: ${list_options_display[*]}"
+			echo
+			echo -e "-l, --list        [L]ist the image and its display method."
 			echo
 			echo -e "-h, --help        Show [h]elp and usage information."
 			echo
@@ -86,7 +124,7 @@ do
 
 		*)
 			echo
-			echo -e "Usage: ./${script} -m | -r | -h"
+			echo -e "Usage: ./${script} -m | -r | -i [Path] | -d [Method] | -l | -h"
 			echo
 			echo -e "Unknown option: '${script} ${1}':"
 			echo -e "Type './${script} -h' for help and usage information."
@@ -124,11 +162,136 @@ image_list () {
 
 }
 
+background_kept_read () {
+
+	# use to set image_kept and display_kept from the feh start file, the solid fill and the default method without one
+
+	local line_kept
+
+	image_kept="${value_image_solid}"
+	display_kept="${display_default}"
+
+	if [ ! -f "${file_background}" ]
+	then
+		return
+	fi
+
+	while IFS= read -r line_kept
+	do
+		if [[ "${line_kept}" =~ ${pattern_background_kept} ]]
+		then
+			display_kept="${BASH_REMATCH[1]}"
+			image_kept="${BASH_REMATCH[2]//"${quote_escaped}"/"${quote_single}"}"
+		fi
+	done < "${file_background}"
+
+}
+
+display_known () {
+
+	# use to test a display method against the list
+
+	local item_display
+
+	for item_display in "${list_options_display[@]}"
+	do
+		if [ "${item_display}" = "${1}" ]
+		then
+			return 0
+		fi
+	done
+
+	return 1
+
+}
+
+background_image_set () {
+
+	# use to show an image with a display method and keep both, the solid fill gives up the kept image
+
+	if [ "${1}" = "${value_image_solid}" ]
+	then
+		if [ -f "${file_background}" ]
+		then
+			"${command_trash}" "${list_arguments_trash[@]}" "${file_background}"
+		fi
+
+		background_draw
+
+		return
+	fi
+
+	feh "${prefix_method}${2}" "${1}"
+
+}
+
+# requested image and method check
+
+if [ "${option}" = "image" ] &&
+   [ "${image_requested}" != "${value_image_solid}" ] &&
+   [ ! -f "${image_requested}" ]
+then
+	echo
+	echo -e "Usage: ./${script} -i [Path | ${value_image_solid}]"
+	echo
+	echo -e "No image at: '${image_requested}':"
+	echo -e "Type './${script} -h' for help and usage information."
+	echo
+
+	exit 1
+fi
+
+if [ "${option}" = "display" ] &&
+   ! display_known "${display_requested}"
+then
+	echo
+	echo -e "Usage: ./${script} -d [${list_options_display[*]}]"
+	echo
+	echo -e "Unknown display method: '${display_requested}':"
+	echo -e "Type './${script} -h' for help and usage information."
+	echo
+
+	exit 1
+fi
+
 # main
 
 if [ "${option}" = "restore" ]
 then
 	background_draw
+
+	exit
+fi
+
+if [ "${option}" = "list" ] ||
+   [ "${option}" = "image" ] ||
+   [ "${option}" = "display" ]
+then
+	background_kept_read
+fi
+
+if [ "${option}" = "list" ]
+then
+	printf "${format_list}" "${name_list_image}" "${image_kept}" "${name_list_display}" "${display_kept}"
+
+	exit
+fi
+
+if [ "${option}" = "image" ]
+then
+	background_image_set "${image_requested}" "${display_kept}"
+
+	exit
+fi
+
+# a method waits for an image, the solid fill has none
+
+if [ "${option}" = "display" ]
+then
+	if [ "${image_kept}" != "${value_image_solid}" ]
+	then
+		background_image_set "${image_kept}" "${display_requested}"
+	fi
 
 	exit
 fi

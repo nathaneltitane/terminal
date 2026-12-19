@@ -16,7 +16,23 @@ fi
 
 # version
 
-version="2026-12-18"
+version="2026-12-19"
+
+# block registry in bar order, each name runs status_<name>
+
+list_blocks=(
+	host
+	time
+	date
+	battery
+	temperature
+	memory
+	network
+	bluetooth
+	volume
+	devices
+	media
+)
 
 # defaults
 
@@ -36,9 +52,21 @@ do
 			option="menu"
 		;;
 
+		-l|--list)
+			option="list"
+		;;
+
+		-b|--block)
+			option="block"
+			name_block_requested="${2,,}"
+			state_block_requested="${3,,}"
+
+			shift 2
+		;;
+
 		-h|--help)
 			echo
-			echo -e "Usage: ./${script} -f | -m | -h"
+			echo -e "Usage: ./${script} -f | -m | -l | -b [Block] [State] | -h"
 			echo
 			echo -e "Options:"
 			echo
@@ -48,6 +76,10 @@ do
 			echo -e "-f, --feed        [F]eed the status line to the bar."
 			echo
 			echo -e "-m, --menu        Open the block [m]enu to show or hide bar blocks."
+			echo
+			echo -e "-l, --list        [L]ist every bar block with its state, shown or hidden."
+			echo
+			echo -e "-b, --block       Set one bar [b]lock shown or hidden: ${list_blocks[*]}"
 			echo
 			echo -e "-h, --help        Show [h]elp and usage information."
 			echo
@@ -66,7 +98,7 @@ do
 
 		*)
 			echo
-			echo -e "Usage: ./${script} -f | -m | -h"
+			echo -e "Usage: ./${script} -f | -m | -l | -b [Block] [State] | -h"
 			echo
 			echo -e "Unknown option: '${script} ${1}':"
 			echo -e "Type './${script} -h' for help and usage information."
@@ -82,22 +114,6 @@ do
 
 done
 
-# block registry in bar order, each name runs status_<name>
-
-list_blocks=(
-	host
-	time
-	date
-	battery
-	temperature
-	memory
-	network
-	bluetooth
-	volume
-	devices
-	media
-)
-
 label_prompt="STATUS BLOCKS"
 prompt="${label_prompt}${separator}"
 prefix_function_block="status_"
@@ -105,6 +121,9 @@ directory_state="${HOME}/.local/state/i3"
 file_blocks_hidden="${directory_state}/status-hidden"
 marker_block_shown="${marker_circle_full}"
 marker_block_hidden="${marker_circle_empty}"
+state_block_shown="shown"
+state_block_hidden="hidden"
+format_block_state="%s %s\n"
 format_block_row="%s %s\n"
 format_line='%s\n'
 
@@ -137,6 +156,26 @@ unit_percentage="%"
 unit_temperature="°C"
 date_format="%m-%d-%Y"
 time_format="%r"
+
+# bar formats by i3-settings value, an unknown or missing value keeps the format above
+
+format_time_settings="%y"
+name_setting_time="bar_time"
+name_setting_date="bar_date"
+name_setting_temperature="bar_temperature"
+value_temperature_detailed="detailed"
+
+declare -A formats_time=(
+	[12-hour]="%r"
+	[24-hour]="%T"
+)
+
+declare -A formats_date=(
+	[month-day-year]="%m-%d-%Y"
+	[day-month-year]="%d-%m-%Y"
+	[year-month-day]="%F"
+)
+
 hostname_android="Android"
 hostname_default="localhost"
 user_default="termux"
@@ -198,8 +237,24 @@ label_address="IP"
 label_disconnected="Network: Disconnected"
 label_volume="VOLUME"
 count_dots_level=4
+
+# widths of changing numbers so blocks after them keep their place, values filled with leading zeros
+# whole percentages up to 100, two decimal percentages and temperatures up to 100.00, memory sizes take the width of their total
+
+declare -A widths_value=(
+	[percentage]=3
+	[percentage_decimal]=6
+	[temperature]=6
+	[octet]=3
+)
+
+pattern_address_ipv4="^[0-9]{1,3}(\.[0-9]{1,3}){3}$"
+delimiter_octet="."
+
+digit_fill="0"
+sign_value_negative="-"
 label_media="MEDIA"
-label_muted="MUTED"
+digit_muted="-"
 label_bluetooth="BLUETOOTH"
 sink_default="@DEFAULT_SINK@"
 line_muted="Mute: yes"
@@ -285,6 +340,64 @@ list_units=(
 	GB
 	TB
 )
+
+value_width_pad () {
+
+	# use to print a value filled with leading zeros to a width, a sign kept in front
+
+	local width_value="${1}"
+	local value="${2}"
+	local sign_value=""
+
+	if [[ "${value}" == "${sign_value_negative}"* ]]
+	then
+		sign_value="${sign_value_negative}"
+		value="${value#"${sign_value_negative}"}"
+	fi
+
+	while (( ${#sign_value} + ${#value} < width_value ))
+	do
+		value="${digit_fill}${value}"
+	done
+
+	printf '%s%s' "${sign_value}" "${value}"
+
+}
+
+address_pad () {
+
+	# use to print an ipv4 address with every octet filled to three digits, other addresses as they are
+
+	local item_octet
+	local text_address=""
+
+	local -a list_octets
+
+	if [[ ! "${1}" =~ ${pattern_address_ipv4} ]]
+	then
+		printf '%s' "${1}"
+
+		return
+	fi
+
+	IFS="${delimiter_octet}" read -r -a list_octets <<< "${1}"
+
+	for item_octet in "${list_octets[@]}"
+	do
+		text_address+="${text_address:+${delimiter_octet}}$(value_pad octet "${item_octet}")"
+	done
+
+	printf '%s' "${text_address}"
+
+}
+
+value_pad () {
+
+	# use to print a value filled to the width of its kind
+
+	value_width_pad "${widths_value[${1}]}" "${2}"
+
+}
 
 decimal_calculate () {
 
@@ -535,7 +648,7 @@ status_battery () {
 
 		capacity_battery=$(system_event_parse "${file_capacity}" "${directory_power_supply}")
 
-		status+="${label_battery} ${capacity_battery}${unit_percentage}${separator}"
+		status+="${label_battery} $(value_pad percentage "${capacity_battery}")${unit_percentage}${separator}"
 
 		# laptops report no battery temperature
 
@@ -544,7 +657,7 @@ status_battery () {
 			temperature_battery=$(system_event_parse "${file_temperature}" "${directory_power_supply}")
 			temperature_battery=$(decimal_calculate "${temperature_battery}" "${factor_temperature_battery}")
 
-			status+="${label_temperature} ${temperature_battery}${unit_temperature}${separator}"
+			status+="${label_temperature} $(value_pad temperature "${temperature_battery}")${unit_temperature}${separator}"
 		fi
 	done
 
@@ -804,7 +917,7 @@ status_temperature_gpu () {
 
 		if [ -n "${temperature_gpu}" ]
 		then
-			status+="${label_gpu}${number_card} ${temperature_gpu}${unit_temperature}${separator}"
+			status+="${label_gpu}${number_card} $(value_pad temperature "${temperature_gpu}")${unit_temperature}${separator}"
 		fi
 	done
 
@@ -855,6 +968,66 @@ temperature_cpu_package_read () {
 
 }
 
+temperature_cpu_parts_read () {
+
+	# use to print the label and millidegrees of every other labelled sensor of a cpu monitor in sensor order, the cores of intel coretemp and the dies of amd k10temp
+	# labels lose their spaces and go to caps, Core 0 shows as CORE0
+
+	local directory_monitor="${1}"
+	local path_input
+	local path_label
+	local label_sensor
+	local item_label
+	local number_sensor
+	local value_temperature
+	local state_package
+
+	local -a lines_parts=()
+
+	for path_input in "${directory_monitor}/${prefix_sensor_temperature}"*"${suffix_sensor_input}"
+	do
+		path_label="${path_input%"${suffix_sensor_input}"}${suffix_sensor_label}"
+
+		if [ ! -f "${path_input}" ] ||
+		   [ ! -f "${path_label}" ]
+		then
+			continue
+		fi
+
+		read -r label_sensor < "${path_label}"
+
+		state_package=0
+
+		for item_label in "${list_labels_sensor_cpu[@]}"
+		do
+			if [[ "${label_sensor}" == "${item_label}"* ]]
+			then
+				state_package=1
+			fi
+		done
+
+		number_sensor="${path_input##*/${prefix_sensor_temperature}}"
+		number_sensor="${number_sensor%"${suffix_sensor_input}"}"
+
+		if [ "${state_package}" -eq 1 ] ||
+		   [[ ! "${number_sensor}" =~ ^[0-9]+$ ]] ||
+		   ! read -r value_temperature < "${path_input}" 2> "${sink}"
+		then
+			continue
+		fi
+
+		label_sensor="${label_sensor// /}"
+
+		lines_parts[number_sensor]="${label_sensor^^} ${value_temperature}"
+	done
+
+	if [ "${#lines_parts[@]}" -gt 0 ]
+	then
+		printf "${format_line}" "${lines_parts[@]}"
+	fi
+
+}
+
 temperature_cpu_zones_list () {
 
 	# use to fill the caller's temperatures_cpu from the thermal zones whose type names the cpu, zones in number order until the first gap
@@ -895,7 +1068,7 @@ temperature_cpu_zones_list () {
 
 status_temperature () {
 
-	# use to show the package temperature of every cpu, then every gpu card with a reading
+	# use to show the package temperature of every cpu, with its cores when detailed, then every gpu card with a reading
 	# package sensors are found by label on every hardware monitor, without one the thermal zones whose type names the cpu stand in
 
 	local path_monitor
@@ -906,8 +1079,13 @@ status_temperature () {
 	local index_cpu=0
 	local value_temperature
 
+	local line_part
+	local label_part
+	local value_part
+
 	local -a list_monitors
 	local -a temperatures_cpu
+	local -a monitors_cpu
 
 	# monitors in number order, a plain listing puts hwmon10 before hwmon2
 
@@ -938,6 +1116,7 @@ status_temperature () {
 		fi
 
 		temperatures_cpu[number_cpu]="${value_temperature}"
+		monitors_cpu[number_cpu]="${list_monitors[number_monitor]}"
 
 		index_cpu=$(( number_cpu + 1 ))
 	done
@@ -951,10 +1130,30 @@ status_temperature () {
 	do
 		value_temperature=$(decimal_calculate "${temperatures_cpu[number_cpu]}" "${factor_temperature_cpu}")
 
-		if [ -n "${value_temperature}" ]
+		if [ -z "${value_temperature}" ]
 		then
-			status+="${label_cpu}${number_cpu} ${value_temperature}${unit_temperature}${separator}"
+			continue
 		fi
+
+		status+="${label_cpu}${number_cpu} $(value_pad temperature "${value_temperature}")${unit_temperature}"
+
+		# detailed adds the cores or dies of the package, thermal zones have none
+
+		if [ "${state_temperature_detailed}" -eq 1 ] &&
+		   [ -n "${monitors_cpu[number_cpu]}" ]
+		then
+			while read -r label_part value_part
+			do
+				value_part=$(decimal_calculate "${value_part}" "${factor_temperature_cpu}")
+
+				if [ -n "${value_part}" ]
+				then
+					status+="${joiner}${label_part} $(value_pad temperature "${value_part}")${unit_temperature}"
+				fi
+			done < <(temperature_cpu_parts_read "${monitors_cpu[number_cpu]}")
+		fi
+
+		status+="${separator}"
 	done
 
 	status_temperature_gpu
@@ -980,6 +1179,9 @@ status_memory () {
 	local memory_used_node
 	local percentage_available
 	local percentage_used
+	local memory_total_shown
+	local memory_used_shown
+	local memory_available_shown
 
 	local -a list_nodes
 	local -a totals_node
@@ -1066,9 +1268,16 @@ status_memory () {
 		percentage_available=$(decimal_calculate "$(( memory_available_node * factor_percentage ))" "${memory_total_node}")
 		percentage_used=$(decimal_calculate "$(( memory_used_node * factor_percentage ))" "${memory_total_node}")
 
-		status+="${joiner}${label_memory_system}${number_node} $(memory_convert "${memory_total_node}" "${unit_memory_source}" "${unit_memory_target}")${unit_memory_target}${joiner}"
-		status+="${label_memory_used} $(memory_convert "${memory_used_node}" "${unit_memory_source}" "${unit_memory_target}")${unit_memory_target} [ ${percentage_used}${unit_percentage} ]${joiner}"
-		status+="${label_memory_available} $(memory_convert "${memory_available_node}" "${unit_memory_source}" "${unit_memory_target}")${unit_memory_target} [ ${percentage_available}${unit_percentage} ]"
+		# used and free in the width of the total, which does not change
+
+		memory_total_shown=$(memory_convert "${memory_total_node}" "${unit_memory_source}" "${unit_memory_target}")
+
+		memory_used_shown="$(value_width_pad "${#memory_total_shown}" "$(memory_convert "${memory_used_node}" "${unit_memory_source}" "${unit_memory_target}")")"
+		memory_available_shown="$(value_width_pad "${#memory_total_shown}" "$(memory_convert "${memory_available_node}" "${unit_memory_source}" "${unit_memory_target}")")"
+
+		status+="${joiner}${label_memory_system}${number_node} ${memory_total_shown}${unit_memory_target}${joiner}"
+		status+="${label_memory_used} ${memory_used_shown}${unit_memory_target} [ $(value_pad percentage_decimal "${percentage_used}")${unit_percentage} ]${joiner}"
+		status+="${label_memory_available} ${memory_available_shown}${unit_memory_target} [ $(value_pad percentage_decimal "${percentage_available}")${unit_percentage} ]"
 	done
 
 	memory_video_format
@@ -1129,12 +1338,12 @@ memory_video_format () {
 		percentage_free=$(decimal_calculate "$(( memory_free_bytes * factor_percentage ))" "${memory_total_bytes}")
 
 		memory_total_shown=$(memory_convert "$(( memory_total_bytes / factor_memory ))" "${unit_memory_source}" "${unit_memory_target}")
-		memory_used_shown=$(memory_convert "$(( memory_used_bytes / factor_memory ))" "${unit_memory_source}" "${unit_memory_target}")
-		memory_free_shown=$(memory_convert "$(( memory_free_bytes / factor_memory ))" "${unit_memory_source}" "${unit_memory_target}")
+		memory_used_shown="$(value_width_pad "${#memory_total_shown}" "$(memory_convert "$(( memory_used_bytes / factor_memory ))" "${unit_memory_source}" "${unit_memory_target}")")"
+		memory_free_shown="$(value_width_pad "${#memory_total_shown}" "$(memory_convert "$(( memory_free_bytes / factor_memory ))" "${unit_memory_source}" "${unit_memory_target}")")"
 
 		status+="${joiner}${label_memory_video}${number_card} ${memory_total_shown}${unit_memory_target}${joiner}"
-		status+="${label_memory_used} ${memory_used_shown}${unit_memory_target} [ ${percentage_used}${unit_percentage} ]${joiner}"
-		status+="${label_memory_available} ${memory_free_shown}${unit_memory_target} [ ${percentage_free}${unit_percentage} ]"
+		status+="${label_memory_used} ${memory_used_shown}${unit_memory_target} [ $(value_pad percentage_decimal "${percentage_used}")${unit_percentage} ]${joiner}"
+		status+="${label_memory_available} ${memory_free_shown}${unit_memory_target} [ $(value_pad percentage_decimal "${percentage_free}")${unit_percentage} ]"
 	done
 
 }
@@ -1224,8 +1433,8 @@ status_network () {
 		device_interface_network="${device_interface_network^^}"
 
 		status+="${label_interface} ${device_interface_network}${joiner}"
-		status+="${label_gateway} ${gateway_interface_network}${joiner}"
-		status+="${label_address} ${address_interface_network}"
+		status+="${label_gateway} $(address_pad "${gateway_interface_network}")${joiner}"
+		status+="${label_address} $(address_pad "${address_interface_network}")"
 
 		text_wireless="$(network_wireless_format)"
 
@@ -1356,6 +1565,7 @@ status_volume () {
 	local line_mute
 	local item_field
 	local volume_current
+	local text_muted
 
 	local -a list_fields
 
@@ -1368,7 +1578,11 @@ status_volume () {
 
 	if [ "${line_mute}" = "${line_muted}" ]
 	then
-		status+="${label_volume} ${label_muted}${separator}"
+		# muted keeps the width of a volume, a dash in every digit position and every dot empty
+
+		printf -v text_muted "%${widths_value[percentage]}s" ""
+
+		status+="${label_volume} ${text_muted// /${digit_muted}}${unit_percentage} $(dots_percentage_format 0)${separator}"
 
 		return
 	fi
@@ -1388,7 +1602,7 @@ status_volume () {
 
 	if [ -n "${volume_current}" ]
 	then
-		status+="${label_volume} ${volume_current} $(dots_percentage_format "${volume_current%"${unit_percentage}"}")${separator}"
+		status+="${label_volume} $(value_pad percentage "${volume_current%"${unit_percentage}"}")${unit_percentage} $(dots_percentage_format "${volume_current%"${unit_percentage}"}")${separator}"
 	fi
 
 }
@@ -1694,6 +1908,101 @@ block_toggle () {
 
 }
 
+block_known () {
+
+	# use to test a block name against the registry
+
+	local item_block
+
+	for item_block in "${list_blocks[@]}"
+	do
+		if [ "${item_block}" = "${1}" ]
+		then
+			return 0
+		fi
+	done
+
+	return 1
+
+}
+
+block_state_set () {
+
+	# use to set one block shown or hidden, a block already in that state is left as it is
+
+	if { [ "${2}" = "${state_block_hidden}" ] && ! block_hidden_check "${1}"; } ||
+	   { [ "${2}" = "${state_block_shown}" ] && block_hidden_check "${1}"; }
+	then
+		block_toggle "${1}"
+	fi
+
+}
+
+blocks_list () {
+
+	# use to print every block with its state
+
+	local item_block
+	local state_block
+
+	for item_block in "${list_blocks[@]}"
+	do
+		state_block="${state_block_shown}"
+
+		if block_hidden_check "${item_block}"
+		then
+			state_block="${state_block_hidden}"
+		fi
+
+		printf "${format_block_state}" "${item_block}" "${state_block}"
+	done
+
+}
+
+settings_changed_check () {
+
+	# use to test the kept settings file for a change since the last read, an i3 reload leaves the bar running
+
+	local time_settings_now
+
+	time_settings_now="$(stat --format="${format_time_settings}" "${file_settings_saved}" 2> "${sink}")"
+
+	if [ "${time_settings_now}" = "${time_settings_read}" ]
+	then
+		return 1
+	fi
+
+	time_settings_read="${time_settings_now}"
+
+}
+
+settings_bar_read () {
+
+	# use to take the time, date and temperature formats from i3-settings, the formats above for values it does not have
+
+	settings_current_read
+
+	time_format="${time_format_fallback}"
+	date_format="${date_format_fallback}"
+	state_temperature_detailed=0
+
+	if [ -n "${formats_time[${settings_current[${name_setting_time}]}]}" ]
+	then
+		time_format="${formats_time[${settings_current[${name_setting_time}]}]}"
+	fi
+
+	if [ -n "${formats_date[${settings_current[${name_setting_date}]}]}" ]
+	then
+		date_format="${formats_date[${settings_current[${name_setting_date}]}]}"
+	fi
+
+	if [ "${settings_current[${name_setting_temperature}]}" = "${value_temperature_detailed}" ]
+	then
+		state_temperature_detailed=1
+	fi
+
+}
+
 block_menu_show () {
 
 	# use to show or hide bar blocks until the menu is closed
@@ -1754,6 +2063,11 @@ status_feed () {
 
 	while :
 	do
+		if settings_changed_check
+		then
+			settings_bar_read
+		fi
+
 		blocks_hidden_read
 
 		for item_block in "${list_blocks[@]}"
@@ -1791,11 +2105,46 @@ path_playerctl="$(command -v "${name_playerctl}")"
 
 state_ticker_media=1
 
+# package temperatures only unless the settings ask for the cores
+
+state_temperature_detailed=0
+
 # main
+
+# block and state check against the registry
+
+if [ "${option}" = "block" ] &&
+   { ! block_known "${name_block_requested}" ||
+     { [ "${state_block_requested}" != "${state_block_shown}" ] && [ "${state_block_requested}" != "${state_block_hidden}" ]; }; }
+then
+	echo
+	echo -e "Usage: ./${script} -b [${list_blocks[*]}] [${state_block_shown} ${state_block_hidden}]"
+	echo
+	echo -e "Unknown block or state: '${name_block_requested} ${state_block_requested}':"
+	echo -e "Type './${script} -h' for help and usage information."
+	echo
+
+	exit 1
+fi
 
 if [ "${option}" = "menu" ]
 then
 	block_menu_show
+
+elif [ "${option}" = "list" ]
+then
+	blocks_hidden_read
+
+	blocks_list
+
+elif [ "${option}" = "block" ]
+then
+	blocks_hidden_read
+
+	block_state_set "${name_block_requested}" "${state_block_requested}"
 else
+	time_format_fallback="${time_format}"
+	date_format_fallback="${date_format}"
+
 	status_feed
 fi

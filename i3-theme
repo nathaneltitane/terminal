@@ -128,6 +128,9 @@ file_color_scheme="${HOME}/.local/state/i3/color-scheme"
 # interface colours handed to i3 as x resources
 
 name_resources="xrdb"
+name_script_settings="i3-settings"
+option_settings_list="--list"
+file_settings_saved="${HOME}/.local/state/i3/settings"
 format_resource="i3.color.%s: %s\n"
 
 # terminal stays black in every scheme, its palette is made for a dark background
@@ -671,6 +674,26 @@ menu_lines_calculate () {
 	fi
 
 	lines="${count_lines}"
+
+}
+
+settings_current_read () {
+
+	# use to fill settings_current with every i3-settings value by name, empty without i3-settings so callers keep their own values
+
+	local line_setting
+
+	declare -gA settings_current=()
+
+	if [ ! -x "${directory_script}/${name_script_settings}" ]
+	then
+		return
+	fi
+
+	while IFS= read -r line_setting
+	do
+		settings_current[${line_setting%% *}]="${line_setting#* }"
+	done < <("${directory_script}/${name_script_settings}" "${option_settings_list}" 2> "${sink}")
 
 }
 
