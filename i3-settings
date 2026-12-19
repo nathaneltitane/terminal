@@ -17,6 +17,7 @@ fi
 version="2026-12-18"
 
 # settings registry, one entry per i3 setting in menu order, read by the menus, the options, the checks and the i3 configuration fallbacks
+# lowercase throughout, the menus show groups, labels and values in caps and turn picked or typed text back to lowercase
 # group, label, choices joined by the choice separator, typed value pattern, default and the command that applies it to open windows
 
 separator_choices="|"
@@ -46,51 +47,51 @@ list_settings=(
 )
 
 declare -A groups_setting=(
-	[gaps_inner]="GAPS"
-	[gaps_outer]="GAPS"
-	[gaps_smart]="GAPS"
-	[border_tiled]="BORDERS"
-	[border_floating]="BORDERS"
-	[borders_edge_hidden]="BORDERS"
-	[title_align]="WINDOWS"
-	[floating_size_minimum]="WINDOWS"
-	[floating_size_maximum]="WINDOWS"
-	[focus_follows_mouse]="FOCUS"
-	[mouse_warping]="FOCUS"
-	[focus_wrapping]="FOCUS"
-	[focus_activation]="FOCUS"
-	[workspace_back_forth]="FOCUS"
-	[workspace_layout]="LAYOUT"
-	[fullscreen_popup]="FULLSCREEN"
-	[bar_mode]="BAR"
-	[bar_position]="BAR"
-	[bar_workspace_buttons]="BAR"
-	[bar_mode_indicator]="BAR"
-	[font_size]="APPEARANCE"
+	[gaps_inner]="gaps"
+	[gaps_outer]="gaps"
+	[gaps_smart]="gaps"
+	[border_tiled]="borders"
+	[border_floating]="borders"
+	[borders_edge_hidden]="borders"
+	[title_align]="windows"
+	[floating_size_minimum]="windows"
+	[floating_size_maximum]="windows"
+	[focus_follows_mouse]="focus"
+	[mouse_warping]="focus"
+	[focus_wrapping]="focus"
+	[focus_activation]="focus"
+	[workspace_back_forth]="focus"
+	[workspace_layout]="layout"
+	[fullscreen_popup]="fullscreen"
+	[bar_mode]="bar"
+	[bar_position]="bar"
+	[bar_workspace_buttons]="bar"
+	[bar_mode_indicator]="bar"
+	[font_size]="appearance"
 )
 
 declare -A labels_setting=(
-	[gaps_inner]="INNER GAPS"
-	[gaps_outer]="OUTER GAPS"
-	[gaps_smart]="SMART GAPS"
-	[border_tiled]="TILED BORDER"
-	[border_floating]="FLOATING BORDER"
-	[borders_edge_hidden]="HIDDEN EDGE BORDERS"
-	[title_align]="TITLE ALIGNMENT"
-	[floating_size_minimum]="FLOATING MINIMUM SIZE"
-	[floating_size_maximum]="FLOATING MAXIMUM SIZE"
-	[focus_follows_mouse]="FOCUS FOLLOWS MOUSE"
-	[mouse_warping]="MOUSE WARPING"
-	[focus_wrapping]="FOCUS WRAPPING"
-	[focus_activation]="FOCUS ON ACTIVATION"
-	[workspace_back_forth]="WORKSPACE BACK AND FORTH"
-	[workspace_layout]="WORKSPACE LAYOUT"
-	[fullscreen_popup]="POPUPS IN FULLSCREEN"
-	[bar_mode]="BAR MODE"
-	[bar_position]="BAR POSITION"
-	[bar_workspace_buttons]="BAR WORKSPACE BUTTONS"
-	[bar_mode_indicator]="BAR MODE INDICATOR"
-	[font_size]="FONT SIZE"
+	[gaps_inner]="inner gaps"
+	[gaps_outer]="outer gaps"
+	[gaps_smart]="smart gaps"
+	[border_tiled]="tiled border"
+	[border_floating]="floating border"
+	[borders_edge_hidden]="hidden edge borders"
+	[title_align]="title alignment"
+	[floating_size_minimum]="floating minimum size"
+	[floating_size_maximum]="floating maximum size"
+	[focus_follows_mouse]="focus follows mouse"
+	[mouse_warping]="mouse warping"
+	[focus_wrapping]="focus wrapping"
+	[focus_activation]="focus on activation"
+	[workspace_back_forth]="workspace back and forth"
+	[workspace_layout]="workspace layout"
+	[fullscreen_popup]="popups in fullscreen"
+	[bar_mode]="bar mode"
+	[bar_position]="bar position"
+	[bar_workspace_buttons]="bar workspace buttons"
+	[bar_mode_indicator]="bar mode indicator"
+	[font_size]="font size"
 )
 
 declare -A choices_setting=(
@@ -176,8 +177,8 @@ do
 
 		-s|--set)
 			option="set"
-			name_setting_requested="${2}"
-			value_setting_requested="${3}"
+			name_setting_requested="${2,,}"
+			value_setting_requested="${3,,}"
 
 			shift 2
 		;;
@@ -251,8 +252,8 @@ done
 label_prompt="SETTINGS"
 label_reset="[ Reset All ]"
 label_prompt_reset="RESET ALL SETTINGS?"
-label_color_scheme="COLOR SCHEME"
-group_color_scheme="APPEARANCE"
+label_color_scheme="color scheme"
+group_color_scheme="appearance"
 marker_value_current="${marker_circle_full}"
 marker_value_other="${marker_circle_empty}"
 format_row_value="%s %s"
@@ -509,7 +510,7 @@ setting_row_format () {
 
 	# use to print one group menu row, label then value
 
-	printf "${format_row_setting}" "${width_labels}" "${labels_setting[${1}]}" "${values_setting[${1}]}"
+	printf "${format_row_setting}" "${width_labels}" "${labels_setting[${1}]^^}" "${values_setting[${1}]^^}"
 
 }
 
@@ -517,7 +518,7 @@ color_scheme_row_format () {
 
 	# use to print the colour scheme row of its group
 
-	printf "${format_row_setting}" "${width_labels}" "${label_color_scheme}" "${color_scheme}"
+	printf "${format_row_setting}" "${width_labels}" "${label_color_scheme^^}" "${color_scheme^^}"
 
 }
 
@@ -534,7 +535,7 @@ value_row_format () {
 		marker_row="${marker_value_current}"
 	fi
 
-	printf "${format_row_value}" "${marker_row}" "${value_setting}"
+	printf "${format_row_value}" "${marker_row}" "${value_setting^^}"
 
 }
 
@@ -545,10 +546,11 @@ value_menu_show () {
 	local name_setting="${1}"
 	local item_choice
 	local selection
+	local value_selection
 
 	setting_choices_list "${name_setting}"
 
-	prompt="${label_prompt}${separator}${groups_setting[${name_setting}]}${separator}${labels_setting[${name_setting}]}${separator}"
+	prompt="${label_prompt}${separator}${groups_setting[${name_setting}]^^}${separator}${labels_setting[${name_setting}]^^}${separator}"
 
 	selection="$(
 		for item_choice in "${list_choices[@]}"
@@ -562,17 +564,19 @@ value_menu_show () {
 		return
 	fi
 
+	value_selection="${selection,,}"
+
 	for item_choice in "${list_choices[@]}"
 	do
 		if [ "${selection}" = "$(value_row_format "${name_setting}" "${item_choice}")" ]
 		then
-			selection="${item_choice}"
+			value_selection="${item_choice}"
 		fi
 	done
 
-	if setting_value_valid "${name_setting}" "${selection}"
+	if setting_value_valid "${name_setting}" "${value_selection}"
 	then
-		setting_set "${name_setting}" "${selection}"
+		setting_set "${name_setting}" "${value_selection}"
 	fi
 
 }
@@ -588,7 +592,7 @@ group_menu_show () {
 
 	while :
 	do
-		prompt="${label_prompt}${separator}${name_group}${separator}"
+		prompt="${label_prompt}${separator}${name_group^^}${separator}"
 
 		selection="$(
 			{
@@ -659,7 +663,7 @@ settings_menu_show () {
 
 		selection="$(
 			{
-				printf "${format_line}" "${list_groups[@]}"
+				printf "${format_line}" "${list_groups[@]^^}"
 
 				options_show "${label_reset}"
 			} | menu_show
@@ -684,7 +688,7 @@ settings_menu_show () {
 
 		for item_group in "${list_groups[@]}"
 		do
-			if [ "${selection}" = "${item_group}" ]
+			if [ "${selection}" = "${item_group^^}" ]
 			then
 				name_group_picked="${item_group}"
 			fi
