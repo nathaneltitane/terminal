@@ -93,9 +93,9 @@ list_blocks=(
 	memory_information
 	network_information
 	wifi
-	volume
 	media
 	bluetooth
+	volume
 )
 
 label_prompt="STATUS BLOCKS"
@@ -165,6 +165,29 @@ line_muted="Mute: yes"
 marker_active="yes"
 marker_device="Device"
 filter_connected="Connected"
+name_btmgmt="btmgmt"
+name_script_terminal="script"
+file_typescript_discarded="/dev/null"
+format_command_quality_bluetooth="sudo --non-interactive %s --timeout %s conn-info -t %s %s"
+timeout_quality_bluetooth_seconds=2
+interval_quality_bluetooth_seconds=10
+factor_quality_rssi=5
+percentage_quality_full=100
+power_transmit_unknown_decibels=127
+pattern_address_bluetooth="^([0-9A-F]{2}:){5}[0-9A-F]{2}$"
+pattern_connection_information="RSSI (-?[0-9]+)[[:space:]]+TX power (-?[0-9]+)[[:space:]]+maximum TX power (-?[0-9]+)"
+time_quality_bluetooth_read_seconds=""
+directory_runtime="${XDG_RUNTIME_DIR:-/tmp}"
+file_quality_bluetooth="${directory_runtime}/i3-status-bluetooth-quality"
+separator_quality_bluetooth=" "
+id_reader_quality_bluetooth=""
+
+list_types_address_bluetooth=(
+	bredr
+	le_public
+	le_random
+)
+
 
 list_units=(
 	KB
@@ -736,18 +759,134 @@ status_media () {
 
 }
 
-status_bluetooth () {
+bluetooth_quality_read () {
 
-	# use to show connected devices
+	# use to print the link quality percentage of one connected device, nothing without a reading
+	# btmgmt needs root and prints only to a terminal, rssi is relative to the controller golden range and 0 inside it
+	# each decibel below the range takes factor_quality_rssi, a link at maximum transmit power reads high at most
+
+	local address_device="${1}"
+	local item_type_address
+	local text_command
+	local text_connection
+	local rssi_decibels
+	local power_transmit_decibels
+	local power_transmit_maximum_decibels
+	local percentage_quality
+
+	if [ -z "${path_btmgmt}" ] ||
+	   [ -z "${path_script_terminal}" ] ||
+	   [[ ! "${address_device}" =~ ${pattern_address_bluetooth} ]]
+	then
+		return
+	fi
+
+	for item_type_address in "${list_types_address_bluetooth[@]}"
+	do
+		printf -v text_command "${format_command_quality_bluetooth}" "${name_btmgmt}" "${timeout_quality_bluetooth_seconds}" "${item_type_address}" "${address_device}"
+
+		text_connection="$("${name_script_terminal}" --quiet --command "${text_command}" "${file_typescript_discarded}" < "${file_typescript_discarded}" 2> "${sink}")"
+
+		if [[ "${text_connection}" =~ ${pattern_connection_information} ]]
+		then
+			rssi_decibels="${BASH_REMATCH[1]}"
+			power_transmit_decibels="${BASH_REMATCH[2]}"
+			power_transmit_maximum_decibels="${BASH_REMATCH[3]}"
+
+			percentage_quality=$(( percentage_quality_full + rssi_decibels * factor_quality_rssi ))
+
+			if [ "${percentage_quality}" -gt "${percentage_quality_full}" ]
+			then
+				percentage_quality="${percentage_quality_full}"
+			fi
+
+			if [ "${percentage_quality}" -lt 0 ]
+			then
+				percentage_quality=0
+			fi
+
+			if [ "${power_transmit_decibels}" -ne "${power_transmit_unknown_decibels}" ] &&
+			   [ "${power_transmit_decibels}" -ge "${power_transmit_maximum_decibels}" ] &&
+			   [ "${percentage_quality}" -gt "${level_signal_high}" ]
+			then
+				percentage_quality="${level_signal_high}"
+			fi
+
+			printf '%s' "${percentage_quality}"
+
+			return
+		fi
+	done
+
+}
+
+bluetooth_quality_refresh () {
+
+	# use to read the link quality of every connected device in the background, the bar never waits for btmgmt
+	# lines of address and percentage are written whole to the quality file, the last reading stays until the next one
 
 	local line_device
-	local name_device
+	local address_device
+	local percentage_quality
 
 	local -a list_devices
+
+	mapfile -t list_devices < <(bluetoothctl devices "${filter_connected}" 2> "${sink}")
+
+	for line_device in "${list_devices[@]}"
+	do
+		if [[ "${line_device}" == "${marker_device} "* ]]
+		then
+			line_device="${line_device#${marker_device} }"
+			address_device="${line_device%% *}"
+			percentage_quality="$(bluetooth_quality_read "${address_device}")"
+
+			if [ -n "${percentage_quality}" ]
+			then
+				printf '%s%s%s\n' "${address_device}" "${separator_quality_bluetooth}" "${percentage_quality}"
+			fi
+		fi
+	done > "${file_quality_bluetooth}.${BASHPID}"
+
+	mv --force "${file_quality_bluetooth}.${BASHPID}" "${file_quality_bluetooth}"
+
+}
+
+status_bluetooth () {
+
+	# use to show connected devices with their link quality, read again in the background every interval_quality_bluetooth_seconds
+
+	local line_device
+	local line_quality
+	local name_device
+	local address_device
+	local percentage_quality
+
+	local -a list_devices
+	local -A percentages_quality_bluetooth=()
 
 	if [ -z "${path_bluetoothctl}" ]
 	then
 		return
+	fi
+
+	if { [ -z "${time_quality_bluetooth_read_seconds}" ] ||
+	     (( SECONDS - time_quality_bluetooth_read_seconds >= interval_quality_bluetooth_seconds )); } &&
+	   ! { [ -n "${id_reader_quality_bluetooth}" ] && kill -0 "${id_reader_quality_bluetooth}" 2> "${sink}"; }
+	then
+		time_quality_bluetooth_read_seconds="${SECONDS}"
+
+		bluetooth_quality_refresh > "${sink}" &
+
+		id_reader_quality_bluetooth="${!}"
+	fi
+
+	if [ -f "${file_quality_bluetooth}" ]
+	then
+		while IFS= read -r line_quality
+		do
+			percentages_quality_bluetooth[${line_quality%%"${separator_quality_bluetooth}"*}]="${line_quality#*"${separator_quality_bluetooth}"}"
+		done < "${file_quality_bluetooth}"
 	fi
 
 	mapfile -t list_devices < <(bluetoothctl devices "${filter_connected}" 2> "${sink}")
@@ -757,9 +896,16 @@ status_bluetooth () {
 		if [[ "${line_device}" == "${marker_device} "* ]]
 		then
 			line_device="${line_device#${marker_device} }"
+			address_device="${line_device%% *}"
 			name_device="${line_device#* }"
+			percentage_quality="${percentages_quality_bluetooth[${address_device}]}"
 
-			status+="${label_bluetooth} ${name_device}${separator}"
+			if [ -n "${percentage_quality}" ]
+			then
+				status+="${label_bluetooth} ${name_device} $(signal_bars "${percentage_quality}")${separator}"
+			else
+				status+="${label_bluetooth} ${name_device}${separator}"
+			fi
 		fi
 	done
 
@@ -930,6 +1076,8 @@ status_feed () {
 path_pactl="$(command -v pactl)"
 path_nmcli="$(command -v nmcli)"
 path_bluetoothctl="$(command -v bluetoothctl)"
+path_btmgmt="$(command -v "${name_btmgmt}")"
+path_script_terminal="$(command -v "${name_script_terminal}")"
 path_playerctl="$(command -v "${name_playerctl}")"
 
 # main
