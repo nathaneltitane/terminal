@@ -41,7 +41,7 @@ set $execute exec --no-startup-id
 
 set $browser konqueror
 
-set $image "${HOME}"/.dextop/dextop-grey.svg
+set $image "${HOME}"/.dextop/logo-dextop-grey.png
 
 set $launcher i3-launch --applications
 
