@@ -157,6 +157,7 @@ label_gateway="GATEWAY"
 label_address="IP"
 label_disconnected="Network: Disconnected"
 label_volume="VOLUME"
+count_dots_level=4
 label_media="MEDIA"
 label_muted="MUTED"
 label_bluetooth="BLUETOOTH"
@@ -645,6 +646,41 @@ status_network_information () {
 	fi
 }
 
+dots_percentage_format () {
+
+	# use to draw a percentage as count_dots_level dots, each full dot one equal share rounded up, nothing for a value that is not a number
+
+	local percentage="${1}"
+	local count_dots_full
+	local index_dot
+	local text_dots
+
+	if [[ ! "${percentage}" =~ ^[0-9]+$ ]]
+	then
+		return
+	fi
+
+	count_dots_full=$(( ( percentage * count_dots_level + factor_percentage - 1 ) / factor_percentage ))
+
+	if [ "${count_dots_full}" -gt "${count_dots_level}" ]
+	then
+		count_dots_full="${count_dots_level}"
+	fi
+
+	for (( index_dot = 0 ; index_dot < count_dots_level ; index_dot ++ ))
+	do
+		if [ "${index_dot}" -lt "${count_dots_full}" ]
+		then
+			text_dots+="${marker_circle_full}"
+		else
+			text_dots+="${marker_circle_empty}"
+		fi
+	done
+
+	printf '%s' "${text_dots}"
+
+}
+
 status_volume () {
 
 	# use to show the output volume
@@ -684,7 +720,7 @@ status_volume () {
 
 	if [ -n "${volume_current}" ]
 	then
-		status+="${label_volume} ${volume_current}${separator}"
+		status+="${label_volume} ${volume_current} $(dots_percentage_format "${volume_current%"${unit_percentage}"}")${separator}"
 	fi
 
 }

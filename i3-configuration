@@ -139,7 +139,7 @@ set_from_resource $setting_font_size             i3.setting.font_size           
 
 client.focused             $color_background $color_background $color_foreground $color_foreground $color_background
 client.focused_inactive    $color_background $color_background $color_secondary $color_secondary $color_background
-client.unfocused           $color_background $color_selected_background $color_background $color_background $color_background
+client.unfocused           $color_background $color_background $color_secondary $color_background $color_background
 client.urgent              $color_background $color_background $color_urgent $color_urgent $color_background
 client.placeholder         $color_background $color_background $color_placeholder $color_placeholder $color_background
 client.background          $color_background

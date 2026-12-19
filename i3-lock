@@ -118,7 +118,8 @@ lock_wait () {
 	fi
 
 	exec "${name_locker}"	\
-		--nofork			\
+		--nofork				\
+		--no-unlock-indicator	\
 		--color "${color_lock}"
 
 }
@@ -132,7 +133,8 @@ lock_start () {
 		return
 	fi
 
-	"${name_locker}"	\
+	"${name_locker}"			\
+		--no-unlock-indicator	\
 		--color "${color_lock}"
 
 }
