@@ -164,6 +164,8 @@ name_setting_time="bar_time"
 name_setting_date="bar_date"
 name_setting_temperature="bar_temperature"
 value_temperature_detailed="detailed"
+name_setting_labels="bar_labels"
+value_labels_hidden="hidden"
 
 declare -A formats_time=(
 	[12-hour]="%r"
@@ -234,7 +236,7 @@ label_memory_available="FREE"
 label_interface="INTERFACE"
 label_gateway="GATEWAY"
 label_address="IP"
-label_disconnected="Network: Disconnected"
+label_disconnected="DISCONNECTED"
 label_volume="VOLUME"
 count_dots_level=4
 
@@ -543,14 +545,14 @@ status_date () {
 	#date_current=$(date +"%F")
 	date_current=$(date +"${date_format}")
 
-	status+="${date_current}${separator}"
+	item_add "${date_current}"
 }
 
 status_time () {
 
 	time_current=$(date +"${time_format}")
 
-	status+="${time_current}${separator}"
+	item_add "${time_current}"
 }
 
 status_host () {
@@ -570,7 +572,9 @@ status_host () {
 		name_user="${user_default}"
 	fi
 
-	status+="${name_user^^}${joiner}${name_host^^}${separator}"
+	item_add "${name_user^^}"
+
+	item_add "${name_host^^}"
 
 }
 
@@ -648,7 +652,7 @@ status_battery () {
 
 		capacity_battery=$(system_event_parse "${file_capacity}" "${directory_power_supply}")
 
-		status+="${label_battery} $(value_pad percentage "${capacity_battery}")${unit_percentage}${separator}"
+		item_add "$(value_pad percentage "${capacity_battery}")${unit_percentage}"
 
 		# laptops report no battery temperature
 
@@ -657,7 +661,7 @@ status_battery () {
 			temperature_battery=$(system_event_parse "${file_temperature}" "${directory_power_supply}")
 			temperature_battery=$(decimal_calculate "${temperature_battery}" "${factor_temperature_battery}")
 
-			status+="${label_temperature} $(value_pad temperature "${temperature_battery}")${unit_temperature}${separator}"
+			item_add "${label_temperature} $(value_pad temperature "${temperature_battery}")${unit_temperature}"
 		fi
 	done
 
@@ -917,7 +921,7 @@ status_temperature_gpu () {
 
 		if [ -n "${temperature_gpu}" ]
 		then
-			status+="${label_gpu}${number_card} $(value_pad temperature "${temperature_gpu}")${unit_temperature}${separator}"
+			item_add "${label_gpu}${number_card} $(value_pad temperature "${temperature_gpu}")${unit_temperature}"
 		fi
 	done
 
@@ -1135,7 +1139,7 @@ status_temperature () {
 			continue
 		fi
 
-		status+="${label_cpu}${number_cpu} $(value_pad temperature "${value_temperature}")${unit_temperature}"
+		item_add "${label_cpu}${number_cpu} $(value_pad temperature "${value_temperature}")${unit_temperature}"
 
 		# detailed adds the cores or dies of the package, thermal zones have none
 
@@ -1148,12 +1152,10 @@ status_temperature () {
 
 				if [ -n "${value_part}" ]
 				then
-					status+="${joiner}${label_part} $(value_pad temperature "${value_part}")${unit_temperature}"
+					item_add "${label_part} $(value_pad temperature "${value_part}")${unit_temperature}"
 				fi
 			done < <(temperature_cpu_parts_read "${monitors_cpu[number_cpu]}")
 		fi
-
-		status+="${separator}"
 	done
 
 	status_temperature_gpu
@@ -1244,7 +1246,6 @@ status_memory () {
 		memory_estimate_sum=$(( memory_estimate_sum + estimates_node[number_node] ))
 	done
 
-	status+="${label_memory}"
 
 	for number_node in "${!totals_node[@]}"
 	do
@@ -1275,14 +1276,13 @@ status_memory () {
 		memory_used_shown="$(value_width_pad "${#memory_total_shown}" "$(memory_convert "${memory_used_node}" "${unit_memory_source}" "${unit_memory_target}")")"
 		memory_available_shown="$(value_width_pad "${#memory_total_shown}" "$(memory_convert "${memory_available_node}" "${unit_memory_source}" "${unit_memory_target}")")"
 
-		status+="${joiner}${label_memory_system}${number_node} ${memory_total_shown}${unit_memory_target}${joiner}"
-		status+="${label_memory_used} ${memory_used_shown}${unit_memory_target} [ $(value_pad percentage_decimal "${percentage_used}")${unit_percentage} ]${joiner}"
-		status+="${label_memory_available} ${memory_available_shown}${unit_memory_target} [ $(value_pad percentage_decimal "${percentage_available}")${unit_percentage} ]"
+		item_add "${label_memory_system}${number_node} ${memory_total_shown}${unit_memory_target}"
+		item_add "${label_memory_used} ${memory_used_shown}${unit_memory_target} [ $(value_pad percentage_decimal "${percentage_used}")${unit_percentage} ]"
+		item_add "${label_memory_available} ${memory_available_shown}${unit_memory_target} [ $(value_pad percentage_decimal "${percentage_available}")${unit_percentage} ]"
 	done
 
 	memory_video_format
 
-	status+="${separator}"
 
 }
 
@@ -1341,9 +1341,9 @@ memory_video_format () {
 		memory_used_shown="$(value_width_pad "${#memory_total_shown}" "$(memory_convert "$(( memory_used_bytes / factor_memory ))" "${unit_memory_source}" "${unit_memory_target}")")"
 		memory_free_shown="$(value_width_pad "${#memory_total_shown}" "$(memory_convert "$(( memory_free_bytes / factor_memory ))" "${unit_memory_source}" "${unit_memory_target}")")"
 
-		status+="${joiner}${label_memory_video}${number_card} ${memory_total_shown}${unit_memory_target}${joiner}"
-		status+="${label_memory_used} ${memory_used_shown}${unit_memory_target} [ $(value_pad percentage_decimal "${percentage_used}")${unit_percentage} ]${joiner}"
-		status+="${label_memory_available} ${memory_free_shown}${unit_memory_target} [ $(value_pad percentage_decimal "${percentage_free}")${unit_percentage} ]"
+		item_add "${label_memory_video}${number_card} ${memory_total_shown}${unit_memory_target}"
+		item_add "${label_memory_used} ${memory_used_shown}${unit_memory_target} [ $(value_pad percentage_decimal "${percentage_used}")${unit_percentage} ]"
+		item_add "${label_memory_available} ${memory_free_shown}${unit_memory_target} [ $(value_pad percentage_decimal "${percentage_free}")${unit_percentage} ]"
 	done
 
 }
@@ -1432,20 +1432,19 @@ status_network () {
 
 		device_interface_network="${device_interface_network^^}"
 
-		status+="${label_interface} ${device_interface_network}${joiner}"
-		status+="${label_gateway} $(address_pad "${gateway_interface_network}")${joiner}"
-		status+="${label_address} $(address_pad "${address_interface_network}")"
+		item_add "${label_interface} ${device_interface_network^^}"
+		item_add "${label_gateway} $(address_pad "${gateway_interface_network}")"
+		item_add "${label_address} $(address_pad "${address_interface_network}")"
 
 		text_wireless="$(network_wireless_format)"
 
 		if [ -n "${text_wireless}" ]
 		then
-			status+="${joiner}${text_wireless}"
+			item_add "${text_wireless^^}"
 		fi
 
-		status+="${separator}"
 	else
-		status+="${label_disconnected}${separator}"
+		item_add "${label_disconnected}"
 	fi
 }
 
@@ -1543,7 +1542,7 @@ status_devices () {
 			percentage_supply="${percentages_level_power[${level_supply}]}"
 		fi
 
-		text_devices+="${joiner}${name_supply}"
+		text_devices+="${joiner}${name_supply^^}"
 
 		if [ -n "${percentage_supply}" ]
 		then
@@ -1553,7 +1552,7 @@ status_devices () {
 
 	if [ -n "${text_devices}" ]
 	then
-		status+="${label_devices}${text_devices}${separator}"
+		text_block+="${text_devices}"
 	fi
 
 }
@@ -1582,7 +1581,7 @@ status_volume () {
 
 		printf -v text_muted "%${widths_value[percentage]}s" ""
 
-		status+="${label_volume} ${text_muted// /${digit_muted}}${unit_percentage} $(dots_percentage_format 0)${separator}"
+		item_add "${text_muted// /${digit_muted}}${unit_percentage} $(dots_percentage_format 0)"
 
 		return
 	fi
@@ -1602,7 +1601,7 @@ status_volume () {
 
 	if [ -n "${volume_current}" ]
 	then
-		status+="${label_volume} $(value_pad percentage "${volume_current%"${unit_percentage}"}")${unit_percentage} $(dots_percentage_format "${volume_current%"${unit_percentage}"}")${separator}"
+		item_add "$(value_pad percentage "${volume_current%"${unit_percentage}"}")${unit_percentage} $(dots_percentage_format "${volume_current%"${unit_percentage}"}")"
 	fi
 
 }
@@ -1674,7 +1673,7 @@ status_media () {
 
 	if [ -n "${text_media}" ]
 	then
-		status+="${label_media} ${text_media}${separator}"
+		item_add "${text_media}"
 	fi
 
 }
@@ -1822,9 +1821,9 @@ status_bluetooth () {
 
 			if [ -n "${percentage_quality}" ]
 			then
-				status+="${label_bluetooth} ${name_device} $(signal_bars "${percentage_quality}")${separator}"
+				item_add "${name_device^^} $(signal_bars "${percentage_quality}")"
 			else
-				status+="${label_bluetooth} ${name_device}${separator}"
+				item_add "${name_device^^}"
 			fi
 		fi
 	done
@@ -1862,9 +1861,39 @@ block_hidden_check () {
 
 }
 
+item_add () {
+
+	# use to add one item to the block being drawn
+
+	text_block+="${joiner}${1}"
+
+}
+
+block_draw () {
+
+	# use to draw one block, its label from the block name ahead of its items unless labels are hidden
+
+	local text_block=""
+
+	"${prefix_function_block}${1}"
+
+	if [ -z "${text_block}" ]
+	then
+		return
+	fi
+
+	if (( state_labels_shown ))
+	then
+		status+="$(block_label_format "${1}")${text_block}${separator}"
+	else
+		status+="${text_block#"${joiner}"}${separator}"
+	fi
+
+}
+
 block_label_format () {
 
-	# use to turn a block name into its menu label
+	# use to turn a block name into its menu and bar label
 
 	local label="${1//_/ }"
 
@@ -1985,6 +2014,7 @@ settings_bar_read () {
 	time_format="${time_format_fallback}"
 	date_format="${date_format_fallback}"
 	state_temperature_detailed=0
+	state_labels_shown=1
 
 	if [ -n "${formats_time[${settings_current[${name_setting_time}]}]}" ]
 	then
@@ -1999,6 +2029,11 @@ settings_bar_read () {
 	if [ "${settings_current[${name_setting_temperature}]}" = "${value_temperature_detailed}" ]
 	then
 		state_temperature_detailed=1
+	fi
+
+	if [ "${settings_current[${name_setting_labels}]}" = "${value_labels_hidden}" ]
+	then
+		state_labels_shown=0
 	fi
 
 }
@@ -2074,7 +2109,7 @@ status_feed () {
 		do
 			if ! block_hidden_check "${item_block}"
 			then
-				"${prefix_function_block}${item_block}"
+				block_draw "${item_block}"
 			fi
 		done
 
@@ -2106,8 +2141,9 @@ path_playerctl="$(command -v "${name_playerctl}")"
 state_ticker_media=1
 
 # package temperatures only unless the settings ask for the cores
-
+# package temperatures only unless the settings ask for the cores, block labels shown unless the settings hide them
 state_temperature_detailed=0
+state_labels_shown=1
 
 # main
 

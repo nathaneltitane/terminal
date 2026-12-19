@@ -46,6 +46,7 @@ list_settings=(
 	bar_time
 	bar_date
 	bar_temperature
+	bar_labels
 	font_size
 	color_scheme
 	background_image
@@ -92,6 +93,7 @@ declare -A groups_setting=(
 	[bar_time]="bar"
 	[bar_date]="bar"
 	[bar_temperature]="bar"
+	[bar_labels]="bar"
 	[font_size]="appearance"
 	[color_scheme]="colors"
 	[background_image]="colors"
@@ -138,6 +140,7 @@ declare -A labels_setting=(
 	[bar_time]="bar time"
 	[bar_date]="bar date"
 	[bar_temperature]="bar temperature"
+	[bar_labels]="bar labels"
 	[font_size]="font size"
 	[color_scheme]="color scheme"
 	[background_image]="background image"
@@ -184,6 +187,7 @@ declare -A choices_setting=(
 	[bar_time]="12-hour|24-hour"
 	[bar_date]="month-day-year|day-month-year|year-month-day"
 	[bar_temperature]="grouped|detailed"
+	[bar_labels]="shown|hidden"
 	[font_size]="5|10|15|20|25|30"
 	[color_scheme]="$(IFS="${separator_choices}"; printf '%s' "${list_color_schemes[*]}")"
 	[background_image]="solid"
@@ -253,6 +257,7 @@ declare -A defaults_setting=(
 	[bar_time]="12-hour"
 	[bar_date]="month-day-year"
 	[bar_temperature]="grouped"
+	[bar_labels]="shown"
 	[font_size]="10"
 	[color_scheme]="${list_color_schemes[0]}"
 	[background_image]="solid"
@@ -297,6 +302,7 @@ declare -A scripts_setting=(
 	[bar_time]="i3-status"
 	[bar_date]="i3-status"
 	[bar_temperature]="i3-status"
+	[bar_labels]="i3-status"
 	[screensaver_folder]="i3-screensaver"
 	[screensaver_subfolders]="i3-screensaver"
 	[screensaver_order]="i3-screensaver"
