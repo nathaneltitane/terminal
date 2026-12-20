@@ -118,7 +118,6 @@ done
 label_prompt="STATUS BLOCKS"
 prompt="${label_prompt}${separator}"
 prefix_function_block="status_"
-directory_state="${HOME}/.local/state/i3"
 file_blocks_hidden="${directory_state}/status-hidden"
 marker_block_shown="${marker_circle_full}"
 marker_block_hidden="${marker_circle_empty}"
@@ -254,6 +253,7 @@ pattern_property_value="^([A-Za-z_]+)\\([A-Za-z0-9_]+\\) = (.*)$"
 delimiter_class_values="\", \""
 list_delimiters_title_suffix=( " — " " – " " - " " | " )
 pattern_name_normal="[^[:alnum:]]"
+pattern_separators_class="[-_.]"
 length_window_maximum_characters=40
 format_window="%s [ %s ]"
 
@@ -292,8 +292,9 @@ power_transmit_unknown_decibels=127
 pattern_address_bluetooth="^([0-9A-F]{2}:){5}[0-9A-F]{2}$"
 pattern_connection_information="RSSI (-?[0-9]+)[[:space:]]+TX power (-?[0-9]+)[[:space:]]+maximum TX power (-?[0-9]+)"
 time_quality_bluetooth_read_seconds=""
-directory_runtime="${XDG_RUNTIME_DIR:-/tmp}"
 file_quality_bluetooth="${directory_runtime}/i3-status-bluetooth-quality"
+# one reused partial file, a reader ended before its move leaves at most this one behind (a name per process left dozens, 2026-12-20)
+file_quality_bluetooth_partial="${file_quality_bluetooth}.partial"
 separator_quality_bluetooth=" "
 id_reader_quality_bluetooth=""
 
@@ -577,7 +578,7 @@ status_host () {
 	# use to show user and host
 
 	local name_host="${HOSTNAME}"
-	local name_user="${USER}"
+	local name_user="${name_user}"
 
 	if [ "${name_host}" = "${hostname_default}" ]
 	then
@@ -1663,9 +1664,10 @@ network_wireless_format () {
 
 }
 
-window_title_strip () {
+window_title_split () {
 
-	# use to print a window title without a trailing app name that matches the window class
+	# use to set title_window_split to a window title without a trailing app name that matches the window class
+	# and name_application_split to that trailing name as the app writes it, else the class with its separators as spaces
 
 	local text_title="${1}"
 	local name_class_normal="${2//${pattern_name_normal}/}"
@@ -1674,6 +1676,8 @@ window_title_strip () {
 	local text_suffix_normal
 
 	name_class_normal="${name_class_normal,,}"
+	title_window_split="${text_title}"
+	name_application_split="${2//${pattern_separators_class}/ }"
 
 	for item_delimiter in "${list_delimiters_title_suffix[@]}"
 	do
@@ -1689,13 +1693,12 @@ window_title_strip () {
 		if [ -n "${name_class_normal}" ] &&
 		   [[ "${text_suffix_normal}" == *"${name_class_normal}" ]]
 		then
-			printf '%s' "${text_title%"${item_delimiter}"*}"
+			title_window_split="${text_title%"${item_delimiter}"*}"
+			name_application_split="${text_suffix}"
 
 			return
 		fi
 	done
-
-	printf '%s' "${text_title}"
 
 }
 
@@ -1709,6 +1712,7 @@ status_window () {
 	local text_title
 	local text_title_fallback
 	local text_value
+	local name_application
 
 	if [ -z "${path_xprop}" ]
 	then
@@ -1751,22 +1755,27 @@ status_window () {
 	text_title="${text_title:-${text_title_fallback}}"
 	text_title="${text_title//\\\"/\"}"
 	text_title="${text_title//\\\\/\\}"
-	text_title="$(window_title_strip "${text_title}" "${name_class}")"
 
 	if [ -z "${name_class}" ]
 	then
 		return
 	fi
 
+	window_title_split "${text_title}" "${name_class}"
+
+	text_title="${title_window_split}"
+	name_application="${name_application_split}"
+
 	if [ -z "${text_title}" ] ||
-	   [ "${text_title,,}" = "${name_class,,}" ]
+	   [ "${text_title,,}" = "${name_class,,}" ] ||
+	   [ "${text_title,,}" = "${name_application,,}" ]
 	then
-		item_add "${name_class^^}"
+		item_add "${name_application^^}"
 
 		return
 	fi
 
-	item_add "$(printf "${format_window}" "${name_class^^}" "$(text_length_cut "${text_title^^}" "${length_window_maximum_characters}")")"
+	item_add "$(printf "${format_window}" "${name_application^^}" "$(text_length_cut "${text_title^^}" "${length_window_maximum_characters}")")"
 
 }
 
@@ -1889,9 +1898,9 @@ bluetooth_quality_refresh () {
 				printf '%s%s%s\n' "${address_device}" "${separator_quality_bluetooth}" "${percentage_quality}"
 			fi
 		fi
-	done > "${file_quality_bluetooth}.${BASHPID}"
+	done > "${file_quality_bluetooth_partial}"
 
-	mv --force "${file_quality_bluetooth}.${BASHPID}" "${file_quality_bluetooth}"
+	mv --force "${file_quality_bluetooth_partial}" "${file_quality_bluetooth}"
 
 }
 

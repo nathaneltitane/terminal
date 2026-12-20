@@ -135,7 +135,6 @@ fi
 prompt="${list_prompts[${type_list}]}${separator}"
 command_file_manager="ranger"
 option_ranger_select="--selectfile="
-directory_state="${HOME}/.local/state/i3"
 file_history="${directory_state}/history-file-manager"
 format_line='%s\n'
 format_name='%f\n'
@@ -145,7 +144,7 @@ depth_search=1
 count_history=15
 label_clear="[ Clear History ]"
 list_places_common=(
-	"${HOME}"
+	"${directory_home}"
 	/media
 )
 
@@ -259,7 +258,7 @@ directories_list () {
 
 	# use to list home folders, marked with a trailing slash
 
-	find "${HOME}"						\
+	find "${directory_home}"			\
 		-mindepth "${depth_search}"		\
 		-maxdepth "${depth_search}"		\
 		-type d							\
@@ -271,7 +270,7 @@ files_list () {
 
 	# use to list home files
 
-	find "${HOME}"						\
+	find "${directory_home}"			\
 		-mindepth "${depth_search}"		\
 		-maxdepth "${depth_search}"		\
 		-type f							\
@@ -297,11 +296,11 @@ selection_path_resolve () {
 
 	local selection="${1}"
 
-	selection="${selection/#\~/${HOME}}"
+	selection="${selection/#\~/${directory_home}}"
 
 	if [[ "${selection}" != /* ]]
 	then
-		selection="${HOME}/${selection}"
+		selection="${directory_home}/${selection}"
 	fi
 
 	# home folders carry a trailing slash in the list

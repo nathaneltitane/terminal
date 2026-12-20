@@ -2,9 +2,29 @@
 
 # shared look of the i3 menus
 
+# session properties read once from the environment, the scripts use these names (directives 145-151)
+
+directory_home="${HOME}"
+directory_cache="${XDG_CACHE_HOME:-${directory_home}/.cache}"
+directory_data="${XDG_DATA_HOME:-${directory_home}/.local/share}"
+directory_runtime="${XDG_RUNTIME_DIR:-/tmp}"
+directory_state="${directory_home}/.local/state/i3"
+directory_session_configuration="${directory_state}/configuration"
+name_user="${USER}"
+
+# configuration of the user, also inside the session, which points XDG_CONFIG_HOME at its own folder
+
+directory_configuration_fallback="${directory_home}/.config"
+directory_configuration="${XDG_CONFIG_HOME:-${directory_configuration_fallback}}"
+
+if [ "${directory_configuration}" = "${directory_session_configuration}" ]
+then
+	directory_configuration="${directory_configuration_fallback}"
+fi
+
 # frobulator markers when installed
 
-frobulator="${HOME}/.local/bin/frobulator"
+frobulator="${directory_home}/.local/bin/frobulator"
 
 if [ -f "${frobulator}" ]
 then
@@ -13,7 +33,7 @@ fi
 
 separator="${marker_spc}${marker_hnt}${marker_spc}"
 sink="${sink:-/dev/null}"
-file_background="${HOME}/.fehbg"
+file_background="${directory_home}/.fehbg"
 command_background="feh"
 list_arguments_background_solid=(
 	--no-fehbg
@@ -21,12 +41,70 @@ list_arguments_background_solid=(
 )
 command_image_solid="convert"
 size_image_solid="1x1"
-directory_image_solid="${XDG_RUNTIME_DIR:-/tmp}"
+directory_image_solid="${directory_runtime}"
 prefix_image_solid="i3-background-"
 extension_image_solid=".png"
-name_font="Monospace"
-size_font=10
-font="${name_font}:size=${size_font}"
+
+# interface font and size, kept by the settings, these until the kept ones are read at the end of the theme
+
+name_font_default="Noto Sans Mono"
+size_font_default=10
+name_font="${name_font_default}"
+size_font="${size_font_default}"
+format_font_menu="%s:size=%s"
+printf -v font "${format_font_menu}" "${name_font}" "${size_font}"
+name_setting_font="font_name"
+name_setting_font_size="font_size"
+pattern_size_font='^[1-9][0-9]*$'
+
+# folders the files of the i3 scripts go to, settings with these defaults
+
+name_program_folders_user="xdg-user-dir"
+name_folder_pictures="PICTURES"
+directory_pictures_fallback="${directory_home}/Pictures"
+directory_notes_default="${directory_home}/.notes"
+
+# monospace families, letters, digits and space of one width, kept until the installed font files change
+
+name_program_fonts="fc-list"
+format_files_fonts='%{file}\n'
+format_families_fonts='%{family[0]}\t%{file}\n'
+pattern_files_fonts='\.(ttf|otf|ttc)$'
+file_fonts_monospace="${directory_cache}/i3/fonts-monospace"
+characters_font_monospace="iMW0 aZ."
+program_fonts_monospace='
+import sys
+from fontTools.ttLib import TTFont
+
+for line in sys.stdin:
+	name_family, path_font = line.rstrip("\n").split("\t", 1)
+
+	try:
+		font = TTFont(path_font, lazy=True, fontNumber=0)
+		map_characters = font.getBestCmap()
+		metrics = font["hmtx"]
+		widths = set()
+
+		for character in sys.argv[1]:
+			widths.add(metrics[map_characters[ord(character)]][0] if ord(character) in map_characters else 0)
+
+		if len(widths) == 1 and 0 not in widths:
+			print(name_family)
+	except Exception:
+		pass
+'
+
+# icons and gtk theme follow the dark or light variant of the scheme, set with the scheme
+
+declare -gA names_icons_variant=(
+	[dark]="breeze-dark"
+	[light]="breeze"
+)
+
+declare -gA names_theme_gtk_variant=(
+	[dark]="Adwaita:dark"
+	[light]="Adwaita"
+)
 
 # named colours, the only colour values of the i3 files
 
@@ -62,7 +140,7 @@ list_colors_interface=(
 	placeholder
 )
 
-# colour schemes, the first one is the default, each name has a colors_scheme_<name> map of the interface colours and its dark or light variant, dashes of the name as underscores in the map name
+# colour schemes, the first one is the default, each name has a colors_scheme_<name> map of the interface colours and its dark or light variant, dashes of the name as underscores in the map name, its title the name the menus show
 
 list_color_schemes=(
 	black
@@ -80,6 +158,7 @@ declare -gA colors_scheme_black=(
 	[urgent]="${color_red}"
 	[placeholder]="${color_purple}"
 	[variant]="dark"
+	[title]="black"
 )
 
 # grey like unfocused i3 windows
@@ -93,6 +172,7 @@ declare -gA colors_scheme_grey=(
 	[urgent]="${color_red}"
 	[placeholder]="${color_purple}"
 	[variant]="light"
+	[title]="grey"
 )
 
 # kde breeze light window, text, selection and inactive text
@@ -106,6 +186,7 @@ declare -gA colors_scheme_breeze_light=(
 	[urgent]="${color_breeze_negative}"
 	[placeholder]="${color_breeze_visited}"
 	[variant]="light"
+	[title]="breeze light"
 )
 
 # kde breeze dark window, text, selection and inactive text
@@ -119,11 +200,12 @@ declare -gA colors_scheme_breeze_dark=(
 	[urgent]="${color_breeze_negative}"
 	[placeholder]="${color_breeze_visited}"
 	[variant]="dark"
+	[title]="breeze dark"
 )
 
 # scheme kept by the colour menu and the session start, ahead of the session variable
 
-file_color_scheme="${HOME}/.local/state/i3/color-scheme"
+file_color_scheme="${directory_state}/color-scheme"
 
 # highlight over the scheme selection colour, kde accent colours from the plasma colour settings, the first keeps the scheme highlight, a typed #rrggbb code stands for itself
 
@@ -177,7 +259,7 @@ declare -gA colors_highlight=(
 )
 
 pattern_color_code='^#[0-9A-Fa-f]{6}$'
-file_color_highlight="${HOME}/.local/state/i3/color-highlight"
+file_color_highlight="${directory_state}/color-highlight"
 
 # relative luminance on squared channels, weights in ten thousandths, the offset of the contrast ratio a twentieth of full white
 
@@ -189,12 +271,12 @@ divisor_luminance_offset=20
 # colour menus through rofi, dmenu draws a row in one colour, the rofi theme copies the dmenu look and size
 
 name_menu_colors="rofi"
-file_theme_menu_colors="${XDG_RUNTIME_DIR:-/tmp}/i3-menu-colors.rasi"
+file_theme_menu_colors="${directory_runtime}/i3-menu-colors.rasi"
 format_output_menu_colors="i s"
 monitor_menu_colors=-4
 width_padding_menu_cells=1
 height_menu_row_extra_pixels=2
-resolution_font_default=96
+resolution_font_fallback=96
 pattern_resolution_font='^Xft\.dpi:[[:space:]]*([0-9]+)'
 name_font_match="fc-match"
 format_font_match="%{file}"
@@ -212,17 +294,24 @@ points_inch=72
 name_resources="xrdb"
 name_script_settings="i3-settings"
 option_settings_list="--list"
-file_settings_saved="${HOME}/.local/state/i3/settings"
+file_settings_saved="${directory_state}/settings"
 format_resource="i3.color.%s: %s\n"
 
-# terminal stays black in every scheme, its palette is made for a dark background
+# terminal colours follow the scheme or stay fixed, kept by the colour script, the first entry is the default
 
-color_terminal_background="${color_black}"
-color_terminal_foreground="${color_white}"
+list_color_terminals=(
+	scheme
+	fixed
+)
 
-# terminal palette by index, normal then intense
+file_color_terminal="${directory_state}/color-terminal"
 
-list_colors_terminal_normal=(
+# fixed terminal, black in every scheme, its palette made for a dark background, by index normal then intense
+
+color_terminal_fixed_background="${color_black}"
+color_terminal_fixed_foreground="${color_white}"
+
+list_colors_terminal_fixed_normal=(
 	"${color_black}"
 	"#CD0000"
 	"#00CD00"
@@ -233,7 +322,7 @@ list_colors_terminal_normal=(
 	"#E5E5E5"
 )
 
-list_colors_terminal_intense=(
+list_colors_terminal_fixed_intense=(
 	"${color_grey}"
 	"${color_red}"
 	"#00FF00"
@@ -244,10 +333,42 @@ list_colors_terminal_intense=(
 	"${color_white}"
 )
 
+# terminal following the scheme, breeze konsole hues by index, each moved toward black or white until it reads on the scheme background
+# index 0 starts from the darker and index 7 from the lighter of the scheme text and background, intense 0 from the scheme secondary colour
+
+list_colors_terminal_hues_normal=(
+	"#232627"
+	"#ED1515"
+	"#11D116"
+	"#F67400"
+	"#1D99F3"
+	"#9B59B6"
+	"#1ABC9C"
+	"#FCFCFC"
+)
+
+list_colors_terminal_hues_intense=(
+	"#7F8C8D"
+	"#C0392B"
+	"#1CDC9A"
+	"#FDBC4B"
+	"#3DAEE9"
+	"#8E44AD"
+	"#16A085"
+	"#FFFFFF"
+)
+
+index_terminal_dark=0
+index_terminal_light=7
+ratio_contrast_terminal_tenths=45
+percent_mix_step=10
+percent_mix_full=100
+format_color_code="#%02X%02X%02X"
+
 # session terminal rule shared with the shell
 
 name_function_terminal="bash-function-terminal-default"
-directory_installed="${HOME}/.local/bin"
+directory_installed="${directory_home}/.local/bin"
 name_terminal_last="i3-sensible-terminal"
 name_terminal_xdg="xdg-terminal-exec"
 option_execute="-e"
@@ -304,13 +425,15 @@ list_command_tab=()
 # media player picked in the media menu, shared by the media keys and the status line
 
 name_playerctl="playerctl"
-file_player_picked="${HOME}/.local/state/i3/media-player"
+file_player_picked="${directory_state}/media-player"
 status_player_playing="Playing"
 status_player_paused="Paused"
 status_player_stopped="Stopped"
-marker_media_playing="▶"
-marker_media_paused="⏸"
-marker_media_stopped="⏹"
+# media signs in their text style, none are in the interface font, the fallback symbol font draws them at near one width so the block keeps its place
+
+marker_media_playing="⯈︎"
+marker_media_paused="⏸︎"
+marker_media_stopped="⏹︎"
 
 # media ticker from the frobulator heads-up display frames ahead of the player symbol, working while playing, waiting while paused or stopped
 # only the status bar sets state_ticker_media, shows stopped players and steps index_frame_media every refresh, the menus keep playing and paused with the symbol alone, as does a missing frobulator
@@ -338,8 +461,9 @@ format_resources_cursor='Xcursor.theme: %s\nXcursor.size: %s\n'
 name_folder_icons="icons"
 name_folder_cursors="cursors"
 name_theme_cursor_alias="default"
-dirs_data_cursor_default="/usr/local/share:/usr/share"
-separator_dirs_data=":"
+directories_data_cursor_fallback="/usr/local/share:/usr/share"
+separator_directories_data=":"
+directories_data="${XDG_DATA_DIRS:-${directories_data_cursor_fallback}}"
 name_file_index_theme="index.theme"
 prefix_name_index_theme="Name="
 
@@ -356,6 +480,93 @@ list_writers_configuration_kde=(
 )
 
 # functions
+
+color_scheme_title_find () {
+
+	# use to print the title a scheme gives itself for the menus, the name without one
+
+	local -n colors_scheme_titled="colors_scheme_${1//-/_}" 2> "${sink}"
+
+	printf '%s' "${colors_scheme_titled[title]:-${1}}"
+
+}
+
+setting_saved_value_read () {
+
+	# use to print one value the settings keep, the default without the file or the setting
+
+	local line_saved
+
+	if [ -f "${file_settings_saved}" ]
+	then
+		while IFS= read -r line_saved || [ -n "${line_saved}" ]
+		do
+			if [ "${line_saved%%=*}" = "${1}" ]
+			then
+				printf '%s' "${line_saved#*=}"
+
+				return
+			fi
+		done < "${file_settings_saved}"
+	fi
+
+	printf '%s' "${2}"
+
+}
+
+fonts_monospace_find () {
+
+	# use to print every installed monospace family once in name order, from the kept list while the font files are the same
+
+	local hash_fonts
+	local hash_kept
+
+	read -r hash_fonts _ < <("${name_program_fonts}" --format "${format_files_fonts}" 2> "${sink}" | sort | md5sum)
+
+	if [ -f "${file_fonts_monospace}" ]
+	then
+		read -r hash_kept < "${file_fonts_monospace}"
+
+		if [ "${hash_kept}" = "${hash_fonts}" ]
+		then
+			tail --lines +2 "${file_fonts_monospace}"
+
+			return
+		fi
+	fi
+
+	mkdir --parents "${file_fonts_monospace%/*}"
+
+	{
+		printf '%s\n' "${hash_fonts}"
+
+		"${name_program_fonts}" --format "${format_families_fonts}" 2> "${sink}" |
+			grep --extended-regexp "${pattern_files_fonts}" |
+			sort --unique --field-separator $'\t' --key 1,1 |
+			python3 -I -c "${program_fonts_monospace}" "${characters_font_monospace}" |
+			sort --ignore-case --unique
+	} > "${file_fonts_monospace}"
+
+	tail --lines +2 "${file_fonts_monospace}"
+
+}
+
+directory_pictures_find () {
+
+	# use to print the pictures folder of the desktop, the fallback when it is unset, xdg-user-dir then answers the home folder
+
+	local directory_pictures
+
+	directory_pictures="$("${name_program_folders_user}" "${name_folder_pictures}" 2> "${sink}")"
+
+	if [ -z "${directory_pictures}" ] || [ "${directory_pictures}" = "${directory_home}" ]
+	then
+		directory_pictures="${directory_pictures_fallback}"
+	fi
+
+	printf '%s' "${directory_pictures}"
+
+}
 
 mouse_setting_read () {
 
@@ -415,8 +626,8 @@ cursor_directories_list () {
 
 	local list_directories_data
 	local list_directories_icons=(
-		"${XDG_DATA_HOME:-${HOME}/.local/share}/${name_folder_icons}"
-		"${HOME}/.${name_folder_icons}"
+		"${directory_data}/${name_folder_icons}"
+		"${directory_home}/.${name_folder_icons}"
 	)
 	local item_directory_data
 	local item_directory_icons
@@ -425,7 +636,7 @@ cursor_directories_list () {
 	local path_theme
 	local -A names_theme_found=()
 
-	IFS="${separator_dirs_data}" read -r -a list_directories_data <<< "${XDG_DATA_DIRS:-${dirs_data_cursor_default}}"
+	IFS="${separator_directories_data}" read -r -a list_directories_data <<< "${directories_data}"
 
 	for item_directory_data in "${list_directories_data[@]}"
 	do
@@ -622,6 +833,8 @@ colors_scheme_apply () {
 	done
 
 	variant_color_scheme="${colors_scheme[variant]}"
+	name_icons="${names_icons_variant[${variant_color_scheme}]}"
+	name_theme_gtk="${names_theme_gtk_variant[${variant_color_scheme}]}"
 
 	# scheme selection colours kept apart, the highlight replaces them
 
@@ -747,6 +960,167 @@ color_selected_text_find () {
 	done
 
 	printf '%s' "${color_text_best}"
+
+}
+
+color_mix () {
+
+	# use to print a #rrggbb code moved the given percent of the way toward a second code
+
+	local code_from="${1#\#}"
+	local code_to="${2#\#}"
+	local percent_mix="${3}"
+	local list_channels=()
+	local index_channel
+	local value_from
+	local value_to
+
+	for index_channel in 0 2 4
+	do
+		value_from=$(( 16#${code_from:index_channel:2} ))
+		value_to=$(( 16#${code_to:index_channel:2} ))
+
+		list_channels+=( $(( value_from + ( value_to - value_from ) * percent_mix / percent_mix_full )) )
+	done
+
+	printf "${format_color_code}" "${list_channels[@]}"
+
+}
+
+color_readable_find () {
+
+	# use to print a colour moved toward black or white, whichever stands further from the background, until it reaches the terminal contrast on it
+	# or the contrast of the scheme text where that is lower, no colour has to read better than the scheme text
+
+	local code_color="${1}"
+	local code_background="${2}"
+	local code_far="${color_black}"
+	local percent_mix=0
+	local code_mixed
+	local numerator_contrast
+	local denominator_contrast
+
+	if color_contrast_compare "${color_white}" "${code_background}" "${color_black}" "${code_background}"
+	then
+		code_far="${color_white}"
+	fi
+
+	while [ "${percent_mix}" -le "${percent_mix_full}" ]
+	do
+		code_mixed="$(color_mix "${code_color}" "${code_far}" "${percent_mix}")"
+
+		read -r numerator_contrast denominator_contrast <<< "$(color_contrast_measure "${code_mixed}" "${code_background}")"
+
+		if (( numerator_contrast * 10 >= ratio_contrast_terminal_tenths * denominator_contrast )) ||
+		   color_contrast_compare "${code_mixed}" "${code_background}" "${color_foreground}" "${code_background}"
+		then
+			break
+		fi
+
+		percent_mix=$(( percent_mix + percent_mix_step ))
+	done
+
+	printf '%s' "${code_mixed}"
+
+}
+
+colors_terminal_find () {
+
+	# use to fill the terminal colours, palette, cursor and selection from the kept choice, the scheme and its highlight or the fixed black terminal
+
+	local index_color
+	local list_colors_hues_normal
+	local list_colors_hues_intense
+	local code_darker="${color_background}"
+	local code_lighter="${color_foreground}"
+
+	if [ "${color_terminal}" = "${list_color_terminals[1]}" ]
+	then
+		color_terminal_background="${color_terminal_fixed_background}"
+		color_terminal_foreground="${color_terminal_fixed_foreground}"
+		color_terminal_cursor="${color_terminal_fixed_foreground}"
+		color_terminal_selected_background="${color_terminal_fixed_foreground}"
+		color_terminal_selected_foreground="${color_terminal_fixed_background}"
+		list_colors_terminal_normal=( "${list_colors_terminal_fixed_normal[@]}" )
+		list_colors_terminal_intense=( "${list_colors_terminal_fixed_intense[@]}" )
+
+		return
+	fi
+
+	if color_contrast_compare "${color_background}" "${color_black}" "${color_foreground}" "${color_black}"
+	then
+		code_darker="${color_foreground}"
+		code_lighter="${color_background}"
+	fi
+
+	color_terminal_background="${color_background}"
+	color_terminal_foreground="${color_foreground}"
+	color_terminal_cursor="${color_selected_background}"
+	color_terminal_selected_background="${color_selected_background}"
+	color_terminal_selected_foreground="${color_selected_foreground}"
+	list_colors_hues_normal=( "${list_colors_terminal_hues_normal[@]}" )
+	list_colors_hues_intense=( "${list_colors_terminal_hues_intense[@]}" )
+	list_colors_hues_normal[index_terminal_dark]="${code_darker}"
+	list_colors_hues_normal[index_terminal_light]="${code_lighter}"
+	list_colors_hues_intense[index_terminal_dark]="${color_secondary}"
+	list_colors_terminal_normal=()
+	list_colors_terminal_intense=()
+
+	# every colour, black and white included, reads on the background
+
+	for index_color in "${!list_colors_hues_normal[@]}"
+	do
+		list_colors_terminal_normal+=( "$(color_readable_find "${list_colors_hues_normal[index_color]}" "${color_background}")" )
+		list_colors_terminal_intense+=( "$(color_readable_find "${list_colors_hues_intense[index_color]}" "${color_background}")" )
+	done
+
+}
+
+color_terminal_known () {
+
+	# use to test a terminal colour choice against the registry
+
+	local item_terminal
+
+	for item_terminal in "${list_color_terminals[@]}"
+	do
+		if [ "${item_terminal}" = "${1}" ]
+		then
+			return 0
+		fi
+	done
+
+	return 1
+
+}
+
+color_terminal_saved_read () {
+
+	# use to print the kept terminal colour choice while the registry still knows it, nothing otherwise
+
+	local name_terminal_saved
+
+	if [ ! -f "${file_color_terminal}" ]
+	then
+		return
+	fi
+
+	read -r name_terminal_saved < "${file_color_terminal}"
+
+	if color_terminal_known "${name_terminal_saved}"
+	then
+		printf '%s' "${name_terminal_saved}"
+	fi
+
+}
+
+color_terminal_saved_write () {
+
+	# use to keep the terminal colour choice for the next theme write
+
+	mkdir --parents "${file_color_terminal%/*}"
+
+	printf '%s\n' "${1}" > "${file_color_terminal}"
 
 }
 
@@ -1019,7 +1393,7 @@ font_height_measure () {
 	local units_em
 	local units_ascender
 	local units_descender
-	local resolution_font="${resolution_font_default}"
+	local resolution_font="${resolution_font_fallback}"
 	local divisor_pixels
 
 	if ! command -v "${name_font_match}" > "${sink}"
@@ -1339,8 +1713,22 @@ settings_current_read () {
 
 name_color_scheme_saved="$(color_scheme_saved_read)"
 color_highlight="$(color_highlight_saved_read)"
+color_terminal="$(color_terminal_saved_read)"
+color_terminal="${color_terminal:-${list_color_terminals[0]}}"
 
 colors_scheme_apply "${name_color_scheme_saved:-${I3_COLOR_SCHEME}}"
+
+# interface font and size kept by the settings
+
+name_font="$(setting_saved_value_read "${name_setting_font}" "${name_font_default}")"
+size_font="$(setting_saved_value_read "${name_setting_font_size}" "${size_font_default}")"
+
+if [[ ! "${size_font}" =~ ${pattern_size_font} ]]
+then
+	size_font="${size_font_default}"
+fi
+
+printf -v font "${format_font_menu}" "${name_font}" "${size_font}"
 
 terminal_find
 

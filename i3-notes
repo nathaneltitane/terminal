@@ -2,13 +2,6 @@
 
 editor="i3-sensible-editor"
 
-directory_notes="${HOME}"/.notes
-
-if [ ! -d "${directory_notes}" ]
-then
-	mkdir --parents "${directory_notes}"
-fi
-
 # shared theme
 
 directory_script="$(dirname -- "${BASH_SOURCE[0]}")"
@@ -17,6 +10,19 @@ file_theme="${directory_script}/i3-theme"
 if [ -f "${file_theme}" ]
 then
 	source "${file_theme}"
+fi
+
+name_setting_folder="notes_folder"
+
+# the folder kept by the settings, the default notes folder without them
+
+settings_current_read
+
+directory_notes="${settings_current[${name_setting_folder}]:-${directory_notes_default}}"
+
+if [ ! -d "${directory_notes}" ]
+then
+	mkdir --parents "${directory_notes}"
 fi
 
 label_prompt="NOTES"

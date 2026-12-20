@@ -105,7 +105,6 @@ done
 label_prompt="SURF"
 prompt="${label_prompt}${separator}"
 name_browser="surf"
-directory_state="${HOME}/.local/state/i3"
 file_history="${directory_state}/history-surf"
 format_line='%s\n'
 format_search="https://www.google.com/search?q=%s"

@@ -146,7 +146,7 @@ image_list () {
 
 	# use to list home images
 
-	find "${HOME}"									\
+	find "${directory_home}"						\
 		-maxdepth "${depth_search}"					\
 		-type f										\
 		-not -path "${pattern_exclude_cache}"		\

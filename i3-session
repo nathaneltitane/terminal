@@ -157,17 +157,6 @@ name_konsole="konsole"
 name_schemes="color-schemes"
 name_profile="${name_scheme}.profile"
 name_colorscheme="${name_scheme}.colorscheme"
-directory_configuration_default="${HOME}/.config"
-directory_configuration="${XDG_CONFIG_HOME:-${directory_configuration_default}}"
-directory_state="${HOME}/.local/state/i3"
-directory_session_configuration="${directory_state}/configuration"
-
-# inside a session the settings home is the session folder, the user settings stay in the default folder
-
-if [ "${directory_configuration}" = "${directory_session_configuration}" ]
-then
-	directory_configuration="${directory_configuration_default}"
-fi
 
 directory_session_data="${directory_state}/data"
 directory_session_konsole="${directory_session_data}/${name_konsole}"
@@ -178,8 +167,8 @@ file_kdeglobals_user="${directory_configuration}/${name_kdeglobals}"
 file_konsolerc_user="${directory_configuration}/${name_konsolerc}"
 file_profile="${directory_session_konsole}/${name_profile}"
 file_colorscheme="${directory_session_konsole}/${name_colorscheme}"
-dirs_data_default="/usr/local/share:/usr/share"
-separator_dirs=":"
+directories_data_fallback="/usr/local/share:/usr/share"
+separator_directories=":"
 format_group='\n[%s]\n'
 format_text='%s\n'
 format_entry='%s=%s\n'
@@ -196,6 +185,89 @@ position_scrollbar_hidden=2
 # cursor theme and size from the kde mouse settings, libxcursor otherwise scales the cursor from the screen size
 
 file_kcminputrc_user="${directory_configuration}/${name_file_mouse_kde}"
+
+# terminal colour adapters, each installed terminal gets the colours the way it reads them
+
+# terminals reading x resources, their resource prefix and the names of the background, text, cursor, selection and palette resources
+
+list_terminals_resources=(
+	zutty
+	xterm
+	urxvt
+)
+
+declare -A prefixes_resources_terminal=(
+	[zutty]="Zutty."
+	[xterm]="XTerm*"
+	[urxvt]="URxvt."
+)
+
+declare -A keys_background_resources_terminal=(
+	[zutty]="bg"
+	[xterm]="background"
+	[urxvt]="background"
+)
+
+declare -A keys_foreground_resources_terminal=(
+	[zutty]="fg"
+	[xterm]="foreground"
+	[urxvt]="foreground"
+)
+
+declare -A keys_cursor_resources_terminal=(
+	[zutty]="cr"
+	[xterm]="cursorColor"
+	[urxvt]="cursorColor"
+)
+
+declare -A keys_selection_resources_terminal=(
+	[xterm]="highlightColor"
+	[urxvt]="highlightColor"
+)
+
+format_key_resources_palette="color%d"
+format_resource_terminal="%s%s: %s\n"
+
+# kitty reads an included colour file and reloads its configuration on a user signal
+
+name_terminal_kitty="kitty"
+file_configuration_kitty="${directory_configuration}/kitty/kitty.conf"
+name_file_colors_kitty="i3-colors.conf"
+line_include_kitty="include ${name_file_colors_kitty}"
+format_entry_kitty="%s %s\n"
+format_key_palette_kitty="color%d"
+signal_reload_kitty="USR1"
+
+# alacritty imports a colour file and reloads it on change, the top level import still read where general.import is newer
+
+name_terminal_alacritty="alacritty"
+file_configuration_alacritty="${directory_configuration}/alacritty/alacritty.toml"
+name_file_colors_alacritty="i3-colors.toml"
+line_import_alacritty="import = [\"${directory_configuration}/alacritty/${name_file_colors_alacritty}\"]"
+list_names_palette_alacritty=(
+	black
+	red
+	green
+	yellow
+	blue
+	magenta
+	cyan
+	white
+)
+format_entry_alacritty="%s = \"%s\"\n"
+
+# st reads no settings, its colours go in as escape sequences from the shell and the input window
+
+file_sequences_terminal="${directory_state}/terminal-colors"
+format_sequence_palette='\e]4;%d;%s\a'
+format_sequence_foreground='\e]10;%s\a'
+format_sequence_background='\e]11;%s\a'
+format_sequence_cursor='\e]12;%s\a'
+
+# open terminals take the sequences on their device, the variable points elsewhere for tests, never at a live session
+
+directory_terminals_open="${I3_TERMINALS_OPEN_DIRECTORY:-/dev/pts}"
+pattern_terminal_open='^[0-9]+$'
 
 # kde joins the login desktop names so wallet users such as chrome open the plasma wallet entry instead of a second secret service key
 
@@ -247,20 +319,6 @@ list_groups_plain=(
 	Colors:Complementary
 )
 
-# icons and gtk theme follow the dark or light variant of the scheme
-
-declare -A names_icons_variant=(
-	[dark]="breeze-dark"
-	[light]="breeze"
-)
-
-declare -A names_theme_gtk_variant=(
-	[dark]="Adwaita:dark"
-	[light]="Adwaita"
-)
-
-name_icons="${names_icons_variant[${variant_color_scheme}]}"
-name_theme_gtk="${names_theme_gtk_variant[${variant_color_scheme}]}"
 
 # default scheme keeps the plain kde scheme name, others carry their own
 
@@ -446,6 +504,10 @@ profile_write () {
 	group_write Scrolling	\
 		"ScrollBarPosition=${position_scrollbar_hidden}"
 
+	group_write "Cursor Options"									\
+		"UseCustomCursorColor=true"									\
+		"CustomCursorColor=$(color_rgb "${color_terminal_cursor}")"
+
 }
 
 settings_link () {
@@ -513,6 +575,205 @@ settings_merge () {
 
 }
 
+terminal_palette_list () {
+
+	# use to fill list_colors_palette with the sixteen terminal colours, normal then intense
+
+	list_colors_palette=( "${list_colors_terminal_normal[@]}" "${list_colors_terminal_intense[@]}" )
+
+}
+
+terminals_resources_write () {
+
+	# use to hand the terminal colours as x resources to each installed terminal that reads them
+
+	local name_terminal
+	local prefix_resources
+	local index_color
+
+	if ! command -v "${name_resources}" > "${sink}"
+	then
+		return
+	fi
+
+	for name_terminal in "${list_terminals_resources[@]}"
+	do
+		if ! command -v "${name_terminal}" > "${sink}"
+		then
+			continue
+		fi
+
+		prefix_resources="${prefixes_resources_terminal[${name_terminal}]}"
+
+		printf "${format_resource_terminal}" "${prefix_resources}" "${keys_background_resources_terminal[${name_terminal}]}" "${color_terminal_background}"
+		printf "${format_resource_terminal}" "${prefix_resources}" "${keys_foreground_resources_terminal[${name_terminal}]}" "${color_terminal_foreground}"
+		printf "${format_resource_terminal}" "${prefix_resources}" "${keys_cursor_resources_terminal[${name_terminal}]}" "${color_terminal_cursor}"
+
+		if [ -n "${keys_selection_resources_terminal[${name_terminal}]}" ]
+		then
+			printf "${format_resource_terminal}" "${prefix_resources}" "${keys_selection_resources_terminal[${name_terminal}]}" "${color_terminal_selected_background}"
+		fi
+
+		for index_color in "${!list_colors_palette[@]}"
+		do
+			printf "${format_resource_terminal}" "${prefix_resources}" "$(printf "${format_key_resources_palette}" "${index_color}")" "${list_colors_palette[index_color]}"
+		done
+	done | "${name_resources}" -nocpp -merge
+
+}
+
+terminal_kitty_write () {
+
+	# use to write the kitty colour file, include it once in the kitty configuration and have open kitty windows read it again
+
+	local file_colors_kitty="${file_configuration_kitty%/*}/${name_file_colors_kitty}"
+	local index_color
+
+	if ! command -v "${name_terminal_kitty}" > "${sink}"
+	then
+		return
+	fi
+
+	mkdir --parents "${file_configuration_kitty%/*}"
+
+	{
+		printf "${format_entry_kitty}" "background" "${color_terminal_background}"
+		printf "${format_entry_kitty}" "foreground" "${color_terminal_foreground}"
+		printf "${format_entry_kitty}" "cursor" "${color_terminal_cursor}"
+		printf "${format_entry_kitty}" "selection_background" "${color_terminal_selected_background}"
+		printf "${format_entry_kitty}" "selection_foreground" "${color_terminal_selected_foreground}"
+
+		for index_color in "${!list_colors_palette[@]}"
+		do
+			printf "${format_entry_kitty}" "$(printf "${format_key_palette_kitty}" "${index_color}")" "${list_colors_palette[index_color]}"
+		done
+	} > "${file_colors_kitty}"
+
+	if ! grep --quiet --line-regexp --fixed-strings "${line_include_kitty}" "${file_configuration_kitty}" 2> "${sink}"
+	then
+		printf '%s\n' "${line_include_kitty}" >> "${file_configuration_kitty}"
+	fi
+
+	pkill --signal "${signal_reload_kitty}" --exact "${name_terminal_kitty}" > "${sink}" 2>&1
+
+}
+
+terminal_alacritty_write () {
+
+	# use to write the alacritty colour file and import it once ahead of the alacritty configuration, open windows follow the file
+
+	local file_colors_alacritty="${file_configuration_alacritty%/*}/${name_file_colors_alacritty}"
+	local index_color
+	local text_configuration=""
+
+	if ! command -v "${name_terminal_alacritty}" > "${sink}"
+	then
+		return
+	fi
+
+	mkdir --parents "${file_configuration_alacritty%/*}"
+
+	{
+		printf '[colors.primary]\n'
+		printf "${format_entry_alacritty}" "background" "${color_terminal_background}"
+		printf "${format_entry_alacritty}" "foreground" "${color_terminal_foreground}"
+		printf '\n[colors.cursor]\n'
+		printf "${format_entry_alacritty}" "cursor" "${color_terminal_cursor}"
+		printf "${format_entry_alacritty}" "text" "${color_terminal_background}"
+		printf '\n[colors.selection]\n'
+		printf "${format_entry_alacritty}" "background" "${color_terminal_selected_background}"
+		printf "${format_entry_alacritty}" "text" "${color_terminal_selected_foreground}"
+		printf '\n[colors.normal]\n'
+
+		for index_color in "${!list_names_palette_alacritty[@]}"
+		do
+			printf "${format_entry_alacritty}" "${list_names_palette_alacritty[index_color]}" "${list_colors_terminal_normal[index_color]}"
+		done
+
+		printf '\n[colors.bright]\n'
+
+		for index_color in "${!list_names_palette_alacritty[@]}"
+		do
+			printf "${format_entry_alacritty}" "${list_names_palette_alacritty[index_color]}" "${list_colors_terminal_intense[index_color]}"
+		done
+	} > "${file_colors_alacritty}"
+
+	if [ -f "${file_configuration_alacritty}" ]
+	then
+		if grep --quiet --fixed-strings "${name_file_colors_alacritty}" "${file_configuration_alacritty}"
+		then
+			return
+		fi
+
+		text_configuration="$(< "${file_configuration_alacritty}")"
+	fi
+
+	printf '%s\n%s\n' "${line_import_alacritty}" "${text_configuration}" > "${file_configuration_alacritty}"
+
+}
+
+terminal_sequences_write () {
+
+	# use to keep the colours as escape sequences for terminals that read no settings, the shell and the input window send them
+
+	local index_color
+
+	mkdir --parents "${file_sequences_terminal%/*}"
+
+	{
+		for index_color in "${!list_colors_palette[@]}"
+		do
+			printf "${format_sequence_palette}" "${index_color}" "${list_colors_palette[index_color]}"
+		done
+
+		printf "${format_sequence_foreground}" "${color_terminal_foreground}"
+		printf "${format_sequence_background}" "${color_terminal_background}"
+		printf "${format_sequence_cursor}" "${color_terminal_cursor}"
+	} > "${file_sequences_terminal}"
+
+}
+
+terminals_theme_write () {
+
+	# use to hand the terminal colours to every terminal adapter, konsole takes them from its own colour scheme
+
+	terminal_palette_list
+
+	terminals_resources_write
+	terminal_kitty_write
+	terminal_alacritty_write
+	terminal_sequences_write
+	terminals_open_colors_send
+
+}
+
+terminals_open_colors_send () {
+
+	# use to recolour the terminals already open, the colour sequences written to every terminal device of the user
+	# the sequences reach the terminal window, not the program running in it
+
+	local path_terminal
+	local text_sequences
+
+	if [ ! -f "${file_sequences_terminal}" ]
+	then
+		return
+	fi
+
+	text_sequences="$(< "${file_sequences_terminal}")"
+
+	for path_terminal in "${directory_terminals_open}"/*
+	do
+		if [[ "${path_terminal##*/}" =~ ${pattern_terminal_open} ]] &&
+		   [ -O "${path_terminal}" ] &&
+		   [ -w "${path_terminal}" ]
+		then
+			printf '%s' "${text_sequences}" > "${path_terminal}" 2> "${sink}"
+		fi
+	done
+
+}
+
 theme_write () {
 
 	# use to write every theme file
@@ -521,6 +782,8 @@ theme_write () {
 		"${directory_session_configuration}"	\
 		"${directory_session_konsole}"			\
 		"${directory_session_schemes}"
+
+	colors_terminal_find
 
 	kdeglobals_write > "${file_colors}"
 	colorscheme_write > "${file_colorscheme}"
@@ -540,6 +803,8 @@ theme_write () {
 		group_write "Desktop Entry"		\
 			"DefaultProfile=${name_profile}"
 	} > "${file_konsolerc}"
+
+	terminals_theme_write
 
 }
 
@@ -695,7 +960,7 @@ fi
 
 export QT_QPA_PLATFORMTHEME="${name_platform_theme}"
 export XDG_CONFIG_HOME="${directory_session_configuration}"
-export XDG_DATA_DIRS="${directory_session_data}${separator_dirs}${XDG_DATA_DIRS:-${dirs_data_default}}"
+export XDG_DATA_DIRS="${directory_session_data}${separator_directories}${XDG_DATA_DIRS:-${directories_data_fallback}}"
 export GTK_THEME="${name_theme_gtk}"
 cursor_export
 

@@ -107,12 +107,9 @@ label_pause="[ Pause ]"
 label_resume="[ Resume ]"
 name_daemon="dunst"
 name_control="dunstctl"
-name_icons="breeze-dark"
 state_paused="true"
-directory_state="${HOME}/.local/state/i3"
 file_configuration="${directory_state}/dunstrc"
-directory_runtime="${XDG_RUNTIME_DIR:-/tmp}"
-file_daemon="${directory_runtime}/i3-notifications-daemon-${USER}"
+option_configuration_daemon="-config"
 seconds_daemon_exit=2
 format_line='%s\n'
 format_row="%5d  %s${separator}%s"
@@ -141,7 +138,7 @@ settings_write () {
 
 	local text_menu
 
-	text_menu="dmenu -i -l ${lines} -p '${label_action}${separator}' -fn ${font} -nb ${color_background} -nf ${color_foreground} -sb ${color_selected_background} -sf ${color_selected_foreground}"
+	text_menu="dmenu -i -l ${lines} -p '${label_action}${separator}' -fn '${font}' -nb ${color_background} -nf ${color_foreground} -sb ${color_selected_background} -sf ${color_selected_foreground}"
 
 	printf "${format_section}" global
 	printf "${format_entry}"												\
@@ -211,28 +208,42 @@ settings_write () {
 
 daemon_running_read () {
 
-	# use to print the id of the dunst started here while it still runs, nothing otherwise
+	# use to print the id of the dunst of this user running with the i3 configuration, nothing otherwise
+	# found by its process and arguments, a kept id went stale once and every restart missed the running dunst (2026-12-20)
 
 	local id_daemon
-	local name_process
+	local arguments_daemon
 
-	if [ ! -f "${file_daemon}" ]
+	while read -r id_daemon
+	do
+		arguments_daemon="$(tr '\0' '\n' < "/proc/${id_daemon}/cmdline" 2> "${sink}")"
+
+		if [[ $'\n'"${arguments_daemon}"$'\n' == *$'\n'"${option_configuration_daemon}"$'\n'"${file_configuration}"$'\n'* ]]
+		then
+			printf '%s' "${id_daemon}"
+
+			return
+		fi
+	done < <(pgrep -u "${name_user}" -x "${name_daemon}" 2> "${sink}")
+
+}
+
+daemon_running_end () {
+
+	# use to end the dunst running with the i3 configuration and wait for it to go
+
+	local id_daemon_running
+
+	id_daemon_running="$(daemon_running_read)"
+
+	if [ -z "${id_daemon_running}" ]
 	then
-		return
+		return 1
 	fi
 
-	read -r id_daemon < "${file_daemon}"
+	kill "${id_daemon_running}"
 
-	if [[ ! "${id_daemon}" =~ ^[0-9]+$ ]] ||
-	   ! read -r name_process < "/proc/${id_daemon}/comm" 2> "${sink}"
-	then
-		return
-	fi
-
-	if [ "${name_process}" = "${name_daemon}" ]
-	then
-		printf '%s' "${id_daemon}"
-	fi
+	timeout "${seconds_daemon_exit}" tail --pid="${id_daemon_running}" --follow /dev/null
 
 }
 
@@ -252,35 +263,29 @@ history_rows () {
 
 # main
 
-# a restart ends the recorded dunst and starts it again with the current theme, nothing runs without one
+# a restart ends the dunst running with the i3 configuration and starts it again with the current theme, nothing runs without one
 
 if [ "${option}" = "restart" ]
 then
-	id_daemon_running="$(daemon_running_read)"
-
-	if [ -z "${id_daemon_running}" ]
+	if ! daemon_running_end
 	then
 		exit 0
 	fi
 
-	kill "${id_daemon_running}"
-
-	timeout "${seconds_daemon_exit}" tail --pid="${id_daemon_running}" --follow /dev/null
-
 	option="start"
 fi
 
-# dunst keeps this process id
+# a start replaces a dunst already running with the i3 configuration, a second one could not take the notifications
 
 if [ "${option}" = "start" ]
 then
+	daemon_running_end
+
 	mkdir -p "${directory_state}"
 
 	settings_write > "${file_configuration}"
 
-	printf "${format_line}" "${$}" > "${file_daemon}"
-
-	exec "${name_daemon}" -config "${file_configuration}"
+	exec "${name_daemon}" "${option_configuration_daemon}" "${file_configuration}"
 fi
 
 if [ "${option}" = "last" ]

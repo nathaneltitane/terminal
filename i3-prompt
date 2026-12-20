@@ -139,7 +139,6 @@ mode_input_shown="shown"
 suffix_label_mode_input=" INPUT"
 name_terminal_prompt="stterm"
 title_window="i3-prompt"
-directory_runtime="${XDG_RUNTIME_DIR:-/tmp}"
 name_channel="i3-prompt-channel"
 path_script="${directory_script}/${script}"
 seconds_wait=1
@@ -223,7 +222,7 @@ input_open () {
 
 	# use to open the input window
 
-	local path_channel_open="${directory_runtime}/${name_channel}-${USER}"
+	local path_channel_open="${directory_runtime}/${name_channel}-${name_user}"
 	local path_process
 	local descriptor_channel
 	local id_terminal

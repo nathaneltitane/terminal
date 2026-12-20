@@ -92,7 +92,14 @@ prompt="${label_prompt}${separator}"
 label_full="FULL"
 label_window="WINDOW"
 label_area="AREA"
-directory_screenshots="${HOME}/Pictures"
+name_setting_folder="screenshot_folder"
+
+# the folder kept by the settings, the pictures folder of the desktop without them
+
+settings_current_read
+
+directory_screenshots="${settings_current[${name_setting_folder}]:-$(directory_pictures_find)}"
+
 format_name="Screenshot-%Y-%m-%d-%H%M%S.png"
 format_line='%s\n'
 seconds_delay="0.2"

@@ -47,11 +47,13 @@ list_settings=(
 	bar_date
 	bar_temperature
 	bar_labels
+	font_name
 	font_size
 	pointer_theme
 	pointer_size_pixels
 	color_scheme
 	color_highlight
+	color_terminal
 	background_image
 	background_display
 	screensaver
@@ -70,6 +72,8 @@ list_settings=(
 	lock_symbol_size_percent
 	standby_delay_minutes
 	volume_step_percent
+	screenshot_folder
+	notes_folder
 )
 
 declare -A groups_setting=(
@@ -97,11 +101,13 @@ declare -A groups_setting=(
 	[bar_date]="bar"
 	[bar_temperature]="bar"
 	[bar_labels]="bar"
+	[font_name]="appearance"
 	[font_size]="appearance"
 	[pointer_theme]="appearance"
 	[pointer_size_pixels]="appearance"
 	[color_scheme]="appearance"
 	[color_highlight]="appearance"
+	[color_terminal]="appearance"
 	[background_image]="appearance"
 	[background_display]="appearance"
 	[screensaver]="screensaver"
@@ -120,6 +126,8 @@ declare -A groups_setting=(
 	[lock_symbol_size_percent]="lock"
 	[standby_delay_minutes]="lock"
 	[volume_step_percent]="audio"
+	[screenshot_folder]="folders"
+	[notes_folder]="folders"
 )
 
 declare -A labels_setting=(
@@ -147,11 +155,13 @@ declare -A labels_setting=(
 	[bar_date]="bar date"
 	[bar_temperature]="bar temperature"
 	[bar_labels]="bar labels"
+	[font_name]="font"
 	[font_size]="font size"
 	[pointer_theme]="pointer theme"
 	[pointer_size_pixels]="pointer size"
 	[color_scheme]="color scheme"
 	[color_highlight]="highlight"
+	[color_terminal]="terminal"
 	[background_image]="background"
 	[background_display]="background display"
 	[screensaver]="screensaver"
@@ -170,6 +180,8 @@ declare -A labels_setting=(
 	[lock_symbol_size_percent]="lock symbol size"
 	[standby_delay_minutes]="standby minutes"
 	[volume_step_percent]="volume step"
+	[screenshot_folder]="screenshots"
+	[notes_folder]="notes"
 )
 
 declare -A choices_setting=(
@@ -197,11 +209,13 @@ declare -A choices_setting=(
 	[bar_date]="month-day-year|day-month-year|year-month-day"
 	[bar_temperature]="grouped|detailed"
 	[bar_labels]="shown|hidden"
+	[font_name]="$(mapfile -t list_fonts_monospace < <(fonts_monospace_find); IFS="${separator_choices}"; printf '%s' "${list_fonts_monospace[*]}")"
 	[font_size]="5|10|15|20|25|30"
 	[pointer_theme]="$(mapfile -t list_themes_cursor < <(cursor_themes_find); IFS="${separator_choices}"; printf '%s' "${list_themes_cursor[*],,}")"
 	[pointer_size_pixels]="24|32|48|64|96"
 	[color_scheme]="$(IFS="${separator_choices}"; printf '%s' "${list_color_schemes[*]}")"
 	[color_highlight]="$(IFS="${separator_choices}"; printf '%s' "${list_color_highlights[*]}")"
+	[color_terminal]="$(IFS="${separator_choices}"; printf '%s' "${list_color_terminals[*]}")"
 	[background_image]="solid"
 	[background_display]="center|fill|scale|tile|zoom"
 	[screensaver]="on|off"
@@ -220,6 +234,8 @@ declare -A choices_setting=(
 	[lock_symbol_size_percent]="10|15|20|25|30|40|50"
 	[standby_delay_minutes]="5|10|15|20|30|45|60|none"
 	[volume_step_percent]="1|2|5|10|20"
+	[screenshot_folder]="$(directory_pictures_find)"
+	[notes_folder]="${directory_notes_default}"
 )
 
 # typed values beyond the choices, settings without a pattern take their choices only
@@ -245,11 +261,13 @@ declare -A patterns_setting=(
 	[lock_symbol_size_percent]='^([1-9]|[1-9][0-9])$'
 	[standby_delay_minutes]='^[1-9][0-9]*$'
 	[volume_step_percent]='^([1-9]|[1-4][0-9]|50)$'
+	[screenshot_folder]='^/.+'
+	[notes_folder]='^/.+'
 )
 
 declare -A defaults_setting=(
-	[gaps_inner]="10"
-	[gaps_outer]="10"
+	[gaps_inner]="5"
+	[gaps_outer]="5"
 	[gaps_smart]="inverse_outer"
 	[border_tiled]="normal 0"
 	[border_floating]="normal 2"
@@ -272,11 +290,13 @@ declare -A defaults_setting=(
 	[bar_date]="month-day-year"
 	[bar_temperature]="grouped"
 	[bar_labels]="hidden"
-	[font_size]="10"
+	[font_name]="${name_font_default}"
+	[font_size]="${size_font_default}"
 	[pointer_theme]="${name_theme_cursor_default,,}"
 	[pointer_size_pixels]="${size_cursor_default_pixels}"
 	[color_scheme]="${list_color_schemes[0]}"
 	[color_highlight]="${list_color_highlights[0]}"
+	[color_terminal]="${list_color_terminals[0]}"
 	[background_image]="solid"
 	[background_display]="fill"
 	[screensaver]="on"
@@ -295,6 +315,8 @@ declare -A defaults_setting=(
 	[lock_symbol_size_percent]="25"
 	[standby_delay_minutes]="15"
 	[volume_step_percent]="5"
+	[screenshot_folder]="$(directory_pictures_find)"
+	[notes_folder]="${directory_notes_default}"
 )
 
 # defaults only reach new windows, these commands carry the value to open ones
@@ -332,6 +354,8 @@ declare -A scripts_setting=(
 	[lock_symbol]="i3-lock"
 	[lock_symbol_size_percent]="i3-lock"
 	[volume_step_percent]="i3-audio"
+	[screenshot_folder]="i3-screenshot"
+	[notes_folder]="i3-notes"
 )
 
 # settings another script keeps, read and written through it so each value has one home, the store names its <store>_store_read and <store>_store_write
@@ -341,6 +365,7 @@ declare -A stores_setting=(
 	[pointer_size_pixels]="cursor"
 	[color_scheme]="colors"
 	[color_highlight]="highlight"
+	[color_terminal]="terminal"
 	[background_image]="background"
 	[background_display]="background"
 )
@@ -355,12 +380,16 @@ declare -A finders_color_setting=(
 
 declare -A finders_name_setting=(
 	[pointer_theme]="cursor_theme_title_find"
+	[color_scheme]="color_scheme_title_find"
 	[color_highlight]="color_highlight_title_find"
 )
 
 # typed values kept as typed, paths and symbols, every other value goes to lowercase
 
 declare -A cases_kept_setting=(
+	[screenshot_folder]=1
+	[notes_folder]=1
+	[font_name]=1
 	[background_image]=1
 	[screensaver_folder]=1
 	[lock_symbol]=1
@@ -511,6 +540,7 @@ file_confirm="${directory_script}/i3-confirm"
 name_script_colors="i3-colors"
 option_colors_color="--color"
 option_colors_highlight="--highlight"
+option_colors_terminal="--terminal"
 format_row_color="<span foreground='%s'>%s %-*s </span><span background='%s' foreground='%s'> %s </span>"
 index_menu_typed="-1"
 name_script_backgrounds="i3-backgrounds"
@@ -524,18 +554,16 @@ name_program_idle="xset"
 value_screensaver_off="off"
 value_standby_none="none"
 seconds_minute=60
+file_fonts_applied="${directory_state}/fonts-applied"
+name_script_session="i3-session"
+option_session_theme="--theme"
+option_session_color="--color"
+name_script_notifications="i3-notifications"
+option_notifications_restart="--restart"
 
 # cursor kept in the kde mouse settings of the user, the session folder only links to them
 
-directory_configuration_session="${HOME}/.local/state/i3/configuration"
-directory_configuration_user="${XDG_CONFIG_HOME:-${HOME}/.config}"
-
-if [ "${directory_configuration_user}" = "${directory_configuration_session}" ]
-then
-	directory_configuration_user="${HOME}/.config"
-fi
-
-file_mouse_kde_user="${directory_configuration_user}/${name_file_mouse_kde}"
+file_mouse_kde_user="${directory_configuration}/${name_file_mouse_kde}"
 
 declare -A keys_cursor_kde=(
 	[pointer_theme]="${key_theme_cursor_kde}"
@@ -545,24 +573,24 @@ declare -A keys_cursor_kde=(
 # gtk settings files that name the cursor, each key rewritten where the file already holds it
 
 declare -A formats_theme_cursor_gtk=(
-	["${directory_configuration_user}/gtk-3.0/settings.ini"]='gtk-cursor-theme-name=%s'
-	["${directory_configuration_user}/gtk-4.0/settings.ini"]='gtk-cursor-theme-name=%s'
-	["${directory_configuration_user}/gtkrc-2.0"]='gtk-cursor-theme-name="%s"'
-	["${HOME}/.gtkrc-2.0"]='gtk-cursor-theme-name="%s"'
-	["${directory_configuration_user}/xsettingsd/xsettingsd.conf"]='Gtk/CursorThemeName "%s"'
+	["${directory_configuration}/gtk-3.0/settings.ini"]='gtk-cursor-theme-name=%s'
+	["${directory_configuration}/gtk-4.0/settings.ini"]='gtk-cursor-theme-name=%s'
+	["${directory_configuration}/gtkrc-2.0"]='gtk-cursor-theme-name="%s"'
+	["${directory_home}/.gtkrc-2.0"]='gtk-cursor-theme-name="%s"'
+	["${directory_configuration}/xsettingsd/xsettingsd.conf"]='Gtk/CursorThemeName "%s"'
 )
 
 declare -A formats_size_cursor_gtk=(
-	["${directory_configuration_user}/gtk-3.0/settings.ini"]='gtk-cursor-theme-size=%s'
-	["${directory_configuration_user}/gtk-4.0/settings.ini"]='gtk-cursor-theme-size=%s'
-	["${directory_configuration_user}/gtkrc-2.0"]='gtk-cursor-theme-size=%s'
-	["${HOME}/.gtkrc-2.0"]='gtk-cursor-theme-size=%s'
-	["${directory_configuration_user}/xsettingsd/xsettingsd.conf"]='Gtk/CursorThemeSize %s'
+	["${directory_configuration}/gtk-3.0/settings.ini"]='gtk-cursor-theme-size=%s'
+	["${directory_configuration}/gtk-4.0/settings.ini"]='gtk-cursor-theme-size=%s'
+	["${directory_configuration}/gtkrc-2.0"]='gtk-cursor-theme-size=%s'
+	["${directory_home}/.gtkrc-2.0"]='gtk-cursor-theme-size=%s'
+	["${directory_configuration}/xsettingsd/xsettingsd.conf"]='Gtk/CursorThemeSize %s'
 )
 
 name_program_xsettings="xsettingsd"
 signal_reload_xsettings="HUP"
-file_theme_cursor_alias="${XDG_DATA_HOME:-${HOME}/.local/share}/${name_folder_icons}/${name_theme_cursor_alias}/index.theme"
+file_theme_cursor_alias="${directory_data}/${name_folder_icons}/${name_theme_cursor_alias}/index.theme"
 format_theme_cursor_alias='[Icon Theme]\nInherits=%s\n'
 name_program_root="xsetroot"
 name_cursor_root="left_ptr"
@@ -764,6 +792,33 @@ settings_windows_apply () {
 
 }
 
+fonts_apply () {
+
+	# use to carry a changed font or size beyond i3, kde and konsole through the session theme, notifications through a restart, menus read it when they open
+
+	local text_fonts="${values_setting[font_name]} ${values_setting[font_size]}"
+	local text_fonts_applied=""
+
+	if [ -f "${file_fonts_applied}" ]
+	then
+		read -r text_fonts_applied < "${file_fonts_applied}"
+	fi
+
+	if [ "${text_fonts}" = "${text_fonts_applied}" ]
+	then
+		return
+	fi
+
+	mkdir --parents "${file_fonts_applied%/*}"
+
+	printf '%s\n' "${text_fonts}" > "${file_fonts_applied}"
+
+	"${directory_script}/${name_script_session}" "${option_session_theme}" "${option_session_color}" "${color_scheme}" > "${sink}" 2>&1
+
+	setsid --fork "${directory_script}/${name_script_notifications}" "${option_notifications_restart}" > "${sink}" 2>&1
+
+}
+
 idle_timers_apply () {
 
 	# use to set the x screensaver that xss-lock follows, the screensaver runs for the cycle before the lock, and the standby
@@ -843,6 +898,24 @@ highlight_store_write () {
 	color_highlight="${2}"
 
 	colors_scheme_apply "${color_scheme}"
+
+}
+
+terminal_store_read () {
+
+	# use to take the terminal colour choice the theme loaded
+
+	values_setting[color_terminal]="${color_terminal:-${list_color_terminals[0]}}"
+
+}
+
+terminal_store_write () {
+
+	# use to set the terminal colours through the colour script, which writes every terminal theme again
+
+	"${directory_script}/${name_script_colors}" "${option_colors_terminal}" "${2}" > "${sink}" 2>&1
+
+	color_terminal="${2}"
 
 }
 
@@ -1095,7 +1168,7 @@ stores_read () {
 
 value_case_set () {
 
-	# use to print a typed or given value in lowercase, a value of a setting that keeps its case as typed unless it names a choice
+	# use to print a typed or given value in lowercase, a value of a setting that keeps its case as typed unless it names a choice in any case, then as the choice
 
 	local item_choice
 
@@ -1105,9 +1178,9 @@ value_case_set () {
 
 		for item_choice in "${list_choices[@]}"
 		do
-			if [ "${item_choice}" = "${2,,}" ]
+			if [ "${item_choice,,}" = "${2,,}" ]
 			then
-				printf '%s' "${2,,}"
+				printf '%s' "${item_choice}"
 
 				return
 			fi
@@ -1187,6 +1260,8 @@ settings_apply () {
 	settings_windows_apply
 
 	settings_appliers_run
+
+	fonts_apply
 
 }
 

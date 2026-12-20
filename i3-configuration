@@ -31,8 +31,6 @@
 
 # variables ────────────────────────────────────────────────────────────────────
 
-set $font_name	Monospace
-
 # main modifier is the windows key, alt stays free for applications
 
 set $modifier	Mod4
@@ -106,8 +104,8 @@ set_from_resource $color_placeholder         i3.color.placeholder         #815FA
 
 # settings from i3-settings as x resources i3.setting.<name>, registry defaults when i3 starts without them
 
-set_from_resource $setting_gaps_inner            i3.setting.gaps_inner             10
-set_from_resource $setting_gaps_outer            i3.setting.gaps_outer             10
+set_from_resource $setting_gaps_inner            i3.setting.gaps_inner             5
+set_from_resource $setting_gaps_outer            i3.setting.gaps_outer             5
 set_from_resource $setting_gaps_smart            i3.setting.gaps_smart             inverse_outer
 set_from_resource $setting_border_tiled          i3.setting.border_tiled           normal 0
 set_from_resource $setting_border_floating       i3.setting.border_floating        normal 2
@@ -126,6 +124,7 @@ set_from_resource $setting_bar_mode              i3.setting.bar_mode            
 set_from_resource $setting_bar_position          i3.setting.bar_position           bottom
 set_from_resource $setting_bar_workspace_buttons i3.setting.bar_workspace_buttons  yes
 set_from_resource $setting_bar_mode_indicator    i3.setting.bar_mode_indicator     yes
+set_from_resource $setting_font_name             i3.setting.font_name              Noto Sans Mono
 set_from_resource $setting_font_size             i3.setting.font_size              10
 
 # A - border
@@ -145,7 +144,7 @@ client.background          $color_background
 
 # fonts
 
-font pango:$font_name $setting_font_size
+font pango:$setting_font_name $setting_font_size
 
 # windows
 
@@ -626,7 +625,7 @@ bindsym $modifier+Shift+e $execute i3-exit
 bar {
 	status_command $status
 
-	font pango:$font_name $setting_font_size
+	font pango:$setting_font_name $setting_font_size
 
 	binding_mode_indicator $setting_bar_mode_indicator
 

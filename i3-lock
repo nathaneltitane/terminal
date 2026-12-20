@@ -109,7 +109,7 @@ list_arguments_trash=(
 	trash
 	--force
 )
-directory_image_lock="${XDG_RUNTIME_DIR:-/tmp}"
+directory_image_lock="${directory_runtime}"
 prefix_image_lock="i3-lock-symbol"
 extension_image_lock=".png"
 pattern_monitor_display="([0-9]+)/[0-9]+x([0-9]+)/[0-9]+\+([0-9]+)\+([0-9]+)"
@@ -304,7 +304,7 @@ locker_running_check () {
 
 	# use to test for a lock already shown
 
-	pgrep -x -u "${USER}" "${name_locker}" > "${sink}"
+	pgrep -x -u "${name_user}" "${name_locker}" > "${sink}"
 
 }
 

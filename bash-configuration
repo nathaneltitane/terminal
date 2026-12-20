@@ -162,6 +162,18 @@ then
 	return
 fi
 
+# st reads no colour settings, the i3 session keeps the terminal colours for it as escape sequences
+
+file_sequences_terminal="${HOME}/.local/state/i3/terminal-colors"
+pattern_terminal_sequences="st*"
+
+type_terminal_shell="${TERM:-}"
+if [[ "${type_terminal_shell}" == ${pattern_terminal_sequences} ]] &&
+   [ -f "${file_sequences_terminal}" ]
+then
+	printf '%s' "$(< "${file_sequences_terminal}")"
+fi
+
 # options ──────────────────────────────────────────────────────────────────────
 
 shopt -s cdspell
@@ -217,10 +229,10 @@ fi
 # colors ───────────────────────────────────────────────────────────────────────
 
 colors_selection=(
-	white="255"
-	silver="248"
-	grey="243"
-	black="238"
+	white="15"
+	silver="7"
+	grey="8"
+	black="0"
 
 	red="1"
 	crimson="88"

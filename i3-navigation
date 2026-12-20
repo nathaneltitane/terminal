@@ -1,7 +1,5 @@
 #!/bin/bash
 
-selection_navigation="${HOME}"
-
 # shared theme
 
 directory_script="$(dirname -- "${BASH_SOURCE[0]}")"
@@ -12,12 +10,12 @@ then
 	source "${file_theme}"
 fi
 
+selection_navigation="${directory_home}"
 prompt="NAVIGATION${separator}"
 
 count_entries_history=3
-directory_state="${HOME}/.local/state/i3"
 file_history="${directory_state}/history-navigation"
-file_history_previous="${HOME}/.local/bin/.i3-navigation-history"
+file_history_previous="${directory_home}/.local/bin/.i3-navigation-history"
 format_line='%s\n'
 prefix_path="/"
 selection_current="."

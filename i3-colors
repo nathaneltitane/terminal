@@ -44,13 +44,20 @@ do
 			shift
 		;;
 
+		-t|--terminal)
+			option="terminal"
+			color_terminal_requested="${2}"
+
+			shift
+		;;
+
 		-l|--list)
 			option="list"
 		;;
 
 		-h|--help)
 			echo
-			echo -e "Usage: ./${script} -m | -c [Scheme] | -g [Highlight] | -l | -h"
+			echo -e "Usage: ./${script} -m | -c [Scheme] | -g [Highlight] | -t [Terminal] | -l | -h"
 			echo
 			echo -e "Options:"
 			echo
@@ -64,6 +71,9 @@ do
 			echo
 			echo -e "-g, --highlight  Set the hi[g]hlight over the scheme selection color: ${list_color_highlights[*]} or a #rrggbb code"
 			echo -e "                 ${list_color_highlights[0]} keeps the highlight of the scheme."
+			echo
+			echo -e "-t, --terminal   Set the [t]erminal colors: ${list_color_terminals[*]}"
+			echo -e "                 ${list_color_terminals[0]} follows the scheme and highlight, ${list_color_terminals[1]} keeps a black terminal."
 			echo
 			echo -e "-l, --list       [L]ist the color schemes, the active one marked."
 			echo
@@ -84,7 +94,7 @@ do
 
 		*)
 			echo
-			echo -e "Usage: ./${script} -m | -c [Scheme] | -g [Highlight] | -l | -h"
+			echo -e "Usage: ./${script} -m | -c [Scheme] | -g [Highlight] | -t [Terminal] | -l | -h"
 			echo
 			echo -e "Unknown option: '${script} ${1}':"
 			echo -e "Type './${script} -h' for help and usage information."
@@ -130,6 +140,21 @@ then
 	exit 1
 fi
 
+# terminal colour check against the registry
+
+if [ "${option}" = "terminal" ] &&
+   ! color_terminal_known "${color_terminal_requested,,}"
+then
+	echo
+	echo -e "Usage: ./${script} -t [${list_color_terminals[*]}]"
+	echo
+	echo -e "Unknown terminal colors: '${color_terminal_requested}':"
+	echo -e "Type './${script} -h' for help and usage information."
+	echo
+
+	exit 1
+fi
+
 # variables
 
 label_prompt="COLORS"
@@ -158,7 +183,7 @@ group_icons_all=0
 
 path_configuration_kde="/kdeglobals"
 signal_configuration_kde="org.kde.kconfig.notify.ConfigChanged"
-file_kdeglobals_session="${HOME}/.local/state/i3/configuration/kdeglobals"
+file_kdeglobals_session="${directory_session_configuration}/kdeglobals"
 list_prefixes_groups_color_kde=(
 	"Colors:"
 	"ColorEffects:"
@@ -180,7 +205,9 @@ scheme_row_format () {
 		marker_row="${marker_scheme_active}"
 	fi
 
-	printf "${format_row_scheme}" "${marker_row}" "${name_scheme^^}"
+	local title_scheme="$(color_scheme_title_find "${name_scheme}")"
+
+	printf "${format_row_scheme}" "${marker_row}" "${title_scheme^^}"
 
 }
 
@@ -310,12 +337,14 @@ colors_menu_show () {
 	# use to pick a scheme, the menu opens again in the new colours until escape
 
 	local item_scheme
+	local title_scheme
 	local selection
 	local state_scheme_picked
 
 	while :
 	do
-		prompt="${label_prompt}${separator}${color_scheme^^}${separator}"
+		title_scheme="$(color_scheme_title_find "${color_scheme}")"
+		prompt="${label_prompt}${separator}${title_scheme^^}${separator}"
 
 		selection="$(
 			for item_scheme in "${list_color_schemes[@]}"
@@ -347,6 +376,18 @@ colors_menu_show () {
 
 }
 
+color_terminal_switch () {
+
+	# use to keep the terminal colour choice and write every terminal theme again with the active scheme
+
+	color_terminal="${1,,}"
+
+	color_terminal_saved_write "${color_terminal}"
+
+	colors_refresh "${color_scheme}"
+
+}
+
 # main
 
 if [ "${option}" = "list" ]
@@ -363,6 +404,10 @@ then
 elif [ "${option}" = "highlight" ]
 then
 	color_highlight_switch "${color_highlight_requested}"
+
+elif [ "${option}" = "terminal" ]
+then
+	color_terminal_switch "${color_terminal_requested}"
 else
 	colors_menu_show
 fi
