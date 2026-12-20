@@ -254,7 +254,7 @@ delimiter_class_values="\", \""
 list_delimiters_title_suffix=( " — " " – " " - " " | " )
 pattern_name_normal="[^[:alnum:]]"
 pattern_separators_class="[-_.]"
-length_window_maximum_characters=40
+length_window_maximum_characters=30
 format_window="%s [ %s ]"
 
 # widths of changing numbers so blocks after them keep their place, values filled with leading zeros

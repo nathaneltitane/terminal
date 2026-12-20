@@ -443,7 +443,7 @@ index_frame_media=0
 state_ticker_media=0
 joiner_media=" - "
 length_media_maximum_characters=40
-marker_text_cut="…"
+marker_text_cut="..."
 
 # cursor theme and size kept in the kde mouse settings, read at login and set from the settings menu
 
@@ -1611,14 +1611,21 @@ media_playing_format () {
 
 text_length_cut () {
 
-	# use to cut a text to a number of characters, its last character replaced by the cut marker
+	# use to cut a text to a number of characters, the kept part trimmed of trailing spaces and ended by the cut marker
 
 	local text="${1}"
 	local length_maximum_characters="${2}"
+	local length_kept_characters=$(( length_maximum_characters - ${#marker_text_cut} ))
+	local text_spaces_trailing
 
 	if [ "${#text}" -gt "${length_maximum_characters}" ]
 	then
-		text="${text:0:$(( length_maximum_characters - 1 ))}${marker_text_cut}"
+		text="${text:0:${length_kept_characters}}"
+
+		# spaces left at the cut
+
+		text_spaces_trailing="${text##*[![:space:]]}"
+		text="${text%"${text_spaces_trailing}"}${marker_text_cut}"
 	fi
 
 	printf '%s' "${text}"
