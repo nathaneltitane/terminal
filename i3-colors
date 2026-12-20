@@ -14,7 +14,7 @@ fi
 
 # version
 
-version="2026-12-18"
+version="2026-12-20"
 
 # defaults
 
@@ -37,13 +37,20 @@ do
 			shift
 		;;
 
+		-g|--highlight)
+			option="highlight"
+			color_highlight_requested="${2}"
+
+			shift
+		;;
+
 		-l|--list)
 			option="list"
 		;;
 
 		-h|--help)
 			echo
-			echo -e "Usage: ./${script} -m | -c [Scheme] | -l | -h"
+			echo -e "Usage: ./${script} -m | -c [Scheme] | -g [Highlight] | -l | -h"
 			echo
 			echo -e "Options:"
 			echo
@@ -53,6 +60,9 @@ do
 			echo -e "-m, --menu       Open the [m]enu of color schemes."
 			echo
 			echo -e "-c, --color      Switch to the [c]olor scheme: ${list_color_schemes[*]}"
+			echo
+			echo -e "-g, --highlight  Set the hi[g]hlight over the scheme selection color: ${list_color_highlights[*]} or a #rrggbb code"
+			echo -e "                 ${list_color_highlights[0]} keeps the highlight of the scheme."
 			echo
 			echo -e "-l, --list       [L]ist the color schemes, the active one marked."
 			echo
@@ -73,7 +83,7 @@ do
 
 		*)
 			echo
-			echo -e "Usage: ./${script} -m | -c [Scheme] | -l | -h"
+			echo -e "Usage: ./${script} -m | -c [Scheme] | -g [Highlight] | -l | -h"
 			echo
 			echo -e "Unknown option: '${script} ${1}':"
 			echo -e "Type './${script} -h' for help and usage information."
@@ -98,6 +108,21 @@ then
 	echo -e "Usage: ./${script} -c [${list_color_schemes[*]}]"
 	echo
 	echo -e "Unknown color scheme: '${color_scheme_requested}':"
+	echo -e "Type './${script} -h' for help and usage information."
+	echo
+
+	exit 1
+fi
+
+# highlight check against the registry
+
+if [ "${option}" = "highlight" ] &&
+   ! color_highlight_known "${color_highlight_requested}"
+then
+	echo
+	echo -e "Usage: ./${script} -g [${list_color_highlights[*]} #rrggbb]"
+	echo
+	echo -e "Unknown highlight: '${color_highlight_requested}':"
 	echo -e "Type './${script} -h' for help and usage information."
 	echo
 
@@ -159,11 +184,33 @@ kde_signal_send () {
 
 color_scheme_switch () {
 
-	# use to recolour i3, the bar, menus, notifications and kde applications, and keep the scheme for later
+	# use to keep the scheme for later and recolour everything with it
 
 	local name_scheme="${1}"
 
 	color_scheme_saved_write "${name_scheme}"
+
+	colors_refresh "${name_scheme}"
+
+}
+
+color_highlight_switch () {
+
+	# use to keep the highlight for later and recolour everything with the active scheme under it
+
+	color_highlight="${1,,}"
+
+	color_highlight_saved_write "${color_highlight}"
+
+	colors_refresh "${color_scheme}"
+
+}
+
+colors_refresh () {
+
+	# use to recolour i3, the bar, menus, notifications and kde applications from a scheme and the kept highlight
+
+	local name_scheme="${1}"
 
 	colors_scheme_apply "${name_scheme}"
 
@@ -239,6 +286,10 @@ then
 elif [ "${option}" = "color" ]
 then
 	color_scheme_switch "${color_scheme_requested}"
+
+elif [ "${option}" = "highlight" ]
+then
+	color_highlight_switch "${color_highlight_requested}"
 else
 	colors_menu_show
 fi

@@ -125,6 +125,66 @@ declare -gA colors_scheme_breeze_dark=(
 
 file_color_scheme="${HOME}/.local/state/i3/color-scheme"
 
+# highlight over the scheme selection colour, kde accent colours from the plasma colour settings, the first keeps the scheme highlight, a typed #rrggbb code stands for itself
+
+list_color_highlights=(
+	scheme
+	pink
+	red
+	orange
+	yellow
+	green
+	teal
+	blue
+	purple
+	violet
+	grey
+)
+
+declare -gA colors_highlight=(
+	[pink]="#E93A9A"
+	[red]="#E93D58"
+	[orange]="#E9643A"
+	[yellow]="#E8CB2D"
+	[green]="#3DD425"
+	[teal]="#00D3B8"
+	[blue]="#3DAEE9"
+	[purple]="#B875DC"
+	[violet]="#926EE4"
+	[grey]="#686B6F"
+)
+
+pattern_color_code='^#[0-9A-Fa-f]{6}$'
+file_color_highlight="${HOME}/.local/state/i3/color-highlight"
+
+# relative luminance on squared channels, weights in ten thousandths, the offset of the contrast ratio a twentieth of full white
+
+weight_luminance_red=2126
+weight_luminance_green=7152
+weight_luminance_blue=722
+divisor_luminance_offset=20
+
+# colour menus through rofi, dmenu draws a row in one colour, the rofi theme copies the dmenu look and size
+
+name_menu_colors="rofi"
+file_theme_menu_colors="${XDG_RUNTIME_DIR:-/tmp}/i3-menu-colors.rasi"
+format_output_menu_colors="i s"
+monitor_menu_colors=-4
+width_padding_menu_cells=1
+height_menu_row_extra_pixels=2
+resolution_font_default=96
+pattern_resolution_font='^Xft\.dpi:[[:space:]]*([0-9]+)'
+name_font_match="fc-match"
+format_font_match="%{file}"
+offset_font_tables_count=4
+offset_font_tables=12
+size_font_table_record=16
+offset_font_table_location=8
+offset_font_units_em=18
+offset_font_ascender=4
+offset_font_descender=6
+points_inch=72
+
 # interface colours handed to i3 as x resources
 
 name_resources="xrdb"
@@ -342,6 +402,184 @@ colors_scheme_apply () {
 
 	variant_color_scheme="${colors_scheme[variant]}"
 
+	# scheme selection colours kept apart, the highlight replaces them
+
+	color_selected_background_scheme="${color_selected_background}"
+	color_selected_foreground_scheme="${color_selected_foreground}"
+
+	color_highlight_apply
+
+}
+
+color_highlight_known () {
+
+	# use to test a highlight name against the registry or a #rrggbb code
+
+	local item_highlight
+
+	if [[ "${1}" =~ ${pattern_color_code} ]]
+	then
+		return 0
+	fi
+
+	for item_highlight in "${list_color_highlights[@]}"
+	do
+		if [ "${item_highlight}" = "${1}" ]
+		then
+			return 0
+		fi
+	done
+
+	return 1
+
+}
+
+color_highlight_code_find () {
+
+	# use to print the #RRGGBB code of a highlight, the scheme highlight for the first entry and unknown names
+
+	if [[ "${1}" =~ ${pattern_color_code} ]]
+	then
+		printf '%s' "${1^^}"
+
+	elif [ -n "${colors_highlight[${1}]}" ]
+	then
+		printf '%s' "${colors_highlight[${1}]}"
+	else
+		printf '%s' "${color_selected_background_scheme}"
+	fi
+
+}
+
+color_luminance_measure () {
+
+	# use to print the luminance of a #rrggbb code on squared channels, weighted in ten thousandths
+
+	local code_color="${1#\#}"
+	local value_red=$(( 16#${code_color:0:2} ))
+	local value_green=$(( 16#${code_color:2:2} ))
+	local value_blue=$(( 16#${code_color:4:2} ))
+
+	printf '%s' $(( weight_luminance_red * value_red * value_red + weight_luminance_green * value_green * value_green + weight_luminance_blue * value_blue * value_blue ))
+
+}
+
+color_contrast_measure () {
+
+	# use to print the contrast of two colours as the lighter and darker luminance with the offset, ratio of the two numbers
+
+	local luminance_first
+	local luminance_second
+	local luminance_offset
+
+	luminance_first="$(color_luminance_measure "${1}")"
+	luminance_second="$(color_luminance_measure "${2}")"
+	luminance_offset="$(( $(color_luminance_measure "${color_white}") / divisor_luminance_offset ))"
+
+	if [ "${luminance_first}" -lt "${luminance_second}" ]
+	then
+		printf '%s %s' $(( luminance_second + luminance_offset )) $(( luminance_first + luminance_offset ))
+	else
+		printf '%s %s' $(( luminance_first + luminance_offset )) $(( luminance_second + luminance_offset ))
+	fi
+
+}
+
+color_contrast_compare () {
+
+	# use to test that the contrast of the first pair is at least the contrast of the second pair
+
+	local numerator_first
+	local denominator_first
+	local numerator_second
+	local denominator_second
+
+	read -r numerator_first denominator_first <<< "$(color_contrast_measure "${1}" "${2}")"
+	read -r numerator_second denominator_second <<< "$(color_contrast_measure "${3}" "${4}")"
+
+	(( numerator_first * denominator_second >= numerator_second * denominator_first ))
+
+}
+
+color_selected_text_find () {
+
+	# use to print the selected text colour over a highlight, the scheme one while it keeps the contrast the scheme gives its own highlight
+	# otherwise the scheme text, background or selected text colour with the most contrast
+
+	local code_highlight="${1}"
+	local color_text_best="${color_selected_foreground_scheme}"
+	local item_color
+
+	if color_contrast_compare "${color_selected_foreground_scheme}" "${code_highlight}" "${color_selected_foreground_scheme}" "${color_selected_background_scheme}"
+	then
+		printf '%s' "${color_selected_foreground_scheme}"
+
+		return
+	fi
+
+	for item_color in "${color_foreground_scheme}" "${color_background_scheme}"
+	do
+		if ! color_contrast_compare "${color_text_best}" "${code_highlight}" "${item_color}" "${code_highlight}"
+		then
+			color_text_best="${item_color}"
+		fi
+	done
+
+	printf '%s' "${color_text_best}"
+
+}
+
+color_highlight_apply () {
+
+	# use to put the kept highlight over the scheme selection colours, the scheme ones stay for the first entry and unknown names
+
+	local code_highlight
+
+	color_foreground_scheme="${color_foreground}"
+	color_background_scheme="${color_background}"
+
+	if [ -z "${color_highlight}" ] ||
+	   [ "${color_highlight}" = "${list_color_highlights[0]}" ] ||
+	   ! color_highlight_known "${color_highlight}"
+	then
+		return
+	fi
+
+	code_highlight="$(color_highlight_code_find "${color_highlight}")"
+
+	color_selected_background="${code_highlight}"
+	color_selected_foreground="$(color_selected_text_find "${code_highlight}")"
+
+}
+
+color_highlight_saved_read () {
+
+	# use to print the kept highlight while the registry still accepts it, nothing otherwise
+
+	local name_highlight_saved
+
+	if [ ! -f "${file_color_highlight}" ]
+	then
+		return
+	fi
+
+	read -r name_highlight_saved < "${file_color_highlight}"
+
+	if color_highlight_known "${name_highlight_saved}"
+	then
+		printf '%s' "${name_highlight_saved}"
+	fi
+
+}
+
+color_highlight_saved_write () {
+
+	# use to keep the highlight for every later menu, bar and application theme
+
+	mkdir --parents "${file_color_highlight%/*}"
+
+	printf '%s\n' "${1}" > "${file_color_highlight}"
+
 }
 
 color_scheme_saved_read () {
@@ -512,6 +750,172 @@ menu_show () {
 		-sb "${color_selected_background}"	\
 		-sf "${color_selected_foreground}"	\
 		"${@}"
+
+}
+
+markup_escape () {
+
+	# use to print text safe inside rofi markup
+
+	# an unescaped ampersand in a replacement stands for the matched text since bash 5.2
+
+	local text_markup="${1//&/\&amp;}"
+
+	text_markup="${text_markup//</\&lt;}"
+	text_markup="${text_markup//>/\&gt;}"
+	text_markup="${text_markup//\'/\&apos;}"
+
+	printf '%s' "${text_markup}"
+
+}
+
+font_bytes_read () {
+
+	# use to print a big endian unsigned number of a byte count at an offset of the font file
+
+	local value_bytes=0
+	local item_byte
+
+	for item_byte in $(od -An -tu1 -j "${1}" -N "${2}" "${file_font_menu}" 2> "${sink}")
+	do
+		value_bytes=$(( value_bytes * 256 + item_byte ))
+	done
+
+	printf '%s' "${value_bytes}"
+
+}
+
+font_height_measure () {
+
+	# use to print the theme font height in pixels as xft sizes it, ascent and descent from the font tables rounded up, nothing without a readable font
+
+	local count_tables
+	local index_table
+	local offset_record
+	local tag_table
+	local offset_head=""
+	local offset_hhea=""
+	local units_em
+	local units_ascender
+	local units_descender
+	local resolution_font="${resolution_font_default}"
+	local divisor_pixels
+
+	if ! command -v "${name_font_match}" > "${sink}"
+	then
+		return
+	fi
+
+	file_font_menu="$("${name_font_match}" --format "${format_font_match}" "${name_font}" < /dev/null 2> "${sink}")"
+
+	if [ ! -r "${file_font_menu}" ]
+	then
+		return
+	fi
+
+	count_tables="$(font_bytes_read "${offset_font_tables_count}" 2)"
+
+	for (( index_table = 0; index_table < count_tables; index_table++ ))
+	do
+		offset_record=$(( offset_font_tables + index_table * size_font_table_record ))
+		tag_table="$(dd if="${file_font_menu}" bs=1 skip="${offset_record}" count=4 2> "${sink}")"
+
+		if [ "${tag_table}" = "head" ]
+		then
+			offset_head="$(font_bytes_read $(( offset_record + offset_font_table_location )) 4)"
+
+		elif [ "${tag_table}" = "hhea" ]
+		then
+			offset_hhea="$(font_bytes_read $(( offset_record + offset_font_table_location )) 4)"
+		fi
+	done
+
+	if [ -z "${offset_head}" ] ||
+	   [ -z "${offset_hhea}" ]
+	then
+		return
+	fi
+
+	units_em="$(font_bytes_read $(( offset_head + offset_font_units_em )) 2)"
+	units_ascender="$(font_bytes_read $(( offset_hhea + offset_font_ascender )) 2)"
+	units_descender="$(font_bytes_read $(( offset_hhea + offset_font_descender )) 2)"
+
+	# descender is negative, two complement of sixteen bits
+
+	if [ "${units_descender}" -ge 32768 ]
+	then
+		units_descender=$(( 65536 - units_descender ))
+	fi
+
+	if [ "${units_em}" -eq 0 ]
+	then
+		return
+	fi
+
+	if [[ "$("${name_resources}" -query < /dev/null 2> "${sink}")" =~ ${pattern_resolution_font} ]]
+	then
+		resolution_font="${BASH_REMATCH[1]}"
+	fi
+
+	divisor_pixels=$(( points_inch * units_em ))
+
+	printf '%s' $(( (units_ascender * size_font * resolution_font + divisor_pixels - 1) / divisor_pixels + (units_descender * size_font * resolution_font + divisor_pixels - 1) / divisor_pixels ))
+
+}
+
+menu_colors_show () {
+
+	# use to show a menu of rofi markup rows from standard input in the dmenu look, rows as tall as dmenu rows with their colours edge to edge
+	# prints the picked row index then the row, or -1 then the typed text
+
+	local height_font_pixels
+	local factor_height_row="1"
+	local width_prompt_cells=$(( ${#prompt} + 2 * width_padding_menu_cells ))
+	local line_row
+
+	# the rows wait on standard input, the measure reads nothing from it
+
+	height_font_pixels="$(font_height_measure < /dev/null)"
+
+	if [[ "${height_font_pixels}" =~ ^[1-9][0-9]*$ ]]
+	then
+		printf -v factor_height_row '%d.%03d' $(( (height_font_pixels + height_menu_row_extra_pixels) / height_font_pixels )) $(( (height_font_pixels + height_menu_row_extra_pixels) % height_font_pixels * 1000 / height_font_pixels ))
+	fi
+
+	cat > "${file_theme_menu_colors}" <<- THEME
+		* {
+			background-color: ${color_background};
+			text-color: ${color_foreground};
+			border: 0;
+			margin: 0;
+			padding: 0;
+			spacing: 0;
+			font: "${name_font} ${size_font}";
+		}
+		window { location: north; anchor: north; width: 100%; }
+		mainbox { children: [ inputbar, listview ]; }
+		inputbar { children: [ prompt, entry ]; }
+		prompt { background-color: ${color_selected_background}; text-color: ${color_selected_foreground}; padding: 1px ${width_padding_menu_cells}ch; }
+		entry { padding: 1px ${width_padding_menu_cells}ch; placeholder: ""; cursor-width: 2px; }
+		listview { scrollbar: false; fixed-height: false; dynamic: true; margin: 0 0 0 ${width_prompt_cells}ch; }
+		element { children: [ element-text ]; }
+		element normal.normal, element alternate.normal, element normal.active, element alternate.active, element normal.urgent, element alternate.urgent { background-color: ${color_background}; text-color: ${color_foreground}; }
+		element selected.normal, element selected.active, element selected.urgent { background-color: ${color_selected_background}; text-color: ${color_selected_foreground}; }
+		element-text { background-color: inherit; text-color: inherit; highlight: none; }
+	THEME
+
+	while IFS= read -r line_row
+	do
+		printf '<span line_height="%s">%s</span>\n' "${factor_height_row}" "${line_row}"
+	done | "${name_menu_colors}"			\
+		-dmenu								\
+		-markup-rows						\
+		-i									\
+		-l "${lines}"						\
+		-p "${prompt}"						\
+		-m "${monitor_menu_colors}"			\
+		-format "${format_output_menu_colors}"	\
+		-theme "${file_theme_menu_colors}"
 
 }
 
@@ -713,6 +1117,7 @@ settings_current_read () {
 # colours, terminal and menu height for every script, the kept scheme first, then the one the session names
 
 name_color_scheme_saved="$(color_scheme_saved_read)"
+color_highlight="$(color_highlight_saved_read)"
 
 colors_scheme_apply "${name_color_scheme_saved:-${I3_COLOR_SCHEME}}"
 

@@ -14,7 +14,7 @@ fi
 
 # version
 
-version="2026-12-19"
+version="2026-12-20"
 
 # settings registry, one entry per i3 setting in menu order, read by the menus, the options, the checks and the i3 configuration fallbacks
 # lowercase throughout, the menus show groups, labels and values in caps and turn picked or typed text back to lowercase
@@ -49,6 +49,7 @@ list_settings=(
 	bar_labels
 	font_size
 	color_scheme
+	color_highlight
 	background_image
 	background_display
 	screensaver
@@ -96,6 +97,7 @@ declare -A groups_setting=(
 	[bar_labels]="bar"
 	[font_size]="appearance"
 	[color_scheme]="colors"
+	[color_highlight]="colors"
 	[background_image]="colors"
 	[background_display]="colors"
 	[screensaver]="screensaver"
@@ -143,6 +145,7 @@ declare -A labels_setting=(
 	[bar_labels]="bar labels"
 	[font_size]="font size"
 	[color_scheme]="color scheme"
+	[color_highlight]="highlight"
 	[background_image]="background image"
 	[background_display]="background display"
 	[screensaver]="screensaver"
@@ -190,6 +193,7 @@ declare -A choices_setting=(
 	[bar_labels]="shown|hidden"
 	[font_size]="5|10|15|20|25|30"
 	[color_scheme]="$(IFS="${separator_choices}"; printf '%s' "${list_color_schemes[*]}")"
+	[color_highlight]="$(IFS="${separator_choices}"; printf '%s' "${list_color_highlights[*]}")"
 	[background_image]="solid"
 	[background_display]="center|fill|scale|tile|zoom"
 	[screensaver]="on|off"
@@ -220,6 +224,7 @@ declare -A patterns_setting=(
 	[floating_size_minimum]='^[0-9]+ x [0-9]+$'
 	[floating_size_maximum]='^(-1|[0-9]+) x (-1|[0-9]+)$'
 	[font_size]='^[1-9][0-9]*$'
+	[color_highlight]='^#[0-9a-f]{6}$'
 	[background_image]='^/.+'
 	[screensaver_delay_minutes]='^[1-9][0-9]*$'
 	[screensaver_folder]='^/.+'
@@ -260,6 +265,7 @@ declare -A defaults_setting=(
 	[bar_labels]="hidden"
 	[font_size]="10"
 	[color_scheme]="${list_color_schemes[0]}"
+	[color_highlight]="${list_color_highlights[0]}"
 	[background_image]="solid"
 	[background_display]="fill"
 	[screensaver]="on"
@@ -321,8 +327,15 @@ declare -A scripts_setting=(
 
 declare -A stores_setting=(
 	[color_scheme]="colors"
+	[color_highlight]="highlight"
 	[background_image]="background"
 	[background_display]="background"
+)
+
+# settings picked in the colour menu, each choice drawn in the colour its finder prints
+
+declare -A finders_color_setting=(
+	[color_highlight]="color_highlight_code_find"
 )
 
 # typed values kept as typed, paths and symbols, every other value goes to lowercase
@@ -477,6 +490,9 @@ separator_saved="="
 file_confirm="${directory_script}/i3-confirm"
 name_script_colors="i3-colors"
 option_colors_color="--color"
+option_colors_highlight="--highlight"
+format_row_color="<span foreground='%s'>%s %-*s </span><span background='%s' foreground='%s'> %s </span>"
+index_menu_typed="-1"
 name_script_backgrounds="i3-backgrounds"
 option_backgrounds_list="--list"
 option_backgrounds_image="--image"
@@ -699,6 +715,28 @@ colors_store_write () {
 	# use to switch the colour scheme through its script, which reloads i3
 
 	"${directory_script}/${name_script_colors}" "${option_colors_color}" "${2}" > "${sink}" 2>&1
+
+}
+
+highlight_store_read () {
+
+	# use to take the highlight the theme loaded
+
+	values_setting[color_highlight]="${color_highlight:-${list_color_highlights[0]}}"
+
+}
+
+highlight_store_write () {
+
+	# use to set the highlight through the colour script, which reloads i3
+
+	"${directory_script}/${name_script_colors}" "${option_colors_highlight}" "${2}" > "${sink}" 2>&1
+
+	# the open menus follow the new highlight
+
+	color_highlight="${2}"
+
+	colors_scheme_apply "${color_scheme}"
 
 }
 
@@ -1024,6 +1062,70 @@ value_menu_show () {
 
 }
 
+value_colors_menu_show () {
+
+	# use to pick or type a colour value in the colour menu, each choice marked and named in its colour, then its code over it with the text colour it gets
+
+	local name_setting="${1}"
+	local name_finder="${finders_color_setting[${name_setting}]}"
+	local item_choice
+	local text_choice
+	local width_choices=0
+	local code_choice
+	local marker_row
+	local selection
+	local index_selection
+	local value_selection
+
+	setting_choices_list "${name_setting}"
+
+	for item_choice in "${list_choices[@]}"
+	do
+		text_choice="$(value_display_format "${name_setting}" "${item_choice}")"
+
+		if [ "${#text_choice}" -gt "${width_choices}" ]
+		then
+			width_choices="${#text_choice}"
+		fi
+	done
+
+	prompt="${label_prompt}${separator}${groups_setting[${name_setting}]^^}${separator}${labels_setting[${name_setting}]^^}${separator}"
+
+	selection="$(
+		for item_choice in "${list_choices[@]}"
+		do
+			code_choice="$("${name_finder}" "${item_choice}")"
+			marker_row="${marker_value_other}"
+
+			if [ "${item_choice}" = "${values_setting[${name_setting}]}" ]
+			then
+				marker_row="${marker_value_current}"
+			fi
+
+			printf "${format_row_color}${format_line}" "${code_choice}" "${marker_row}" "${width_choices}" "$(markup_escape "$(value_display_format "${name_setting}" "${item_choice}")")" "${code_choice}" "$(color_selected_text_find "${code_choice}")" "${code_choice}"
+		done | menu_colors_show
+	)"
+
+	index_selection="${selection%% *}"
+
+	if [[ "${index_selection}" =~ ^[0-9]+$ ]]
+	then
+		value_selection="${list_choices[${index_selection}]}"
+
+	elif [ "${index_selection}" = "${index_menu_typed}" ]
+	then
+		value_selection="$(value_case_set "${name_setting}" "${selection#* }")"
+	else
+		return
+	fi
+
+	if setting_value_valid "${name_setting}" "${value_selection}"
+	then
+		setting_set "${name_setting}" "${value_selection}"
+	fi
+
+}
+
 group_menu_show () {
 
 	# use to pick a setting of one group, the menu opens again with the new value until escape
@@ -1068,7 +1170,12 @@ group_menu_show () {
 			return
 		fi
 
-		value_menu_show "${name_setting_picked}"
+		if [ -n "${finders_color_setting[${name_setting_picked}]}" ]
+		then
+			value_colors_menu_show "${name_setting_picked}"
+		else
+			value_menu_show "${name_setting_picked}"
+		fi
 	done
 
 }
