@@ -390,7 +390,7 @@ audio_combine_unload () {
 audio-combine () {
 
 	# combine two bluetooth speakers into one output - kept alive across dropouts
-	# usage: audio-combine [stop]
+	# usage: audio-combine [start | stop] - start without an action
 
 	local name_sink_combined="bluez_sink_combined"
 
@@ -406,21 +406,45 @@ audio-combine () {
 	local status_connect
 	local status_wait
 	local status_load
-	local argument_stop
+	local action_combine
+	local action_start
+	local action_stop
+	local text_actions
+	local -a list_actions_combine
 	local directory_runtime_default
 	local name_pid_watch
 
-	argument_stop="stop"
+	# actions, the first one when none is given
+
+	action_start="start"
+	action_stop="stop"
+	list_actions_combine=(
+		"${action_start}"
+		"${action_stop}"
+	)
 	directory_runtime_default="/tmp"
 	name_pid_watch="audio-combine.pid"
 
 	file_pid_watch="${XDG_RUNTIME_DIR:-${directory_runtime_default}}/${name_pid_watch}"
 
+	action_combine="${1:-${list_actions_combine[0]}}"
+	action_combine="${action_combine,,}"
+
 	# output starts one line below the command
 
 	echo
 
-	if [ "${1}" = "${argument_stop}" ]
+	if [[ " ${list_actions_combine[*]} " != *" ${action_combine} "* ]]
+	then
+		text_actions="${list_actions_combine[*]}"
+
+		frobulator.err "Invalid action" "[ ${action_combine} ]"
+		frobulator.nul "Use one of: ${text_actions// / | }."
+
+		return 1
+	fi
+
+	if [ "${action_combine}" = "${action_stop}" ]
 	then
 		audio_combine_watch_stop "${file_pid_watch}"
 		audio_combine_unload "${name_sink_combined}"
