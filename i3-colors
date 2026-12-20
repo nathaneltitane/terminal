@@ -60,6 +60,7 @@ do
 			echo -e "-m, --menu       Open the [m]enu of color schemes."
 			echo
 			echo -e "-c, --color      Switch to the [c]olor scheme: ${list_color_schemes[*]}"
+			echo -e "                 The highlight returns to ${list_color_highlights[0]}."
 			echo
 			echo -e "-g, --highlight  Set the hi[g]hlight over the scheme selection color: ${list_color_highlights[*]} or a #rrggbb code"
 			echo -e "                 ${list_color_highlights[0]} keeps the highlight of the scheme."
@@ -184,11 +185,17 @@ kde_signal_send () {
 
 color_scheme_switch () {
 
-	# use to keep the scheme for later and recolour everything with it
+	# use to keep the scheme for later and recolour everything with it under its own highlight
 
 	local name_scheme="${1}"
 
 	color_scheme_saved_write "${name_scheme}"
+
+	# a scheme switch returns the highlight to the scheme default
+
+	color_highlight="${list_color_highlights[0]}"
+
+	color_highlight_saved_write "${color_highlight}"
 
 	colors_refresh "${name_scheme}"
 

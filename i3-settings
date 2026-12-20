@@ -716,6 +716,12 @@ colors_store_write () {
 
 	"${directory_script}/${name_script_colors}" "${option_colors_color}" "${2}" > "${sink}" 2>&1
 
+	# the colour script returns the highlight to the scheme default
+
+	color_highlight="${list_color_highlights[0]}"
+
+	highlight_store_read
+
 }
 
 highlight_store_read () {
