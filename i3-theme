@@ -238,7 +238,7 @@ index_frame_media=0
 state_ticker_media=0
 joiner_media=" - "
 length_media_maximum_characters=40
-marker_media_cut="…"
+marker_text_cut="…"
 
 # functions
 
@@ -604,12 +604,25 @@ media_playing_format () {
 		text_media="${text_artist}"
 	fi
 
-	if [ "${#text_media}" -gt "${length_media_maximum_characters}" ]
-	then
-		text_media="${text_media:0:$(( length_media_maximum_characters - 1 ))}${marker_media_cut}"
-	fi
+	text_media="$(text_length_cut "${text_media}" "${length_media_maximum_characters}")"
 
 	printf '%s' "${marker_media}${text_media:+ ${text_media}}"
+
+}
+
+text_length_cut () {
+
+	# use to cut a text to a number of characters, its last character replaced by the cut marker
+
+	local text="${1}"
+	local length_maximum_characters="${2}"
+
+	if [ "${#text}" -gt "${length_maximum_characters}" ]
+	then
+		text="${text:0:$(( length_maximum_characters - 1 ))}${marker_text_cut}"
+	fi
+
+	printf '%s' "${text}"
 
 }
 

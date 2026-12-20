@@ -31,6 +31,7 @@ list_blocks=(
 	bluetooth
 	volume
 	devices
+	window
 	media
 )
 
@@ -239,6 +240,22 @@ label_address="IP"
 label_disconnected="DISCONNECTED"
 label_volume="VOLUME"
 count_dots_level=4
+
+# focused window from the desktop properties every compliant window manager sets, app class and title without its app suffix
+
+name_xprop="xprop"
+property_window_active="_NET_ACTIVE_WINDOW"
+property_window_class="WM_CLASS"
+property_window_title="_NET_WM_NAME"
+property_window_title_fallback="WM_NAME"
+pattern_window_id="^0x[0-9a-f]+$"
+window_id_none="0x0"
+pattern_property_value="^([A-Za-z_]+)\\([A-Za-z0-9_]+\\) = (.*)$"
+delimiter_class_values="\", \""
+list_delimiters_title_suffix=( " — " " – " " - " " | " )
+pattern_name_normal="[^[:alnum:]]"
+length_window_maximum_characters=40
+format_window="%s [ %s ]"
 
 # widths of changing numbers so blocks after them keep their place, values filled with leading zeros
 # whole percentages up to 100, two decimal percentages and temperatures up to 100.00, memory sizes take the width of their total
@@ -1646,6 +1663,113 @@ network_wireless_format () {
 
 }
 
+window_title_strip () {
+
+	# use to print a window title without a trailing app name that matches the window class
+
+	local text_title="${1}"
+	local name_class_normal="${2//${pattern_name_normal}/}"
+	local item_delimiter
+	local text_suffix
+	local text_suffix_normal
+
+	name_class_normal="${name_class_normal,,}"
+
+	for item_delimiter in "${list_delimiters_title_suffix[@]}"
+	do
+		if [[ "${text_title}" != *"${item_delimiter}"* ]]
+		then
+			continue
+		fi
+
+		text_suffix="${text_title##*"${item_delimiter}"}"
+		text_suffix_normal="${text_suffix//${pattern_name_normal}/}"
+		text_suffix_normal="${text_suffix_normal,,}"
+
+		if [ -n "${name_class_normal}" ] &&
+		   [[ "${text_suffix_normal}" == *"${name_class_normal}" ]]
+		then
+			printf '%s' "${text_title%"${item_delimiter}"*}"
+
+			return
+		fi
+	done
+
+	printf '%s' "${text_title}"
+
+}
+
+status_window () {
+
+	# use to show the focused window as its app and its title, nothing on an empty workspace
+
+	local line_property
+	local id_window
+	local name_class
+	local text_title
+	local text_title_fallback
+	local text_value
+
+	if [ -z "${path_xprop}" ]
+	then
+		return
+	fi
+
+	line_property="$("${path_xprop}" -root "${property_window_active}" 2> "${sink}")"
+	id_window="${line_property##* }"
+
+	if [[ ! "${id_window}" =~ ${pattern_window_id} ]] ||
+	   [ "${id_window}" = "${window_id_none}" ]
+	then
+		return
+	fi
+
+	while IFS= read -r line_property
+	do
+		if [[ ! "${line_property}" =~ ${pattern_property_value} ]]
+		then
+			continue
+		fi
+
+		text_value="${BASH_REMATCH[2]}"
+		text_value="${text_value#\"}"
+		text_value="${text_value%\"}"
+
+		case "${BASH_REMATCH[1]}" in
+			"${property_window_class}")
+				name_class="${text_value##*"${delimiter_class_values}"}"
+				;;
+			"${property_window_title}")
+				text_title="${text_value}"
+				;;
+			"${property_window_title_fallback}")
+				text_title_fallback="${text_value}"
+				;;
+		esac
+	done < <("${path_xprop}" -id "${id_window}" "${property_window_class}" "${property_window_title}" "${property_window_title_fallback}" 2> "${sink}")
+
+	text_title="${text_title:-${text_title_fallback}}"
+	text_title="${text_title//\\\"/\"}"
+	text_title="${text_title//\\\\/\\}"
+	text_title="$(window_title_strip "${text_title}" "${name_class}")"
+
+	if [ -z "${name_class}" ]
+	then
+		return
+	fi
+
+	if [ -z "${text_title}" ] ||
+	   [ "${text_title,,}" = "${name_class,,}" ]
+	then
+		item_add "${name_class^^}"
+
+		return
+	fi
+
+	item_add "$(printf "${format_window}" "${name_class^^}" "$(text_length_cut "${text_title^^}" "${length_window_maximum_characters}")")"
+
+}
+
 status_media () {
 
 	# use to show the playing or paused track of the picked player
@@ -2129,6 +2253,7 @@ status_feed () {
 # optional tools looked up once
 
 path_pactl="$(command -v pactl)"
+path_xprop="$(command -v "${name_xprop}")"
 path_nmcli="$(command -v nmcli)"
 path_bluetoothctl="$(command -v bluetoothctl)"
 path_btmgmt="$(command -v "${name_btmgmt}")"
