@@ -2,7 +2,7 @@
 
 script=$(basename -- "${BASH_SOURCE[0]}")
 
-indent="	"
+padding_line_end=" "
 
 # shared theme
 
@@ -21,6 +21,7 @@ version="2026-12-19"
 # block registry in bar order, each name runs status_<name>
 
 list_blocks=(
+	window
 	host
 	time
 	date
@@ -31,7 +32,6 @@ list_blocks=(
 	bluetooth
 	volume
 	devices
-	window
 	media
 )
 
@@ -2241,7 +2241,7 @@ status_feed () {
 
 		status="${status%"${separator}"}"
 
-		echo -e "${status}${indent}"
+		echo -e "${status}${padding_line_end}"
 
 		unset status
 

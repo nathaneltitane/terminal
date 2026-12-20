@@ -215,6 +215,24 @@ list_readers_configuration_kde=(
 name_desktop_kde="KDE"
 separator_desktops=":"
 
+# kde configuration writers newest first
+
+list_writers_configuration_kde=(
+	kwriteconfig6
+	kwriteconfig5
+)
+
+# kde display management kept off, its kscreen module turns off a sleeping monitor that reports itself unplugged and input cannot wake it again (2026-12-20)
+
+list_names_daemon_configuration_kde=(
+	kded5rc
+	kded6rc
+)
+
+group_module_screen_kde="Module-kscreen"
+key_autoload_kde="autoload"
+value_autoload_off="false"
+
 # kde wallet daemons newest first, the version follows the prefix
 
 list_daemons_wallet_kde=(
@@ -590,6 +608,32 @@ cursor_export () {
 
 }
 
+management_screen_kde_disable () {
+
+	# use to keep the kde display management module from loading, nothing without a kde configuration writer
+
+	local name_writer
+	local name_file
+
+	for name_writer in "${list_writers_configuration_kde[@]}"
+	do
+		if command -v "${name_writer}" > "${sink}"
+		then
+			for name_file in "${list_names_daemon_configuration_kde[@]}"
+			do
+				"${name_writer}"										\
+					--file "${directory_configuration}/${name_file}"	\
+					--group "${group_module_screen_kde}"				\
+					--key "${key_autoload_kde}"							\
+					"${value_autoload_off}" 2> "${sink}"
+			done
+
+			return
+		fi
+	done
+
+}
+
 version_session_kde_find () {
 
 	# use to print the kde version of the newest installed wallet daemon, nothing without one
@@ -685,6 +729,8 @@ export XCURSOR_THEME="${name_cursor}"
 cursor_export
 
 desktops_session_export
+
+management_screen_kde_disable
 
 color_scheme_saved_write "${color_scheme}"
 
