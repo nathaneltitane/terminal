@@ -295,6 +295,9 @@ time_quality_bluetooth_read_seconds=""
 file_quality_bluetooth="${directory_runtime}/i3-status-bluetooth-quality"
 # one reused partial file, a reader ended before its move leaves at most this one behind (a name per process left dozens, 2026-12-20)
 file_quality_bluetooth_partial="${file_quality_bluetooth}.partial"
+# process number of the running reader, shared by every bar in the runtime folder so their readers never overlap on the partial file
+file_quality_bluetooth_reader="${file_quality_bluetooth}.reader"
+format_file_command_line_process="/proc/%s/cmdline"
 separator_quality_bluetooth=" "
 id_reader_quality_bluetooth=""
 
@@ -1904,6 +1907,51 @@ bluetooth_quality_refresh () {
 
 }
 
+bluetooth_quality_reader_running () {
+
+	# use to tell whether the reader in the reader record still runs, started by this bar or another one in the runtime folder
+	# a process number taken over by another program or by this bar itself does not count
+
+	local id_reader
+	local file_command_line
+	local item_argument
+
+	local -a list_arguments
+
+	if [ ! -f "${file_quality_bluetooth_reader}" ]
+	then
+		return 1
+	fi
+
+	read -r id_reader < "${file_quality_bluetooth_reader}"
+
+	if [[ ! "${id_reader}" =~ ${pattern_number} ]] ||
+	   [ "${id_reader}" = "${$}" ]
+	then
+		return 1
+	fi
+
+	printf -v file_command_line "${format_file_command_line_process}" "${id_reader}"
+
+	if [ ! -r "${file_command_line}" ]
+	then
+		return 1
+	fi
+
+	mapfile -d '' -t list_arguments < "${file_command_line}" 2> "${sink}"
+
+	for item_argument in "${list_arguments[@]}"
+	do
+		if [ "${item_argument##*/}" = "${script}" ]
+		then
+			return 0
+		fi
+	done
+
+	return 1
+
+}
+
 status_bluetooth () {
 
 	# use to show connected devices with their link quality, read again in the background every interval_quality_bluetooth_seconds
@@ -1924,13 +1972,15 @@ status_bluetooth () {
 
 	if { [ -z "${time_quality_bluetooth_read_seconds}" ] ||
 	     (( SECONDS - time_quality_bluetooth_read_seconds >= interval_quality_bluetooth_seconds )); } &&
-	   ! { [ -n "${id_reader_quality_bluetooth}" ] && kill -0 "${id_reader_quality_bluetooth}" 2> "${sink}"; }
+	   ! bluetooth_quality_reader_running
 	then
 		time_quality_bluetooth_read_seconds="${SECONDS}"
 
 		bluetooth_quality_refresh > "${sink}" &
 
 		id_reader_quality_bluetooth="${!}"
+
+		printf '%s\n' "${id_reader_quality_bluetooth}" > "${file_quality_bluetooth_reader}"
 	fi
 
 	if [ -f "${file_quality_bluetooth}" ]
