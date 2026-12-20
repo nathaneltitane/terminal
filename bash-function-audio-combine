@@ -209,6 +209,56 @@ audio_combine_outputs () {
 	echo "${count_inputs_combined}"
 }
 
+audio_combine_description_find () {
+
+	# print the human readable name of the given sinks - their own descriptions joined - a sink without one by its name
+	# a single quote would end the quoted module argument - shown as a typographic apostrophe
+
+	local name_sink_wanted
+	local name_sink
+	local line_sink
+	local text_description
+	local text_joined
+	local prefix_name
+	local prefix_description
+	local separator_descriptions
+	local character_quote
+	local character_apostrophe
+
+	local -A descriptions_sink=()
+
+	prefix_name="Name: "
+	prefix_description="Description: "
+	separator_descriptions=" + "
+	character_quote="'"
+	character_apostrophe="’"
+
+	while IFS= read -r line_sink
+	do
+		line_sink="${line_sink#"${line_sink%%[![:space:]]*}"}"
+
+		if [[ "${line_sink}" = "${prefix_name}"* ]]
+		then
+			name_sink="${line_sink#"${prefix_name}"}"
+
+		elif [[ "${line_sink}" = "${prefix_description}"* ]] &&
+		     [ -n "${name_sink}" ]
+		then
+			descriptions_sink[${name_sink}]="${line_sink#"${prefix_description}"}"
+
+			name_sink=""
+		fi
+	done < <(LC_ALL=C pactl list sinks 2> "${sink}")
+
+	for name_sink_wanted in "${@}"
+	do
+		text_description="${descriptions_sink[${name_sink_wanted}]:-${name_sink_wanted}}"
+		text_joined+="${text_joined:+${separator_descriptions}}${text_description//${character_quote}/${character_apostrophe}}"
+	done
+
+	echo "${text_joined}"
+}
+
 audio_combine_load () {
 
 	# (re)create the combined sink - make it default - move playing streams to it
@@ -222,6 +272,8 @@ audio_combine_load () {
 	local text_slaves_joined
 	local status_load
 	local name_module_combine
+	local text_description_combined
+	local parameter_sink_properties
 	local parameter_sink_name
 	local parameter_slaves
 	local parameter_adjust
@@ -233,6 +285,7 @@ audio_combine_load () {
 
 	name_module_combine="module-combine-sink"
 	parameter_sink_name="sink_name"
+	parameter_sink_properties="sink_properties"
 	parameter_slaves="slaves"
 	parameter_adjust="adjust_time=0"
 	separator_slaves=","
@@ -243,10 +296,14 @@ audio_combine_load () {
 
 	text_slaves_joined="${list_sinks_slave[*]}"
 
+	# the combined sink shown under the names of its speakers - its sink name is for the scripts
+
+	text_description_combined="$(audio_combine_description_find "${list_sinks_slave[@]}")"
+
 	# adjust_time=0: no rate adjustment timer - pulseaudio 16.1 aborts in its callback
 	# ('u->time_event == e' in module-combine-sink time_callback) - dropping both speakers
 
-	pactl load-module "${name_module_combine}" "${parameter_sink_name}=${name_sink_combined}" "${parameter_slaves}=${text_slaves_joined// /${separator_slaves}}" "${parameter_adjust}" > "${sink}"
+	pactl load-module "${name_module_combine}" "${parameter_sink_name}=${name_sink_combined}" "${parameter_sink_properties}=\"device.description='${text_description_combined}'\"" "${parameter_slaves}=${text_slaves_joined// /${separator_slaves}}" "${parameter_adjust}" > "${sink}"
 
 	status_load="${?}"
 
@@ -407,6 +464,7 @@ audio-combine () {
 	local status_wait
 	local status_load
 	local action_combine
+	local text_description_combined
 	local action_start
 	local action_stop
 	local text_actions
@@ -446,10 +504,12 @@ audio-combine () {
 
 	if [ "${action_combine}" = "${action_stop}" ]
 	then
+		text_description_combined="$(audio_combine_description_find "${name_sink_combined}")"
+
 		audio_combine_watch_stop "${file_pid_watch}"
 		audio_combine_unload "${name_sink_combined}"
 
-		frobulator.inf "Combined audio stopped" "[ ${name_sink_combined} ]"
+		frobulator.inf "Combined audio stopped" "[ ${text_description_combined} ]"
 
 		return 0
 	fi
@@ -490,6 +550,10 @@ audio-combine () {
 		list_sinks_slave+=("${name_sink_slave}")
 	done
 
+	# one watcher at a time - the old one stopped before the rebuild, it would answer the sink leaving and coming back
+
+	audio_combine_watch_stop "${file_pid_watch}"
+
 	audio_combine_load "${name_sink_combined}" "${list_sinks_slave[@]}"
 
 	status_load="${?}"
@@ -499,11 +563,7 @@ audio-combine () {
 		return "${status_load}"
 	fi
 
-	# one watcher at a time
-
-	audio_combine_watch_stop "${file_pid_watch}"
-
 	audio_combine_watch "${file_pid_watch}" "${name_sink_combined}" "${list_addresses_bluetooth[*]}" "${list_sinks_slave[@]}"
 
-	frobulator.scs "Combined audio active" "[ ${name_sink_combined} ]"
+	frobulator.scs "Combined audio active" "[ $(audio_combine_description_find "${name_sink_combined}") ]"
 }
