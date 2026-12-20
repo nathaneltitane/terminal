@@ -123,6 +123,8 @@ limit_notifications=5
 length_history=20
 size_frame=1
 size_padding=5
+# space between the icon and the text
+size_padding_icon_text=10
 size_icon_minimum=16
 size_icon_maximum=32
 seconds_age=60
@@ -137,6 +139,11 @@ settings_write () {
 	# use to write the dunst theme
 
 	local text_menu
+	local color_notification
+
+	# notifications one tone darker than the window background, like the solid background fill
+
+	color_notification="$(color_mix "${color_background}" "${color_black}" "${percent_tone_darker}")"
 
 	text_menu="dmenu -i -l ${lines} -p '${label_action}${separator}' -fn '${font}' -nb ${color_background} -nf ${color_foreground} -sb ${color_selected_background} -sf ${color_selected_foreground}"
 
@@ -155,7 +162,7 @@ settings_write () {
 		separator_color frame												\
 		padding "${size_padding}"											\
 		horizontal_padding "${size_padding}"								\
-		text_icon_padding "${size_padding}"									\
+		text_icon_padding "${size_padding_icon_text}"						\
 		gap_size "${size_padding}"											\
 		frame_width "${size_frame}"											\
 		corner_radius 0														\
@@ -181,27 +188,27 @@ settings_write () {
 		mouse_middle_click "do_action, close_current"						\
 		mouse_right_click close_all
 
-	# low fades to the secondary colour and critical turns red like urgent workspaces
+	# background and every frame one tone darker than the window background, low fades to the secondary colour and critical text turns red like urgent workspaces
 
 	printf "${format_section}" urgency_low
 	printf "${format_entry}"														\
-		background "$(printf "${format_text}" "${color_background}")"				\
+		background "$(printf "${format_text}" "${color_notification}")"				\
 		foreground "$(printf "${format_text}" "${color_secondary}")"		\
-		frame_color "$(printf "${format_text}" "${color_selected_background}")"		\
+		frame_color "$(printf "${format_text}" "${color_notification}")"		\
 		timeout "${seconds_low}"
 
 	printf "${format_section}" urgency_normal
 	printf "${format_entry}"														\
-		background "$(printf "${format_text}" "${color_background}")"				\
+		background "$(printf "${format_text}" "${color_notification}")"				\
 		foreground "$(printf "${format_text}" "${color_foreground}")"				\
-		frame_color "$(printf "${format_text}" "${color_selected_background}")"		\
+		frame_color "$(printf "${format_text}" "${color_notification}")"		\
 		timeout "${seconds_normal}"
 
 	printf "${format_section}" urgency_critical
 	printf "${format_entry}"											\
-		background "$(printf "${format_text}" "${color_background}")"	\
+		background "$(printf "${format_text}" "${color_notification}")"	\
 		foreground "$(printf "${format_text}" "${color_urgent}")"		\
-		frame_color "$(printf "${format_text}" "${color_urgent}")"		\
+		frame_color "$(printf "${format_text}" "${color_notification}")"		\
 		timeout "${seconds_critical}"
 
 }

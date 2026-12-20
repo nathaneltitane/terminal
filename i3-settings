@@ -56,6 +56,7 @@ list_settings=(
 	color_terminal
 	background_image
 	background_display
+	background_scheme
 	screensaver
 	screensaver_delay_minutes
 	screensaver_folder
@@ -108,8 +109,9 @@ declare -A groups_setting=(
 	[color_scheme]="appearance"
 	[color_highlight]="appearance"
 	[color_terminal]="appearance"
-	[background_image]="appearance"
-	[background_display]="appearance"
+	[background_image]="background"
+	[background_display]="background"
+	[background_scheme]="background"
 	[screensaver]="screensaver"
 	[screensaver_delay_minutes]="screensaver"
 	[screensaver_folder]="screensaver"
@@ -164,6 +166,7 @@ declare -A labels_setting=(
 	[color_terminal]="terminal"
 	[background_image]="background"
 	[background_display]="background display"
+	[background_scheme]="background scheme"
 	[screensaver]="screensaver"
 	[screensaver_delay_minutes]="screensaver minutes"
 	[screensaver_folder]="folder"
@@ -218,6 +221,7 @@ declare -A choices_setting=(
 	[color_terminal]="$(IFS="${separator_choices}"; printf '%s' "${list_color_terminals[*]}")"
 	[background_image]="solid"
 	[background_display]="center|fill|scale|tile|zoom"
+	[background_scheme]="on|off"
 	[screensaver]="on|off"
 	[screensaver_delay_minutes]="1|5|10|15|20|30|45|60"
 	[screensaver_folder]="preferences"
@@ -268,7 +272,7 @@ declare -A patterns_setting=(
 declare -A defaults_setting=(
 	[gaps_inner]="5"
 	[gaps_outer]="5"
-	[gaps_smart]="inverse_outer"
+	[gaps_smart]="off"
 	[border_tiled]="normal 0"
 	[border_floating]="normal 2"
 	[borders_edge_hidden]="none"
@@ -299,6 +303,7 @@ declare -A defaults_setting=(
 	[color_terminal]="${list_color_terminals[0]}"
 	[background_image]="solid"
 	[background_display]="fill"
+	[background_scheme]="${background_scheme_default}"
 	[screensaver]="on"
 	[screensaver_delay_minutes]="5"
 	[screensaver_folder]="preferences"
@@ -329,6 +334,7 @@ declare -A commands_setting=(
 # settings outside i3, applied by their function instead of x resources, counted from the last input
 
 declare -A appliers_setting=(
+	[background_scheme]="background_apply"
 	[screensaver]="idle_timers_apply"
 	[screensaver_delay_minutes]="idle_timers_apply"
 	[lock_delay_minutes]="idle_timers_apply"
@@ -547,6 +553,7 @@ name_script_backgrounds="i3-backgrounds"
 option_backgrounds_list="--list"
 option_backgrounds_image="--image"
 option_backgrounds_display="--display"
+option_backgrounds_restore="--restore"
 name_list_image="image"
 name_list_display="display"
 name_command_confirmed="true"
@@ -816,6 +823,14 @@ fonts_apply () {
 	"${directory_script}/${name_script_session}" "${option_session_theme}" "${option_session_color}" "${color_scheme}" > "${sink}" 2>&1
 
 	setsid --fork "${directory_script}/${name_script_notifications}" "${option_notifications_restart}" > "${sink}" 2>&1
+
+}
+
+background_apply () {
+
+	# use to redraw the background, its solid fill follows the window background or with background_scheme on the highlight
+
+	"${directory_script}/${name_script_backgrounds}" "${option_backgrounds_restore}" > "${sink}" 2>&1
 
 }
 

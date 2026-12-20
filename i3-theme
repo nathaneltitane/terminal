@@ -44,6 +44,11 @@ size_image_solid="1x1"
 directory_image_solid="${directory_runtime}"
 prefix_image_solid="i3-background-"
 extension_image_solid=".png"
+# the solid fill one tone darker than the window background, or than the highlight with background_scheme on, the step of the dark highlight variants
+percent_tone_darker=28
+name_setting_background_scheme="background_scheme"
+value_background_scheme_on="on"
+background_scheme_default="off"
 
 # interface font and size, kept by the settings, these until the kept ones are read at the end of the theme
 
@@ -1230,10 +1235,25 @@ colors_resources_load () {
 
 background_draw () {
 
-	# use to show the last picked background image, or without one a solid fill in the menu highlight colour of the active scheme
+	# use to show the last picked background image, or without one a solid fill one tone darker than the window background of the active scheme
+	# with background_scheme on the fill follows the highlight instead, every other place takes the highlight either way
 	# the fill is a tiled one pixel image set through feh, which publishes the root pixmap the compositor paints
 
-	local path_image_solid="${directory_image_solid}/${prefix_image_solid}${color_selected_background#\#}${extension_image_solid}"
+	local state_background_scheme
+	local color_base
+	local color_fill
+	local path_image_solid
+
+	state_background_scheme="$(setting_saved_value_read "${name_setting_background_scheme}" "${background_scheme_default}")"
+	color_base="${color_background}"
+
+	if [ "${state_background_scheme}" = "${value_background_scheme_on}" ]
+	then
+		color_base="${color_selected_background}"
+	fi
+
+	color_fill="$(color_mix "${color_base}" "${color_black}" "${percent_tone_darker}")"
+	path_image_solid="${directory_image_solid}/${prefix_image_solid}${color_fill#\#}${extension_image_solid}"
 
 	if [ -x "${file_background}" ]
 	then
@@ -1244,7 +1264,7 @@ background_draw () {
 
 	if [ ! -s "${path_image_solid}" ]
 	then
-		"${command_image_solid}" -size "${size_image_solid}" "xc:${color_selected_background}" "${path_image_solid}" || return 1
+		"${command_image_solid}" -size "${size_image_solid}" "xc:${color_fill}" "${path_image_solid}" || return 1
 	fi
 
 	"${command_background}" "${list_arguments_background_solid[@]}" "${path_image_solid}"

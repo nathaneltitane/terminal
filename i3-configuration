@@ -70,7 +70,7 @@ set $mode_gaps_right      Right Gaps:      + | - | 0 [local] / Shift + + | - | 0
 
 # startup ──────────────────────────────────────────────────────────────────────
 
-# background - last pick or a solid fill in the menu highlight colour
+# background - last pick or a solid fill one tone darker than the window background
 
 $execute i3-backgrounds --restore
 
@@ -106,7 +106,7 @@ set_from_resource $color_placeholder         i3.color.placeholder         #815FA
 
 set_from_resource $setting_gaps_inner            i3.setting.gaps_inner             5
 set_from_resource $setting_gaps_outer            i3.setting.gaps_outer             5
-set_from_resource $setting_gaps_smart            i3.setting.gaps_smart             inverse_outer
+set_from_resource $setting_gaps_smart            i3.setting.gaps_smart             off
 set_from_resource $setting_border_tiled          i3.setting.border_tiled           normal 0
 set_from_resource $setting_border_floating       i3.setting.border_floating        normal 2
 set_from_resource $setting_borders_edge_hidden   i3.setting.borders_edge_hidden    none

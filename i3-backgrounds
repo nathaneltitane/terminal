@@ -99,7 +99,7 @@ do
 			echo
 			echo -e "-m, --menu        Open the background [m]enu to pick an image and its display method."
 			echo
-			echo -e "-r, --restore     [R]estore the last picked image, or without one a solid fill in the menu highlight colour."
+			echo -e "-r, --restore     [R]estore the last picked image, or without one a solid fill one tone darker than the window background, the highlight with background_scheme on."
 			echo
 			echo -e "-i, --image       Set the background [i]mage, ${value_image_solid} for the solid fill."
 			echo
