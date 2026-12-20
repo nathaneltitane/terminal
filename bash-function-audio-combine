@@ -53,28 +53,66 @@ audio_combine_connect () {
 	return 1
 }
 
+audio_combine_sink_find () {
+
+	# print the sink of a bluetooth device - found by its address in the sink name:
+	# pulseaudio names it bluez_sink.<address>.a2dp_sink - pipewire bluez_output.<address>.<number>
+	# a high fidelity sink over a headset one when the device offers both
+
+	local address_bluetooth="${1}"
+
+	local index_sink
+	local name_sink
+	local name_sink_found
+	local address_sink
+	local pattern_sink_device
+	local pattern_sink_headset
+	local separator_address
+	local separator_sink
+
+	separator_address=":"
+	separator_sink="_"
+	address_sink="${address_bluetooth//${separator_address}/${separator_sink}}"
+	pattern_sink_device="bluez_*.${address_sink}.*"
+	pattern_sink_headset="*head*"
+
+	while IFS=$'\t' read -r index_sink name_sink _
+	do
+		if [[ "${name_sink}" != ${pattern_sink_device} ]]
+		then
+			continue
+		fi
+
+		if [ -z "${name_sink_found}" ] ||
+		   [[ "${name_sink_found}" = ${pattern_sink_headset} ]]
+		then
+			name_sink_found="${name_sink}"
+		fi
+	done < <(LC_ALL=C pactl list short sinks 2> "${sink}")
+
+	if [ -z "${name_sink_found}" ]
+	then
+		return 1
+	fi
+
+	echo "${name_sink_found}"
+}
+
 audio_combine_sink_wait () {
 
-	# wait for a sink to appear
+	# wait for the sink of a bluetooth device to appear - print its name
 
-	local name_sink="${1}"
+	local address_bluetooth="${1}"
 	local timeout_sink="${2:-15}"
 
 	local index_second_wait
-	local list_sinks
-	local character_tab
 	local delay_wait
 
-	character_tab=$'\t'
 	delay_wait="1"
 
 	for (( index_second_wait = 0 ; index_second_wait < timeout_sink ; index_second_wait ++ ))
 	do
-		# one line per sink: index / name / driver / format / state - tab separated
-
-		list_sinks="$(pactl list short sinks)"
-
-		if [[ "${list_sinks}" = *"${character_tab}${name_sink}${character_tab}"* ]]
+		if audio_combine_sink_find "${address_bluetooth}"
 		then
 			return 0
 		fi
@@ -85,24 +123,88 @@ audio_combine_sink_wait () {
 	return 1
 }
 
+audio_combine_modules () {
+
+	# indexes of the loaded combine modules - one per line - all of them, or the one of a combined sink name
+
+	local name_sink_combined="${1}"
+
+	local index_module
+	local line_module
+	local pattern_module_combine
+	local prefix_sink_name
+
+	pattern_module_combine="module-combine-sink*"
+	prefix_sink_name="sink_name="
+
+	while IFS=$'\t' read -r index_module line_module
+	do
+		if [[ "${line_module}" = ${pattern_module_combine} ]] &&
+		   { [ -z "${name_sink_combined}" ] || [[ "${line_module}" = *"${prefix_sink_name}${name_sink_combined}"[[:space:]]* || "${line_module}" = *"${prefix_sink_name}${name_sink_combined}" ]]; }
+		then
+			echo "${index_module}"
+		fi
+	done < <(LC_ALL=C pactl list short modules 2> "${sink}")
+}
+
+audio_combine_inputs () {
+
+	# every playing stream as its index and the module that owns it - tab separated - n/a for streams of applications
+	# the owner is read from the full listing: the short listing names no module on pipewire
+
+	local line_input
+	local index_input
+	local prefix_input
+	local prefix_owner
+
+	prefix_input="Sink Input #"
+	prefix_owner="Owner Module: "
+
+	while IFS= read -r line_input
+	do
+		line_input="${line_input#"${line_input%%[![:space:]]*}"}"
+
+		if [[ "${line_input}" = "${prefix_input}"* ]]
+		then
+			index_input="${line_input#"${prefix_input}"}"
+
+		elif [[ "${line_input}" = "${prefix_owner}"* ]] &&
+		     [ -n "${index_input}" ]
+		then
+			printf '%s\t%s\n' "${index_input}" "${line_input#"${prefix_owner}"}"
+
+			index_input=""
+		fi
+	done < <(LC_ALL=C pactl list sink-inputs 2> "${sink}")
+}
+
 audio_combine_outputs () {
 
-	# number of outputs the combined sink currently plays to
+	# number of outputs the combined sink currently plays to - its own streams, owned by its module
+
+	local name_sink_combined="${1}"
 
 	local count_inputs_combined=0
+	local index_module_combined
+	local index_input
+	local owner_input
 
-	local line_input_sink
-	local pattern_module_combine
+	index_module_combined="$(audio_combine_modules "${name_sink_combined}")"
 
-	pattern_module_combine="*module-combine-sink*"
+	if [ -z "${index_module_combined}" ]
+	then
+		echo "${count_inputs_combined}"
 
-	while IFS= read -r line_input_sink
+		return
+	fi
+
+	while IFS=$'\t' read -r index_input owner_input
 	do
-		if [[ "${line_input_sink}" = ${pattern_module_combine} ]]
+		if [ "${owner_input}" = "${index_module_combined}" ]
 		then
 			count_inputs_combined=$(( count_inputs_combined + 1 ))
 		fi
-	done < <(pactl list short sink-inputs)
+	done < <(audio_combine_inputs)
 
 	echo "${count_inputs_combined}"
 }
@@ -115,13 +217,11 @@ audio_combine_load () {
 
 	local name_sink_slave
 	local index_input
-	local name_sink_input
-	local client_input
-	local driver_input
+	local owner_input
+	local list_modules_combine
 	local text_slaves_joined
 	local status_load
 	local name_module_combine
-	local pattern_module_combine
 	local parameter_sink_name
 	local parameter_slaves
 	local parameter_adjust
@@ -132,7 +232,6 @@ audio_combine_load () {
 	local -a list_sinks_slave=("${@:2}")
 
 	name_module_combine="module-combine-sink"
-	pattern_module_combine="${name_module_combine}*"
 	parameter_sink_name="sink_name"
 	parameter_slaves="slaves"
 	parameter_adjust="adjust_time=0"
@@ -158,13 +257,17 @@ audio_combine_load () {
 
 	pactl set-default-sink "${name_sink_combined}"
 
-	while IFS=$'\t' read -r index_input name_sink_input client_input driver_input
+	# application streams move - streams owned by a combine module feed the speakers and stay
+
+	list_modules_combine=" $(audio_combine_modules | tr '\n' ' ')"
+
+	while IFS=$'\t' read -r index_input owner_input
 	do
-		if [[ "${driver_input}" != ${pattern_module_combine} ]]
+		if [[ "${list_modules_combine}" != *" ${owner_input} "* ]]
 		then
 			pactl move-sink-input "${index_input}" "${name_sink_combined}" 2> "${sink}"
 		fi
-	done < <(pactl list short sink-inputs)
+	done < <(audio_combine_inputs)
 
 	for name_sink_slave in "${list_sinks_slave[@]}"
 	do
@@ -179,13 +282,11 @@ audio_combine_watch_loop () {
 	# reconnect dropped speakers - rebuild the combined sink once they return
 	# runs from audio_combine_watch - uses its variables
 
-	local character_tab
 	local pattern_event_remove
 	local pattern_event_new
 	local delay_remove
 	local delay_new
 
-	character_tab=$'\t'
 	pattern_event_remove="*'remove' on sink*"
 	pattern_event_new="*'new' on sink*"
 	delay_remove="5"
@@ -208,19 +309,20 @@ audio_combine_watch_loop () {
 		then
 			sleep "${delay_new}"
 
-			list_sinks="$(pactl list short sinks)"
+			# every speaker back under its sink - names found again, a returning device may get a new one
 
-			for name_sink_slave in "${list_sinks_slave[@]}"
+			list_sinks_slave=()
+
+			for address_bluetooth in "${list_addresses_bluetooth[@]}"
 			do
-				if [[ "${list_sinks}" != *"${character_tab}${name_sink_slave}${character_tab}"* ]]
-				then
-					continue 2
-				fi
+				name_sink_slave="$(audio_combine_sink_find "${address_bluetooth}")" || continue 2
+
+				list_sinks_slave+=("${name_sink_slave}")
 			done
 
 			# speakers the combined sink plays to
 
-			count_outputs_combined="$(audio_combine_outputs)"
+			count_outputs_combined="$(audio_combine_outputs "${name_sink_combined}")"
 
 			if [ "${count_outputs_combined}" -lt "${#list_sinks_slave[@]}" ]
 			then
@@ -243,7 +345,6 @@ audio_combine_watch () {
 	local -a list_addresses_bluetooth=(${3})
 	local -a list_sinks_slave=("${@:4}")
 	local address_bluetooth
-	local list_sinks
 	local name_sink_slave
 
 	# watcher started in the background - no job notices - its process identifier kept for stopping it
@@ -279,20 +380,11 @@ audio_combine_unload () {
 	local name_sink_combined="${1}"
 
 	local index_module
-	local line_module
-	local pattern_module_combine
-	local prefix_sink_name
 
-	pattern_module_combine="module-combine-sink*"
-	prefix_sink_name="sink_name="
-
-	while IFS=$'\t' read -r index_module line_module
+	while IFS= read -r index_module
 	do
-		if [[ "${line_module}" = ${pattern_module_combine}"${prefix_sink_name}${name_sink_combined}"* ]]
-		then
-			pactl unload-module "${index_module}"
-		fi
-	done < <(pactl list short modules)
+		pactl unload-module "${index_module}"
+	done < <(audio_combine_modules "${name_sink_combined}")
 }
 
 audio-combine () {
@@ -317,29 +409,16 @@ audio-combine () {
 	local argument_stop
 	local directory_runtime_default
 	local name_pid_watch
-	local prefix_sink_slave
-	local suffix_sink_slave
-	local separator_address
-	local separator_sink
 
 	argument_stop="stop"
 	directory_runtime_default="/tmp"
 	name_pid_watch="audio-combine.pid"
-	prefix_sink_slave="bluez_sink."
-	suffix_sink_slave=".a2dp_sink"
-	separator_address=":"
-	separator_sink="_"
 
 	file_pid_watch="${XDG_RUNTIME_DIR:-${directory_runtime_default}}/${name_pid_watch}"
 
 	# output starts one line below the command
 
 	echo
-
-	for address_bluetooth in "${list_addresses_bluetooth[@]}"
-	do
-		list_sinks_slave+=("${prefix_sink_slave}${address_bluetooth//${separator_address}/${separator_sink}}${suffix_sink_slave}")
-	done
 
 	if [ "${1}" = "${argument_stop}" ]
 	then
@@ -368,19 +447,23 @@ audio-combine () {
 		fi
 	done
 
-	for name_sink_slave in "${list_sinks_slave[@]}"
+	# the sink of each speaker found by its address - pulseaudio and pipewire name them differently
+
+	for address_bluetooth in "${list_addresses_bluetooth[@]}"
 	do
-		audio_combine_sink_wait "${name_sink_slave}"
+		name_sink_slave="$(audio_combine_sink_wait "${address_bluetooth}")"
 
 		status_wait="${?}"
 
 		if [ "${status_wait}" -ne 0 ]
 		then
-			frobulator.err "Sink not found after connecting" "[ ${name_sink_slave} ]"
+			frobulator.err "Sink not found after connecting" "[ ${address_bluetooth} ]"
 			frobulator.nul "Run 'pactl list short sinks' for details."
 
 			return 1
 		fi
+
+		list_sinks_slave+=("${name_sink_slave}")
 	done
 
 	audio_combine_load "${name_sink_combined}" "${list_sinks_slave[@]}"
