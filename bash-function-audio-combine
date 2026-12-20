@@ -53,6 +53,63 @@ audio_combine_connect () {
 	return 1
 }
 
+audio_combine_disconnected_check () {
+
+	# succeed when the device was disconnected from the bluetooth menu, one address per line in the shared record
+
+	local address_bluetooth="${1}"
+	local file_disconnected_bluetooth="${2}"
+
+	local line_address
+
+	if [ ! -f "${file_disconnected_bluetooth}" ]
+	then
+		return 1
+	fi
+
+	while IFS= read -r line_address
+	do
+		if [ "${line_address}" = "${address_bluetooth}" ]
+		then
+			return 0
+		fi
+	done < "${file_disconnected_bluetooth}"
+
+	return 1
+}
+
+audio_combine_disconnected_clear () {
+
+	# take devices off the shared disconnected record, the other lines kept
+
+	local file_disconnected_bluetooth="${1}"
+	local -a list_addresses_cleared=("${@:2}")
+
+	local line_address
+	local -a list_addresses_kept=()
+
+	if [ ! -f "${file_disconnected_bluetooth}" ]
+	then
+		return 0
+	fi
+
+	while IFS= read -r line_address
+	do
+		if [ -n "${line_address}" ] &&
+		   [[ " ${list_addresses_cleared[*]} " != *" ${line_address} "* ]]
+		then
+			list_addresses_kept+=("${line_address}")
+		fi
+	done < "${file_disconnected_bluetooth}"
+
+	: > "${file_disconnected_bluetooth}"
+
+	for line_address in "${list_addresses_kept[@]}"
+	do
+		printf '%s\n' "${line_address}" >> "${file_disconnected_bluetooth}"
+	done
+}
+
 audio_combine_sink_find () {
 
 	# print the sink of a bluetooth device - found by its address in the sink name:
@@ -359,6 +416,13 @@ audio_combine_watch_loop () {
 
 			for address_bluetooth in "${list_addresses_bluetooth[@]}"
 			do
+				# speakers disconnected from the bluetooth menu stay disconnected
+
+				if audio_combine_disconnected_check "${address_bluetooth}" "${file_disconnected_bluetooth}"
+				then
+					continue
+				fi
+
 				audio_combine_connect "${address_bluetooth}" &
 			done
 
@@ -470,7 +534,10 @@ audio-combine () {
 	local text_actions
 	local -a list_actions_combine
 	local directory_runtime_default
+	local directory_runtime
 	local name_pid_watch
+	local name_disconnected_bluetooth
+	local file_disconnected_bluetooth
 
 	# actions, the first one when none is given
 
@@ -482,8 +549,14 @@ audio-combine () {
 	)
 	directory_runtime_default="/tmp"
 	name_pid_watch="audio-combine.pid"
+	name_disconnected_bluetooth="bluetooth-disconnected"
 
-	file_pid_watch="${XDG_RUNTIME_DIR:-${directory_runtime_default}}/${name_pid_watch}"
+	directory_runtime="${XDG_RUNTIME_DIR:-${directory_runtime_default}}"
+	file_pid_watch="${directory_runtime}/${name_pid_watch}"
+
+	# devices disconnected from the bluetooth menu, shared with i3-bluetooth
+
+	file_disconnected_bluetooth="${directory_runtime}/${name_disconnected_bluetooth}"
 
 	action_combine="${1:-${list_actions_combine[0]}}"
 	action_combine="${action_combine,,}"
@@ -514,7 +587,9 @@ audio-combine () {
 		return 0
 	fi
 
-	# connect bluetooth devices
+	# connect bluetooth devices, a start asks for every speaker again
+
+	audio_combine_disconnected_clear "${file_disconnected_bluetooth}" "${list_addresses_bluetooth[@]}"
 
 	for address_bluetooth in "${list_addresses_bluetooth[@]}"
 	do

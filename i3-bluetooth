@@ -19,6 +19,8 @@ label_failed="FAILED"
 label_scan="[ Scan ]"
 label_power_off="[ Power Off ]"
 label_power_on="[ Power On ]"
+label_unnamed_show="[ Show Unnamed ]"
+label_unnamed_hide="[ Hide Unnamed ]"
 label_empty=""
 label_connect="CONNECT"
 label_disconnect="DISCONNECT"
@@ -32,9 +34,16 @@ marker_device="Device"
 line_powered="Powered: yes"
 filter_connected="Connected"
 filter_paired="Paired"
+# bluez names a device that broadcasts no name by its address with dashes
+separator_address=":"
+separator_address_unnamed="-"
 seconds_scan=10
+command_connect="connect"
+command_disconnect="disconnect"
 width_name=32
 format_line='%s\n'
+# devices disconnected from this menu, one address per line, read by audio-combine so its watcher leaves them disconnected
+file_disconnected_bluetooth="${directory_runtime}/bluetooth-disconnected"
 format_row="%s %-${width_name}s %s"
 
 # functions
@@ -55,6 +64,42 @@ devices_list () {
 		then
 			printf "${format_line}" "${line_device#${marker_device} }"
 		fi
+	done
+
+}
+
+disconnected_record_update () {
+
+	# use to take a device off the disconnected record, back on it after a disconnect
+
+	local address_device="${1}"
+	local command_applied="${2}"
+	local line_address
+
+	local -a list_addresses_kept=()
+
+	if [ -f "${file_disconnected_bluetooth}" ]
+	then
+		while IFS= read -r line_address
+		do
+			if [ -n "${line_address}" ] &&
+			   [ "${line_address}" != "${address_device}" ]
+			then
+				list_addresses_kept+=( "${line_address}" )
+			fi
+		done < "${file_disconnected_bluetooth}"
+	fi
+
+	if [ "${command_applied}" = "${command_disconnect}" ]
+	then
+		list_addresses_kept+=( "${address_device}" )
+	fi
+
+	: > "${file_disconnected_bluetooth}"
+
+	for line_address in "${list_addresses_kept[@]}"
+	do
+		printf "${format_line}" "${line_address}" >> "${file_disconnected_bluetooth}"
 	done
 
 }
@@ -90,6 +135,7 @@ devices_parse () {
 	local name_device
 	local marker_row
 	local text_row
+	local name_unnamed
 
 	local -a list_all
 	local -a list_connected
@@ -102,6 +148,7 @@ devices_parse () {
 	list_rows=()
 	list_addresses=()
 	list_names=()
+	count_unnamed=0
 
 	for line_device in "${list_all[@]}"
 	do
@@ -122,6 +169,21 @@ devices_parse () {
 			marker_row=" "
 		fi
 
+		# unnamed devices neither paired nor connected listed on request only
+
+		name_unnamed="${address_device//${separator_address}/${separator_address_unnamed}}"
+
+		if [ "${marker_row}" = " " ] &&
+		   [ "${name_device}" = "${name_unnamed}" ]
+		then
+			count_unnamed=$(( count_unnamed + 1 ))
+
+			if [ "${state_unnamed_shown}" != 1 ]
+			then
+				continue
+			fi
+		fi
+
 		printf -v text_row "${format_row}" "${marker_row}" "${name_device}" "${address_device}"
 
 		list_rows+=( "${text_row}" )
@@ -134,6 +196,7 @@ devices_parse () {
 # main
 
 unset message_failure
+unset state_unnamed_shown
 
 while :
 do
@@ -166,7 +229,21 @@ do
 
 	devices_parse
 
-	selection="$(printf "${format_line}" "${label_scan}" "${label_power_off}" "${label_empty}" "${list_rows[@]}" | menu_show)"
+	# unnamed toggle offered while unnamed devices are around
+
+	list_entries=( "${label_scan}" "${label_power_off}" )
+
+	if [ "${count_unnamed}" -gt 0 ] &&
+	   [ "${state_unnamed_shown}" = 1 ]
+	then
+		list_entries+=( "${label_unnamed_hide}" )
+
+	elif [ "${count_unnamed}" -gt 0 ]
+	then
+		list_entries+=( "${label_unnamed_show}" )
+	fi
+
+	selection="$(printf "${format_line}" "${list_entries[@]}" "${label_empty}" "${list_rows[@]}" | menu_show)"
 
 	# stop without a selection
 
@@ -185,6 +262,18 @@ do
 		bluetoothctl power off > "${sink}"
 
 		exit 0
+
+	elif [ "${selection}" = "${label_unnamed_show}" ]
+	then
+		state_unnamed_shown=1
+
+		continue
+
+	elif [ "${selection}" = "${label_unnamed_hide}" ]
+	then
+		unset state_unnamed_shown
+
+		continue
 	fi
 
 	# listed devices only
@@ -215,11 +304,11 @@ do
 
 	if [ "${action}" = "${label_connect}" ]
 	then
-		command_device="connect"
+		command_device="${command_connect}"
 
 	elif [ "${action}" = "${label_disconnect}" ]
 	then
-		command_device="disconnect"
+		command_device="${command_disconnect}"
 
 	elif [ "${action}" = "${label_pair}" ]
 	then
@@ -246,5 +335,12 @@ do
 	if [ "${status_device}" -ne 0 ]
 	then
 		message_failure="${name_selection}${separator}${text_result##*$'\n'}"
+
+	# a connected device leaves the disconnected record, a disconnected one joins it
+
+	elif [ "${command_device}" = "${command_connect}" ] ||
+	     [ "${command_device}" = "${command_disconnect}" ]
+	then
+		disconnected_record_update "${address_selection}" "${command_device}"
 	fi
 done

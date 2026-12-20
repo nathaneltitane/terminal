@@ -578,7 +578,7 @@ status_time () {
 
 status_host () {
 
-	# use to show user and host
+	# use to show host and user, machine first
 
 	local name_host="${HOSTNAME}"
 	local name_user="${name_user}"
@@ -593,9 +593,9 @@ status_host () {
 		name_user="${user_default}"
 	fi
 
-	item_add "${name_user^^}"
-
 	item_add "${name_host^^}"
+
+	item_add "${name_user^^}"
 
 }
 
