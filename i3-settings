@@ -48,6 +48,8 @@ list_settings=(
 	bar_temperature
 	bar_labels
 	font_size
+	pointer_theme
+	pointer_size_pixels
 	color_scheme
 	color_highlight
 	background_image
@@ -96,10 +98,12 @@ declare -A groups_setting=(
 	[bar_temperature]="bar"
 	[bar_labels]="bar"
 	[font_size]="appearance"
-	[color_scheme]="colors"
-	[color_highlight]="colors"
-	[background_image]="colors"
-	[background_display]="colors"
+	[pointer_theme]="appearance"
+	[pointer_size_pixels]="appearance"
+	[color_scheme]="appearance"
+	[color_highlight]="appearance"
+	[background_image]="appearance"
+	[background_display]="appearance"
 	[screensaver]="screensaver"
 	[screensaver_delay_minutes]="screensaver"
 	[screensaver_folder]="screensaver"
@@ -144,9 +148,11 @@ declare -A labels_setting=(
 	[bar_temperature]="bar temperature"
 	[bar_labels]="bar labels"
 	[font_size]="font size"
+	[pointer_theme]="pointer theme"
+	[pointer_size_pixels]="pointer size"
 	[color_scheme]="color scheme"
 	[color_highlight]="highlight"
-	[background_image]="background image"
+	[background_image]="background"
 	[background_display]="background display"
 	[screensaver]="screensaver"
 	[screensaver_delay_minutes]="screensaver minutes"
@@ -192,6 +198,8 @@ declare -A choices_setting=(
 	[bar_temperature]="grouped|detailed"
 	[bar_labels]="shown|hidden"
 	[font_size]="5|10|15|20|25|30"
+	[pointer_theme]="$(mapfile -t list_themes_cursor < <(cursor_themes_find); IFS="${separator_choices}"; printf '%s' "${list_themes_cursor[*],,}")"
+	[pointer_size_pixels]="24|32|48|64|96"
 	[color_scheme]="$(IFS="${separator_choices}"; printf '%s' "${list_color_schemes[*]}")"
 	[color_highlight]="$(IFS="${separator_choices}"; printf '%s' "${list_color_highlights[*]}")"
 	[background_image]="solid"
@@ -224,6 +232,7 @@ declare -A patterns_setting=(
 	[floating_size_minimum]='^[0-9]+ x [0-9]+$'
 	[floating_size_maximum]='^(-1|[0-9]+) x (-1|[0-9]+)$'
 	[font_size]='^[1-9][0-9]*$'
+	[pointer_size_pixels]="${pattern_size_cursor_pixels}"
 	[color_highlight]='^#[0-9a-f]{6}$'
 	[background_image]='^/.+'
 	[screensaver_delay_minutes]='^[1-9][0-9]*$'
@@ -264,6 +273,8 @@ declare -A defaults_setting=(
 	[bar_temperature]="grouped"
 	[bar_labels]="hidden"
 	[font_size]="10"
+	[pointer_theme]="${name_theme_cursor_default,,}"
+	[pointer_size_pixels]="${size_cursor_default_pixels}"
 	[color_scheme]="${list_color_schemes[0]}"
 	[color_highlight]="${list_color_highlights[0]}"
 	[background_image]="solid"
@@ -326,6 +337,8 @@ declare -A scripts_setting=(
 # settings another script keeps, read and written through it so each value has one home, the store names its <store>_store_read and <store>_store_write
 
 declare -A stores_setting=(
+	[pointer_theme]="cursor"
+	[pointer_size_pixels]="cursor"
 	[color_scheme]="colors"
 	[color_highlight]="highlight"
 	[background_image]="background"
@@ -336,6 +349,13 @@ declare -A stores_setting=(
 
 declare -A finders_color_setting=(
 	[color_highlight]="color_highlight_code_find"
+)
+
+# values shown by the name their finder prints, kept and typed by their own name
+
+declare -A finders_name_setting=(
+	[pointer_theme]="cursor_theme_title_find"
+	[color_highlight]="color_highlight_title_find"
 )
 
 # typed values kept as typed, paths and symbols, every other value goes to lowercase
@@ -504,6 +524,84 @@ name_program_idle="xset"
 value_screensaver_off="off"
 value_standby_none="none"
 seconds_minute=60
+
+# cursor kept in the kde mouse settings of the user, the session folder only links to them
+
+directory_configuration_session="${HOME}/.local/state/i3/configuration"
+directory_configuration_user="${XDG_CONFIG_HOME:-${HOME}/.config}"
+
+if [ "${directory_configuration_user}" = "${directory_configuration_session}" ]
+then
+	directory_configuration_user="${HOME}/.config"
+fi
+
+file_mouse_kde_user="${directory_configuration_user}/${name_file_mouse_kde}"
+
+declare -A keys_cursor_kde=(
+	[pointer_theme]="${key_theme_cursor_kde}"
+	[pointer_size_pixels]="${key_size_cursor_kde}"
+)
+
+# gtk settings files that name the cursor, each key rewritten where the file already holds it
+
+declare -A formats_theme_cursor_gtk=(
+	["${directory_configuration_user}/gtk-3.0/settings.ini"]='gtk-cursor-theme-name=%s'
+	["${directory_configuration_user}/gtk-4.0/settings.ini"]='gtk-cursor-theme-name=%s'
+	["${directory_configuration_user}/gtkrc-2.0"]='gtk-cursor-theme-name="%s"'
+	["${HOME}/.gtkrc-2.0"]='gtk-cursor-theme-name="%s"'
+	["${directory_configuration_user}/xsettingsd/xsettingsd.conf"]='Gtk/CursorThemeName "%s"'
+)
+
+declare -A formats_size_cursor_gtk=(
+	["${directory_configuration_user}/gtk-3.0/settings.ini"]='gtk-cursor-theme-size=%s'
+	["${directory_configuration_user}/gtk-4.0/settings.ini"]='gtk-cursor-theme-size=%s'
+	["${directory_configuration_user}/gtkrc-2.0"]='gtk-cursor-theme-size=%s'
+	["${HOME}/.gtkrc-2.0"]='gtk-cursor-theme-size=%s'
+	["${directory_configuration_user}/xsettingsd/xsettingsd.conf"]='Gtk/CursorThemeSize %s'
+)
+
+name_program_xsettings="xsettingsd"
+signal_reload_xsettings="HUP"
+file_theme_cursor_alias="${XDG_DATA_HOME:-${HOME}/.local/share}/${name_folder_icons}/${name_theme_cursor_alias}/index.theme"
+format_theme_cursor_alias='[Icon Theme]\nInherits=%s\n'
+name_program_root="xsetroot"
+name_cursor_root="left_ptr"
+name_program_python="python3"
+suffix_highlight_dark="-dark"
+word_highlight_dark="dark"
+
+# loads each named cursor from the theme and size of the variables and swaps it in on the x server through xfixes
+
+program_cursors_replace='
+import ctypes
+import sys
+
+library_x = ctypes.CDLL("libX11.so.6")
+library_cursor = ctypes.CDLL("libXcursor.so.1")
+library_fixes = ctypes.CDLL("libXfixes.so.3")
+
+library_x.XOpenDisplay.restype = ctypes.c_void_p
+library_x.XOpenDisplay.argtypes = [ctypes.c_char_p]
+library_x.XFreeCursor.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+library_x.XCloseDisplay.argtypes = [ctypes.c_void_p]
+library_cursor.XcursorLibraryLoadCursor.restype = ctypes.c_ulong
+library_cursor.XcursorLibraryLoadCursor.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
+library_fixes.XFixesChangeCursorByName.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_char_p]
+
+display = library_x.XOpenDisplay(None)
+
+if not display:
+	sys.exit(1)
+
+for name_cursor in sys.argv[1:]:
+	cursor = library_cursor.XcursorLibraryLoadCursor(display, name_cursor.encode())
+
+	if cursor:
+		library_fixes.XFixesChangeCursorByName(display, cursor, name_cursor.encode())
+		library_x.XFreeCursor(display, cursor)
+
+library_x.XCloseDisplay(display)
+'
 
 declare -A values_setting=()
 
@@ -716,11 +814,13 @@ colors_store_write () {
 
 	"${directory_script}/${name_script_colors}" "${option_colors_color}" "${2}" > "${sink}" 2>&1
 
-	# the colour script returns the highlight to the scheme default
+	# the colour script returns the highlight to the scheme default, the open menus follow the new scheme
 
 	color_highlight="${list_color_highlights[0]}"
 
 	highlight_store_read
+
+	colors_scheme_apply "${2}"
 
 }
 
@@ -777,6 +877,174 @@ background_store_write () {
 	else
 		"${directory_script}/${name_script_backgrounds}" "${option_backgrounds_display}" "${2}" > "${sink}" 2>&1
 	fi
+
+}
+
+cursor_store_read () {
+
+	# use to take the cursor theme and size the kde mouse settings keep, the defaults without them
+
+	local name_theme_cursor="$(mouse_setting_read "${file_mouse_kde_user}" "${key_theme_cursor_kde}" "${name_theme_cursor_default}")"
+	local size_cursor_pixels="$(mouse_setting_read "${file_mouse_kde_user}" "${key_size_cursor_kde}" "${size_cursor_default_pixels}")"
+
+	values_setting[pointer_theme]="${name_theme_cursor,,}"
+
+	if [[ "${size_cursor_pixels}" =~ ${pattern_size_cursor_pixels} ]]
+	then
+		values_setting[pointer_size_pixels]="${size_cursor_pixels}"
+	fi
+
+}
+
+cursor_store_write () {
+
+	# use to keep the cursor theme or size in the kde mouse settings, the theme under its installed name, then hand both on
+
+	local value_cursor="${2}"
+
+	if [ "${1}" = "pointer_theme" ]
+	then
+		value_cursor="$(cursor_theme_installed_find "${2}")"
+	fi
+
+	if [ -z "${value_cursor}" ]
+	then
+		return
+	fi
+
+	mouse_setting_write "${file_mouse_kde_user}" "${keys_cursor_kde[${1}]}" "${value_cursor}"
+
+	cursor_store_read
+
+	cursor_apply
+
+}
+
+cursor_theme_installed_find () {
+
+	# use to print the installed name of a cursor theme given in any case, nothing when none matches
+
+	local path_theme="$(cursor_theme_directory_find "${1}")"
+
+	printf '%s' "${path_theme##*/}"
+
+}
+
+color_highlight_title_find () {
+
+	# use to print a highlight in words for the menus, a darker variant with its shade first, a typed code as it is
+
+	if [[ "${1}" == *"${suffix_highlight_dark}" ]]
+	then
+		printf '%s %s' "${word_highlight_dark}" "${1%"${suffix_highlight_dark}"}"
+	else
+		printf '%s' "${1}"
+	fi
+
+}
+
+cursor_gtk_write () {
+
+	# use to rewrite the cursor key of the format in every gtk file that holds it, other lines kept as they are
+
+	local -n formats_gtk="${1}"
+	local value_cursor="${2}"
+	local file_gtk
+	local prefix_key
+	local line_gtk
+	local list_lines_gtk
+	local state_key_found
+
+	for file_gtk in "${!formats_gtk[@]}"
+	do
+		if [ ! -f "${file_gtk}" ]
+		then
+			continue
+		fi
+
+		prefix_key="${formats_gtk[${file_gtk}]%%%s*}"
+		prefix_key="${prefix_key%\"}"
+		list_lines_gtk=()
+		state_key_found=0
+
+		while IFS= read -r line_gtk || [ -n "${line_gtk}" ]
+		do
+			if [[ "${line_gtk}" == "${prefix_key}"* ]]
+			then
+				printf -v line_gtk "${formats_gtk[${file_gtk}]}" "${value_cursor}"
+
+				state_key_found=1
+			fi
+
+			list_lines_gtk+=( "${line_gtk}" )
+		done < "${file_gtk}"
+
+		if [ "${state_key_found}" -eq 1 ]
+		then
+			printf '%s\n' "${list_lines_gtk[@]}" > "${file_gtk}"
+		fi
+	done
+
+}
+
+cursor_apply () {
+
+	# use to hand the kept cursor to x resources, gtk settings, open gtk windows, the default theme alias and the desktop
+
+	local name_theme_cursor="$(cursor_theme_installed_find "${values_setting[pointer_theme]}")"
+	local size_cursor_pixels="${values_setting[pointer_size_pixels]}"
+	local list_names_cursor
+
+	if [ -z "${name_theme_cursor}" ]
+	then
+		return
+	fi
+
+	if command -v "${name_resources}" > "${sink}"
+	then
+		printf "${format_resources_cursor}" "${name_theme_cursor}" "${size_cursor_pixels}" | "${name_resources}" -nocpp -merge
+	fi
+
+	cursor_gtk_write formats_theme_cursor_gtk "${name_theme_cursor}"
+	cursor_gtk_write formats_size_cursor_gtk "${size_cursor_pixels}"
+
+	pkill --signal "${signal_reload_xsettings}" --exact "${name_program_xsettings}" > "${sink}" 2>&1
+
+	mkdir --parents "${file_theme_cursor_alias%/*}"
+
+	printf "${format_theme_cursor_alias}" "${name_theme_cursor}" > "${file_theme_cursor_alias}"
+
+	# the session variables of the login take over x resources in libxcursor, the new cursor goes to these programs as variables
+
+	if command -v "${name_program_root}" > "${sink}"
+	then
+		XCURSOR_THEME="${name_theme_cursor}" XCURSOR_SIZE="${size_cursor_pixels}" "${name_program_root}" -cursor_name "${name_cursor_root}" > "${sink}" 2>&1
+	fi
+
+	# cursors open windows already hold are replaced by name on the server, every name the theme folder holds
+
+	if command -v "${name_program_python}" > "${sink}"
+	then
+		mapfile -t list_names_cursor < <(cursor_names_find "${name_theme_cursor}")
+
+		XCURSOR_THEME="${name_theme_cursor}" XCURSOR_SIZE="${size_cursor_pixels}" "${name_program_python}" -I -c "${program_cursors_replace}" "${list_names_cursor[@]}" > "${sink}" 2>&1
+	fi
+
+}
+
+cursor_names_find () {
+
+	# use to print every cursor name the theme folder holds, one per line
+
+	local path_cursor
+
+	for path_cursor in "$(cursor_theme_directory_find "${1}")/${name_folder_cursors}"/*
+	do
+		if [ -e "${path_cursor}" ]
+		then
+			printf '%s\n' "${path_cursor##*/}"
+		fi
+	done
 
 }
 
@@ -854,9 +1122,16 @@ value_case_set () {
 
 value_display_format () {
 
-	# use to print a value for the menus in caps, a typed value of a setting that keeps its case as typed
+	# use to print a value for the menus in caps under the name its finder gives, a typed value of a setting that keeps its case as typed
 
 	local item_choice
+	local text_value="${2}"
+
+	if [ -n "${finders_name_setting[${1}]}" ]
+	then
+		text_value="$("${finders_name_setting[${1}]}" "${2}")"
+		text_value="${text_value:-${2}}"
+	fi
 
 	if [ -n "${cases_kept_setting[${1}]}" ]
 	then
@@ -866,15 +1141,15 @@ value_display_format () {
 		do
 			if [ "${item_choice}" = "${2}" ]
 			then
-				printf '%s' "${2^^}"
+				printf '%s' "${text_value^^}"
 
 				return
 			fi
 		done
 
-		printf '%s' "${2}"
+		printf '%s' "${text_value}"
 	else
-		printf '%s' "${2^^}"
+		printf '%s' "${text_value^^}"
 	fi
 
 }

@@ -154,6 +154,18 @@ change_settings_icons=4
 argument_settings_none=0
 group_icons_all=0
 
+# the breeze style paints menu bars and toolbars from the header colours and reads them again only on a kde configuration notice
+
+path_configuration_kde="/kdeglobals"
+signal_configuration_kde="org.kde.kconfig.notify.ConfigChanged"
+file_kdeglobals_session="${HOME}/.local/state/i3/configuration/kdeglobals"
+list_prefixes_groups_color_kde=(
+	"Colors:"
+	"ColorEffects:"
+	"WM"
+)
+separator_groups_nested_kde="\\u001d"
+
 # functions
 
 scheme_row_format () {
@@ -169,6 +181,55 @@ scheme_row_format () {
 	fi
 
 	printf "${format_row_scheme}" "${marker_row}" "${name_scheme^^}"
+
+}
+
+kde_colors_changes_format () {
+
+	# use to print every colour group of the session kde file with its keys as a configuration notice argument, nested groups joined the kde way
+
+	local line_kdeglobals
+	local name_group=""
+	local prefix_group
+	local state_group_color=0
+	local text_changes=""
+	local text_keys=""
+
+	while IFS= read -r line_kdeglobals || [ -n "${line_kdeglobals}" ]
+	do
+		if [[ "${line_kdeglobals}" == "["*"]" ]]
+		then
+			if [ -n "${text_keys}" ]
+			then
+				text_changes+="${text_changes:+, }'${name_group}': [${text_keys}]"
+			fi
+
+			name_group="${line_kdeglobals:1:-1}"
+			name_group="${name_group//][/${separator_groups_nested_kde}}"
+			state_group_color=0
+			text_keys=""
+
+			for prefix_group in "${list_prefixes_groups_color_kde[@]}"
+			do
+				if [[ "${name_group}" == "${prefix_group}"* ]]
+				then
+					state_group_color=1
+				fi
+			done
+
+		elif [ "${state_group_color}" -eq 1 ] &&
+		     [[ "${line_kdeglobals}" == *=* ]]
+		then
+			text_keys+="${text_keys:+, }b'${line_kdeglobals%%=*}'"
+		fi
+	done < "${file_kdeglobals_session}"
+
+	if [ -n "${text_keys}" ]
+	then
+		text_changes+="${text_changes:+, }'${name_group}': [${text_keys}]"
+	fi
+
+	printf '{%s}' "${text_changes}"
 
 }
 
@@ -232,6 +293,11 @@ colors_refresh () {
 	kde_signal_send "${path_settings_kde}" "${signal_settings_kde}" "${change_settings_palette}" "${argument_settings_none}"
 	kde_signal_send "${path_settings_kde}" "${signal_settings_kde}" "${change_settings_icons}" "${group_icons_all}"
 	kde_signal_send "${path_icons_kde}" "${signal_icons_kde}" "${group_icons_all}"
+
+	if [ -f "${file_kdeglobals_session}" ]
+	then
+		kde_signal_send "${path_configuration_kde}" "${signal_configuration_kde}" "$(kde_colors_changes_format)"
+	fi
 
 	# dunst holds the notification colours, the restart runs apart so the menu does not wait for it
 

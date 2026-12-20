@@ -130,28 +130,50 @@ file_color_scheme="${HOME}/.local/state/i3/color-scheme"
 list_color_highlights=(
 	scheme
 	pink
+	pink-dark
 	red
+	red-dark
 	orange
+	orange-dark
 	yellow
+	yellow-dark
 	green
+	green-dark
 	teal
+	teal-dark
 	blue
+	blue-dark
 	purple
+	purple-dark
 	violet
+	violet-dark
 	grey
+	grey-dark
 )
+
+# darker variants at 72 percent of each channel
 
 declare -gA colors_highlight=(
 	[pink]="#E93A9A"
+	[pink-dark]="#A82A6F"
 	[red]="#E93D58"
+	[red-dark]="#A82C3F"
 	[orange]="#E9643A"
+	[orange-dark]="#A8482A"
 	[yellow]="#E8CB2D"
+	[yellow-dark]="#A79220"
 	[green]="#3DD425"
+	[green-dark]="#2C991B"
 	[teal]="#00D3B8"
+	[teal-dark]="#009884"
 	[blue]="#3DAEE9"
+	[blue-dark]="#2C7DA8"
 	[purple]="#B875DC"
+	[purple-dark]="#84549E"
 	[violet]="#926EE4"
+	[violet-dark]="#694FA4"
 	[grey]="#686B6F"
+	[grey-dark]="#4B4D50"
 )
 
 pattern_color_code='^#[0-9A-Fa-f]{6}$'
@@ -300,7 +322,206 @@ joiner_media=" - "
 length_media_maximum_characters=40
 marker_text_cut="…"
 
+# cursor theme and size kept in the kde mouse settings, read at login and set from the settings menu
+
+name_file_mouse_kde="kcminputrc"
+group_mouse_kde="Mouse"
+key_theme_cursor_kde="cursorTheme"
+key_size_cursor_kde="cursorSize"
+name_theme_cursor_default="breeze_cursors"
+size_cursor_default_pixels=24
+pattern_size_cursor_pixels='^[1-9][0-9]*$'
+format_resources_cursor='Xcursor.theme: %s\nXcursor.size: %s\n'
+
+# cursor themes, every icon theme folder holding cursors in the xcursor search folders, the default alias left out
+
+name_folder_icons="icons"
+name_folder_cursors="cursors"
+name_theme_cursor_alias="default"
+dirs_data_cursor_default="/usr/local/share:/usr/share"
+separator_dirs_data=":"
+name_file_index_theme="index.theme"
+prefix_name_index_theme="Name="
+
+# kde configuration readers and writers newest first
+
+list_readers_configuration_kde=(
+	kreadconfig6
+	kreadconfig5
+)
+
+list_writers_configuration_kde=(
+	kwriteconfig6
+	kwriteconfig5
+)
+
 # functions
+
+mouse_setting_read () {
+
+	# use to print one kde mouse setting from the file, the default without a reader or the key
+
+	local file_mouse="${1}"
+	local key_mouse="${2}"
+	local value_default="${3}"
+	local name_reader
+
+	for name_reader in "${list_readers_configuration_kde[@]}"
+	do
+		if command -v "${name_reader}" > "${sink}"
+		then
+			"${name_reader}"							\
+				--file "${file_mouse}"					\
+				--group "${group_mouse_kde}"			\
+				--key "${key_mouse}"					\
+				--default "${value_default}" 2> "${sink}"
+
+			return
+		fi
+	done
+
+	printf '%s' "${value_default}"
+
+}
+
+mouse_setting_write () {
+
+	# use to keep one kde mouse setting in the file with the first writer found, nothing without one
+
+	local file_mouse="${1}"
+	local key_mouse="${2}"
+	local value_mouse="${3}"
+	local name_writer
+
+	for name_writer in "${list_writers_configuration_kde[@]}"
+	do
+		if command -v "${name_writer}" > "${sink}"
+		then
+			"${name_writer}"							\
+				--file "${file_mouse}"					\
+				--group "${group_mouse_kde}"			\
+				--key "${key_mouse}"					\
+				"${value_mouse}" > "${sink}" 2>&1
+
+			return
+		fi
+	done
+
+}
+
+cursor_directories_list () {
+
+	# use to fill list_directories_cursors with every installed cursor theme folder, the first folder of a name wins, in name order
+
+	local list_directories_data
+	local list_directories_icons=(
+		"${XDG_DATA_HOME:-${HOME}/.local/share}/${name_folder_icons}"
+		"${HOME}/.${name_folder_icons}"
+	)
+	local item_directory_data
+	local item_directory_icons
+	local path_cursors
+	local name_theme
+	local path_theme
+	local -A names_theme_found=()
+
+	IFS="${separator_dirs_data}" read -r -a list_directories_data <<< "${XDG_DATA_DIRS:-${dirs_data_cursor_default}}"
+
+	for item_directory_data in "${list_directories_data[@]}"
+	do
+		list_directories_icons+=( "${item_directory_data}/${name_folder_icons}" )
+	done
+
+	list_directories_cursors=()
+
+	for item_directory_icons in "${list_directories_icons[@]}"
+	do
+		for path_cursors in "${item_directory_icons}"/*/"${name_folder_cursors}"
+		do
+			name_theme="${path_cursors%/*}"
+			name_theme="${name_theme##*/}"
+
+			if [ -d "${path_cursors}" ] &&
+			   [ "${name_theme}" != "${name_theme_cursor_alias}" ] &&
+			   [ -z "${names_theme_found[${name_theme}]}" ]
+			then
+				names_theme_found[${name_theme}]=1
+
+				list_directories_cursors+=( "${path_cursors%/*}" )
+			fi
+		done
+	done
+
+	mapfile -t list_directories_cursors < <(
+		for path_theme in "${list_directories_cursors[@]}"
+		do
+			printf '%s\t%s\n' "${path_theme##*/}" "${path_theme}"
+		done | sort --ignore-case | cut --fields 2
+	)
+
+}
+
+cursor_themes_find () {
+
+	# use to print every installed cursor theme once, one per line in name order
+
+	local path_theme
+
+	cursor_directories_list
+
+	for path_theme in "${list_directories_cursors[@]}"
+	do
+		printf '%s\n' "${path_theme##*/}"
+	done
+
+}
+
+cursor_theme_directory_find () {
+
+	# use to print the folder of a cursor theme given in any case, nothing when none matches
+
+	local path_theme
+	local name_theme
+
+	cursor_directories_list
+
+	for path_theme in "${list_directories_cursors[@]}"
+	do
+		name_theme="${path_theme##*/}"
+
+		if [ "${name_theme,,}" = "${1,,}" ]
+		then
+			printf '%s' "${path_theme}"
+
+			return
+		fi
+	done
+
+}
+
+cursor_theme_title_find () {
+
+	# use to print the name a cursor theme gives itself in its index, the folder name without one
+
+	local path_theme="$(cursor_theme_directory_find "${1}")"
+	local line_index
+
+	if [ -f "${path_theme}/${name_file_index_theme}" ]
+	then
+		while IFS= read -r line_index
+		do
+			if [[ "${line_index}" == "${prefix_name_index_theme}"* ]]
+			then
+				printf '%s' "${line_index#"${prefix_name_index_theme}"}"
+
+				return
+			fi
+		done < "${path_theme}/${name_file_index_theme}"
+	fi
+
+	printf '%s' "${path_theme##*/}"
+
+}
 
 options_show () {
 

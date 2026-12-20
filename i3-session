@@ -150,7 +150,6 @@ name_style="Breeze"
 name_script_settings="i3-settings"
 option_settings_apply="--apply"
 name_browser="org.kde.konqueror.desktop"
-name_cursor="breeze_cursors"
 name_platform_theme="kde"
 name_kdeglobals="kdeglobals"
 name_konsolerc="konsolerc"
@@ -194,33 +193,14 @@ level_contrast=4
 factor_animation=0
 position_scrollbar_hidden=2
 
-# cursor size from the kde mouse setting, libxcursor otherwise scales the cursor from the screen size
+# cursor theme and size from the kde mouse settings, libxcursor otherwise scales the cursor from the screen size
 
-name_kcminputrc="kcminputrc"
-file_kcminputrc_user="${directory_configuration}/${name_kcminputrc}"
-group_mouse_kde="Mouse"
-key_cursor_size_kde="cursorSize"
-size_cursor_default_pixels=24
-format_resources_cursor='Xcursor.theme: %s\nXcursor.size: %s\n'
-
-# kde configuration readers newest first
-
-list_readers_configuration_kde=(
-	kreadconfig6
-	kreadconfig5
-)
+file_kcminputrc_user="${directory_configuration}/${name_file_mouse_kde}"
 
 # kde joins the login desktop names so wallet users such as chrome open the plasma wallet entry instead of a second secret service key
 
 name_desktop_kde="KDE"
 separator_desktops=":"
-
-# kde configuration writers newest first
-
-list_writers_configuration_kde=(
-	kwriteconfig6
-	kwriteconfig5
-)
 
 # kde display management kept off, its kscreen module turns off a sleeping monitor that reports itself unplugged and input cannot wake it again (2026-12-20)
 
@@ -565,28 +545,11 @@ theme_write () {
 
 cursor_size_find () {
 
-	# use to print the kde cursor size in pixels, the kde default without a reader or a valid setting
+	# use to print the kde cursor size in pixels, the kde default without a valid setting
 
-	local name_reader
-	local size_cursor_pixels
+	local size_cursor_pixels="$(mouse_setting_read "${file_kcminputrc_user}" "${key_size_cursor_kde}" "${size_cursor_default_pixels}")"
 
-	for name_reader in "${list_readers_configuration_kde[@]}"
-	do
-		if command -v "${name_reader}" > "${sink}"
-		then
-			size_cursor_pixels="$(
-				"${name_reader}"									\
-					--file "${file_kcminputrc_user}"				\
-					--group "${group_mouse_kde}"					\
-					--key "${key_cursor_size_kde}"					\
-					--default "${size_cursor_default_pixels}" 2> "${sink}"
-			)"
-
-			break
-		fi
-	done
-
-	if [[ ! "${size_cursor_pixels}" =~ ^[1-9][0-9]*$ ]]
+	if [[ ! "${size_cursor_pixels}" =~ ${pattern_size_cursor_pixels} ]]
 	then
 		size_cursor_pixels="${size_cursor_default_pixels}"
 	fi
@@ -595,15 +558,25 @@ cursor_size_find () {
 
 }
 
+cursor_theme_find () {
+
+	# use to print the kde cursor theme, the kde default without a setting
+
+	local name_theme_cursor="$(mouse_setting_read "${file_kcminputrc_user}" "${key_theme_cursor_kde}" "${name_theme_cursor_default}")"
+
+	printf '%s' "${name_theme_cursor:-${name_theme_cursor_default}}"
+
+}
+
 cursor_export () {
 
-	# use to hand the cursor theme and size to i3 and every client, as variables and as x resources
+	# use to hand the cursor theme and size to i3 and every client as x resources only, libxcursor takes variables over resources and the settings menu changes resources
 
-	export XCURSOR_SIZE="$(cursor_size_find)"
+	unset XCURSOR_THEME XCURSOR_SIZE
 
 	if command -v "${name_resources}" > "${sink}"
 	then
-		printf "${format_resources_cursor}" "${XCURSOR_THEME}" "${XCURSOR_SIZE}" | "${name_resources}" -nocpp -merge
+		printf "${format_resources_cursor}" "$(cursor_theme_find)" "$(cursor_size_find)" | "${name_resources}" -nocpp -merge
 	fi
 
 }
@@ -724,8 +697,6 @@ export QT_QPA_PLATFORMTHEME="${name_platform_theme}"
 export XDG_CONFIG_HOME="${directory_session_configuration}"
 export XDG_DATA_DIRS="${directory_session_data}${separator_dirs}${XDG_DATA_DIRS:-${dirs_data_default}}"
 export GTK_THEME="${name_theme_gtk}"
-export XCURSOR_THEME="${name_cursor}"
-
 cursor_export
 
 desktops_session_export
