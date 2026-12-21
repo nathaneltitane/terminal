@@ -67,9 +67,7 @@ pattern_size_font='^[1-9][0-9]*$'
 
 name_program_folders_user="xdg-user-dir"
 name_folder_pictures="PICTURES"
-name_folder_videos="VIDEOS"
 directory_pictures_fallback="${directory_home}/Pictures"
-directory_videos_fallback="${directory_home}/Videos"
 directory_notes_default="${directory_home}/.notes"
 
 # monospace families, letters, digits and space of one width, kept until the installed font files change
@@ -559,36 +557,20 @@ fonts_monospace_find () {
 
 }
 
-directory_user_find () {
-
-	# use to print the desktop folder of the xdg-user-dir name in the first argument, the fallback in the second when it is unset, xdg-user-dir then answers the home folder
-
-	local directory_user
-
-	directory_user="$("${name_program_folders_user}" "${1}" 2> "${sink}")"
-
-	if [ -z "${directory_user}" ] || [ "${directory_user}" = "${directory_home}" ]
-	then
-		directory_user="${2}"
-	fi
-
-	printf '%s' "${directory_user}"
-
-}
-
 directory_pictures_find () {
 
-	# use to print the pictures folder of the desktop
+	# use to print the pictures folder of the desktop, the fallback when it is unset, xdg-user-dir then answers the home folder
 
-	directory_user_find "${name_folder_pictures}" "${directory_pictures_fallback}"
+	local directory_pictures
 
-}
+	directory_pictures="$("${name_program_folders_user}" "${name_folder_pictures}" 2> "${sink}")"
 
-directory_videos_find () {
+	if [ -z "${directory_pictures}" ] || [ "${directory_pictures}" = "${directory_home}" ]
+	then
+		directory_pictures="${directory_pictures_fallback}"
+	fi
 
-	# use to print the videos folder of the desktop
-
-	directory_user_find "${name_folder_videos}" "${directory_videos_fallback}"
+	printf '%s' "${directory_pictures}"
 
 }
 

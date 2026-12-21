@@ -53,6 +53,8 @@ character_placeholder="_"
 
 separator_fields=$'\t'
 format_row_owner="%s [%s]"
+format_row_grouped="%s${separator_fields}${format_row_owner}${separator_fields}%s\n"
+separator_rows=$'\n'
 index_column_owner=1
 
 # process and command columns
@@ -125,20 +127,20 @@ owners_grouped_list () {
 		name_owner="${names_account[${id_account}]:-${id_account}}"
 
 		counts_owner[${name_owner}]=$(( ${counts_owner[${name_owner}]:-0} + 1 ))
-		rows_owner[${name_owner}]+="${line_process}"$'\n'
+		rows_owner[${name_owner}]+="${line_process}${separator_rows}"
 	done < <(process_list)
 
 	mapfile -t list_owners < <(printf "${format_line}" "${!counts_owner[@]}" | sort)
 
 	for name_owner in "${list_owners[@]}"
 	do
-		printf "%s${separator_fields}${format_row_owner}${separator_fields}%s\n" "${name_owner}" "${name_owner^^}" "${counts_owner[${name_owner}]}" "${line_header}"
+		printf "${format_row_grouped}" "${name_owner}" "${name_owner^^}" "${counts_owner[${name_owner}]}" "${line_header}"
 
 		while IFS= read -r line_process
 		do
 			if [ -n "${line_process}" ]
 			then
-				printf "%s${separator_fields}${format_row_owner}${separator_fields}%s\n" "${name_owner}" "${name_owner^^}" "${counts_owner[${name_owner}]}" "${line_process}"
+				printf "${format_row_grouped}" "${name_owner}" "${name_owner^^}" "${counts_owner[${name_owner}]}" "${line_process}"
 			fi
 		done <<< "${rows_owner[${name_owner}]}"
 	done

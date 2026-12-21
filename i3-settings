@@ -351,11 +351,14 @@ declare -A finders_name_setting=(
 	[color_highlight]="color_highlight_title_find"
 )
 
-# choices grouped by the text before this separator, the value menu lists the groups first, then the choices of the picked group
+# settings shown in the menu only while their parent setting holds the value, a parent hidden hides them too
 
-declare -A separators_grouped_setting=(
-	[screensaver_application]=" "
-)
+declare -A parents_setting=()
+declare -A values_parent_setting=()
+
+# whole numbers typed beyond the choices, "minimum maximum", an empty maximum leaves it open
+
+declare -A ranges_setting=()
 
 # typed values kept as typed, paths and symbols, every other value goes to lowercase
 
@@ -407,6 +410,75 @@ blocks_settings_add () {
 }
 
 blocks_settings_add
+
+# options of the installed screensaver applications from the screensaver script, each shown under the application setting while it holds their application
+
+option_screensaver_options="--options"
+name_setting_screensaver_application="screensaver_application"
+pattern_number_whole='^[0-9]+$'
+separator_option_fields=$'\t'
+format_option_fields='%s'
+
+screensaver_settings_add () {
+
+	# use to add a setting for every option the screensaver script lists, right after the application setting, its first choice the default
+
+	local name_setting
+	local name_application
+	local label_option
+	local minimum_option
+	local maximum_option
+	local line_option
+	local item_setting
+	local list_fields_option=()
+	local list_choices_option=()
+	local list_settings_option=()
+	local list_settings_ordered=()
+
+	# tab is whitespace to read, the fields are split one by one so empty ones keep their place
+
+	while IFS= read -r line_option
+	do
+		mapfile -t -d "${separator_option_fields}" list_fields_option < <(printf "${format_option_fields}" "${line_option}")
+
+		name_setting="${list_fields_option[0]}"
+		name_application="${list_fields_option[1]}"
+		label_option="${list_fields_option[2]}"
+		minimum_option="${list_fields_option[3]}"
+		maximum_option="${list_fields_option[4]}"
+		list_choices_option=( "${list_fields_option[@]:5}" )
+
+		list_settings_option+=( "${name_setting}" )
+		groups_setting[${name_setting}]="${groups_setting[${name_setting_screensaver_application}]}"
+		labels_setting[${name_setting}]="${label_option}"
+		choices_setting[${name_setting}]="$(IFS="${separator_choices}"; printf "${format_option_fields}" "${list_choices_option[*]}")"
+		defaults_setting[${name_setting}]="${list_choices_option[0]}"
+		scripts_setting[${name_setting}]="${name_script_screensaver}"
+		parents_setting[${name_setting}]="${name_setting_screensaver_application}"
+		values_parent_setting[${name_setting}]="${name_application}"
+
+		if [ -n "${minimum_option}" ]
+		then
+			patterns_setting[${name_setting}]="${pattern_number_whole}"
+			ranges_setting[${name_setting}]="${minimum_option} ${maximum_option}"
+		fi
+	done < <("${directory_script}/${name_script_screensaver}" "${option_screensaver_options}" 2> "${sink}")
+
+	for item_setting in "${list_settings[@]}"
+	do
+		list_settings_ordered+=( "${item_setting}" )
+
+		if [ "${item_setting}" = "${name_setting_screensaver_application}" ]
+		then
+			list_settings_ordered+=( "${list_settings_option[@]}" )
+		fi
+	done
+
+	list_settings=( "${list_settings_ordered[@]}" )
+
+}
+
+screensaver_settings_add
 
 # defaults
 
@@ -499,7 +571,6 @@ done
 
 label_prompt="SETTINGS"
 label_reset="[ Reset All ]"
-label_choice_group_whole="[ Default ]"
 label_prompt_reset="RESET ALL SETTINGS?"
 marker_value_current="${marker_circle_full}"
 marker_value_other="${marker_circle_empty}"
@@ -660,12 +731,49 @@ setting_value_valid_check () {
 	done
 
 	if [ -n "${pattern_setting}" ] &&
-	   [[ "${value_setting}" =~ ${pattern_setting} ]]
+	   [[ "${value_setting}" =~ ${pattern_setting} ]] &&
+	   setting_range_check "${name_setting}" "${value_setting}"
 	then
 		return 0
 	fi
 
 	return 1
+
+}
+
+setting_range_check () {
+
+	# use to test a typed whole number against the range of a setting, a setting without a range takes any
+
+	local minimum_setting
+	local maximum_setting
+
+	if [ -z "${ranges_setting[${1}]}" ]
+	then
+		return 0
+	fi
+
+	read -r minimum_setting maximum_setting <<< "${ranges_setting[${1}]}"
+
+	[[ "${2}" =~ ${pattern_number_whole} ]] &&
+	(( 10#${2} >= minimum_setting )) &&
+	{ [ -z "${maximum_setting}" ] || (( 10#${2} <= maximum_setting )); }
+
+}
+
+setting_shown_check () {
+
+	# use to test whether the menu shows a setting, a setting with a parent only while the parent is shown and holds its value
+
+	local name_parent="${parents_setting[${1}]}"
+
+	if [ -z "${name_parent}" ]
+	then
+		return 0
+	fi
+
+	[ "${values_setting[${name_parent}]}" = "${values_parent_setting[${1}]}" ] &&
+	setting_shown_check "${name_parent}"
 
 }
 
@@ -1350,7 +1458,8 @@ width_labels_measure () {
 
 	for item_setting in "${list_settings[@]}"
 	do
-		if [ "${#labels_setting[${item_setting}]}" -gt "${width_labels}" ]
+		if setting_shown_check "${item_setting}" &&
+		   [ "${#labels_setting[${item_setting}]}" -gt "${width_labels}" ]
 		then
 			width_labels="${#labels_setting[${item_setting}]}"
 		fi
@@ -1489,80 +1598,6 @@ value_colors_menu_show () {
 
 }
 
-value_grouped_menu_show () {
-
-	# use to pick a group of choices, then a choice of it, through the grouped menu of the theme, the group alone shown as its default
-
-	local name_setting="${1}"
-	local separator_group="${separators_grouped_setting[${name_setting}]}"
-	local separator_fields=$'\t'
-	local item_choice
-	local name_group_choice
-	local text_rest
-	local marker_group
-	local marker_row
-	local selection
-	local name_group_picked
-	local value_selection
-
-	setting_choices_list "${name_setting}"
-
-	prompt="${label_prompt}${separator}${groups_setting[${name_setting}]^^}${separator}${labels_setting[${name_setting}]^^}${separator}"
-
-	selection="$(
-		for item_choice in "${list_choices[@]}"
-		do
-			name_group_choice="${item_choice%%${separator_group}*}"
-			text_rest="${label_choice_group_whole}"
-
-			if [ "${item_choice}" != "${name_group_choice}" ]
-			then
-				text_rest="${item_choice#${name_group_choice}${separator_group}}"
-				text_rest="${text_rest^^}"
-			fi
-
-			marker_group="${marker_value_other}"
-			marker_row="${marker_value_other}"
-
-			if [ "${values_setting[${name_setting}]%%${separator_group}*}" = "${name_group_choice}" ]
-			then
-				marker_group="${marker_value_current}"
-			fi
-
-			if [ "${values_setting[${name_setting}]}" = "${item_choice}" ]
-			then
-				marker_row="${marker_value_current}"
-			fi
-
-			printf "${format_line}" "${name_group_choice}${separator_fields}$(printf "${format_row_value}" "${marker_group}" "${name_group_choice^^}")${separator_fields}$(printf "${format_row_value}" "${marker_row}" "${text_rest}")"
-		done | menu_grouped_show
-	)"
-
-	if [ -z "${selection}" ]
-	then
-		return
-	fi
-
-	# a picked row is the group with the rest of the choice, a typed one the group with the typed text
-
-	name_group_picked="${selection%%${separator_fields}*}"
-	text_rest="${selection#*${separator_fields}}"
-	text_rest="${text_rest#[${marker_value_current}${marker_value_other}] }"
-
-	if [ "${text_rest}" = "${label_choice_group_whole}" ]
-	then
-		value_selection="${name_group_picked}"
-	else
-		value_selection="${name_group_picked}${separator_group}$(value_case_set "${name_setting}" "${text_rest}")"
-	fi
-
-	if setting_value_valid_check "${name_setting}" "${value_selection}"
-	then
-		setting_set "${name_setting}" "${value_selection}"
-	fi
-
-}
-
 group_menu_show () {
 
 	# use to pick a setting of one group, the menu opens again with the new value until escape
@@ -1574,12 +1609,17 @@ group_menu_show () {
 
 	while :
 	do
+		# a changed parent shows other settings, the values line up with the labels shown
+
+		width_labels_measure
+
 		prompt="${label_prompt}${separator}${name_group^^}${separator}"
 
 		selection="$(
 			for item_setting in "${list_settings[@]}"
 			do
-				if [ "${groups_setting[${item_setting}]}" = "${name_group}" ]
+				if [ "${groups_setting[${item_setting}]}" = "${name_group}" ] &&
+				   setting_shown_check "${item_setting}"
 				then
 					printf "${format_line}" "$(setting_row_format "${item_setting}")"
 				fi
@@ -1596,6 +1636,7 @@ group_menu_show () {
 		for item_setting in "${list_settings[@]}"
 		do
 			if [ "${groups_setting[${item_setting}]}" = "${name_group}" ] &&
+			   setting_shown_check "${item_setting}" &&
 			   [ "${selection}" = "$(setting_row_format "${item_setting}")" ]
 			then
 				name_setting_picked="${item_setting}"
@@ -1611,9 +1652,6 @@ group_menu_show () {
 		then
 			value_colors_menu_show "${name_setting_picked}"
 
-		elif [ -n "${separators_grouped_setting[${name_setting_picked}]}" ]
-		then
-			value_grouped_menu_show "${name_setting_picked}"
 		else
 			value_menu_show "${name_setting_picked}"
 		fi
