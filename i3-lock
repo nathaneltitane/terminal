@@ -127,6 +127,24 @@ label_lock="LOCK"
 label_suspend="LOCK AND SUSPEND"
 label_screen_off="LOCK AND TURN SCREEN OFF"
 
+# bars made invisible while locked and given back their own mode after, a bar window i3 makes again, on a monitor that wakes or a reload, would stack over the lock under a compositor
+
+name_program_i3="i3-msg"
+type_message_bar="get_bar_config"
+mode_bar_locked="invisible"
+format_command_bar="bar mode %s %s"
+pattern_bar_identifier='"([^"]+)"'
+pattern_bar_mode='"mode":"([a-z]+)"'
+name_program_wait="tail"
+list_arguments_wait_end=(
+	--follow
+	/dev/null
+)
+
+# sleep lock xss-lock hands to the locker, the locker closes it once locked, this script lets go of its own copy
+
+descriptor_sleep_lock="${XSS_SLEEP_LOCK_FD:-}"
+
 # functions
 
 lock_image_create () {
@@ -301,6 +319,57 @@ lock_arguments_set () {
 
 }
 
+bars_hide () {
+
+	# use to fill modes_bar with the mode of every bar by its identifier, then make each invisible, nothing without i3
+
+	local text_bars
+	local identifier_bar
+	local text_command
+
+	declare -gA modes_bar=()
+
+	if ! command -v "${name_program_i3}" > "${sink}"
+	then
+		return
+	fi
+
+	text_bars="$("${name_program_i3}" -t "${type_message_bar}" 2> "${sink}")"
+
+	while [[ "${text_bars}" =~ ${pattern_bar_identifier} ]]
+	do
+		identifier_bar="${BASH_REMATCH[1]}"
+		text_bars="${text_bars#*"${BASH_REMATCH[0]}"}"
+
+		if [[ "$("${name_program_i3}" -t "${type_message_bar}" "${identifier_bar}" 2> "${sink}")" =~ ${pattern_bar_mode} ]] &&
+		   [ "${BASH_REMATCH[1]}" != "${mode_bar_locked}" ]
+		then
+			modes_bar[${identifier_bar}]="${BASH_REMATCH[1]}"
+
+			printf -v text_command -- "${format_command_bar}" "${mode_bar_locked}" "${identifier_bar}"
+
+			"${name_program_i3}" "${text_command}" > "${sink}" 2>&1
+		fi
+	done
+
+}
+
+bars_restore () {
+
+	# use to give every bar made invisible its mode back
+
+	local identifier_bar
+	local text_command
+
+	for identifier_bar in "${!modes_bar[@]}"
+	do
+		printf -v text_command -- "${format_command_bar}" "${modes_bar[${identifier_bar}]}" "${identifier_bar}"
+
+		"${name_program_i3}" "${text_command}" > "${sink}" 2>&1
+	done
+
+}
+
 locker_running_check () {
 
 	# use to test for a lock already shown
@@ -311,7 +380,7 @@ locker_running_check () {
 
 lock_wait () {
 
-	# use to hand the process over to the locker, no fork lets xss-lock hold sleep until locked
+	# use to lock without fork until unlocked, xss-lock holds sleep until locked and sees the unlock when this script ends
 
 	if locker_running_check
 	then
@@ -319,12 +388,32 @@ lock_wait () {
 	fi
 
 	local -a list_arguments_lock
+	local id_locker
+	local status_locker
 
 	lock_arguments_set
 
-	exec "${name_locker}"	\
-		--nofork			\
-		"${list_arguments_lock[@]}"
+	bars_hide
+
+	"${name_locker}"			\
+		--nofork				\
+		"${list_arguments_lock[@]}" &
+
+	id_locker=$!
+
+	# only the locker keeps the sleep lock, sleep goes on once it is locked
+
+	if [ -n "${descriptor_sleep_lock}" ]
+	then
+		exec {descriptor_sleep_lock}>&-
+	fi
+
+	wait "${id_locker}"
+	status_locker=$?
+
+	bars_restore
+
+	exit "${status_locker}"
 
 }
 
@@ -338,11 +427,31 @@ lock_start () {
 	fi
 
 	local -a list_arguments_lock
+	local id_locker
 
 	lock_arguments_set
 
+	bars_hide
+
 	"${name_locker}"			\
 		"${list_arguments_lock[@]}"
+
+	# the locker forks once locked, the bars come back when it ends
+
+	id_locker="$(pgrep -n -x -u "${name_user}" "${name_locker}")"
+
+	if [ -n "${id_locker}" ]
+	then
+		{
+			"${name_program_wait}" --pid="${id_locker}" "${list_arguments_wait_end[@]}"
+
+			bars_restore
+		} > "${sink}" 2>&1 &
+
+		disown
+	else
+		bars_restore
+	fi
 
 }
 
