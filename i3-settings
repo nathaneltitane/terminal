@@ -71,8 +71,8 @@ list_settings=(
 	background_display
 	background_scheme
 	screensaver
-	screensaver_application
 	screensaver_delay_minutes
+	screensaver_application
 	lock_delay_minutes
 	lock_symbol
 	lock_symbol_size_percent
