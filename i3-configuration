@@ -105,7 +105,7 @@ set_from_resource $color_placeholder         i3.color.placeholder         #815FA
 # settings from i3-settings as x resources i3.setting.<name>, registry defaults when i3 starts without them
 
 set_from_resource $setting_gaps_inner            i3.setting.gaps_inner             5
-set_from_resource $setting_gaps_outer            i3.setting.gaps_outer             5
+set_from_resource $setting_gaps_outer            i3.setting.gaps_outer             0
 set_from_resource $setting_gaps_smart            i3.setting.gaps_smart             off
 set_from_resource $setting_border_tiled          i3.setting.border_tiled           normal 0
 set_from_resource $setting_border_floating       i3.setting.border_floating        normal 2
@@ -157,6 +157,11 @@ hide_edge_borders         $setting_borders_edge_hidden
 # masked input window - top edge, full width
 
 for_window [title="^i3-prompt$"] floating enable, border none, resize set width 100 ppt height 30 px, move position 0 0
+
+# screensaver windows that do not fill the screen themselves - fullscreen by title or instance
+
+for_window [title="^i3-screensaver$"] fullscreen enable
+for_window [instance="^i3-screensaver$"] fullscreen enable
 
 # window title alignment - left | center | right
 

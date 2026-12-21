@@ -248,7 +248,7 @@ declare -A patterns_setting=(
 
 declare -A defaults_setting=(
 	[gaps_inner]="5"
-	[gaps_outer]="5"
+	[gaps_outer]="0"
 	[gaps_smart]="off"
 	[border_tiled]="normal 0"
 	[border_floating]="normal 2"
@@ -281,13 +281,13 @@ declare -A defaults_setting=(
 	[background_image]="solid"
 	[background_display]="fill"
 	[background_scheme]="${background_scheme_default}"
-	[screensaver]="on"
+	[screensaver]="off"
 	[screensaver_application]="${list_applications_screensaver[0]}"
 	[screensaver_delay_minutes]="5"
-	[lock_delay_minutes]="10"
+	[lock_delay_minutes]="5"
 	[lock_symbol]="◌"
 	[lock_symbol_size_percent]="25"
-	[standby_delay_minutes]="15"
+	[standby_delay_minutes]="10"
 	[volume_step_percent]="5"
 	[screenshot_folder]="$(directory_pictures_find)"
 	[notes_folder]="${directory_notes_default}"
@@ -349,6 +349,12 @@ declare -A finders_name_setting=(
 	[pointer_theme]="cursor_theme_title_find"
 	[color_scheme]="color_scheme_title_find"
 	[color_highlight]="color_highlight_title_find"
+)
+
+# choices grouped by the text before this separator, the value menu lists the groups first, then the choices of the picked group
+
+declare -A separators_grouped_setting=(
+	[screensaver_application]=" "
 )
 
 # typed values kept as typed, paths and symbols, every other value goes to lowercase
@@ -493,6 +499,7 @@ done
 
 label_prompt="SETTINGS"
 label_reset="[ Reset All ]"
+label_choice_group_whole="[ Default ]"
 label_prompt_reset="RESET ALL SETTINGS?"
 marker_value_current="${marker_circle_full}"
 marker_value_other="${marker_circle_empty}"
@@ -1482,6 +1489,80 @@ value_colors_menu_show () {
 
 }
 
+value_grouped_menu_show () {
+
+	# use to pick a group of choices, then a choice of it, through the grouped menu of the theme, the group alone shown as its default
+
+	local name_setting="${1}"
+	local separator_group="${separators_grouped_setting[${name_setting}]}"
+	local separator_fields=$'\t'
+	local item_choice
+	local name_group_choice
+	local text_rest
+	local marker_group
+	local marker_row
+	local selection
+	local name_group_picked
+	local value_selection
+
+	setting_choices_list "${name_setting}"
+
+	prompt="${label_prompt}${separator}${groups_setting[${name_setting}]^^}${separator}${labels_setting[${name_setting}]^^}${separator}"
+
+	selection="$(
+		for item_choice in "${list_choices[@]}"
+		do
+			name_group_choice="${item_choice%%${separator_group}*}"
+			text_rest="${label_choice_group_whole}"
+
+			if [ "${item_choice}" != "${name_group_choice}" ]
+			then
+				text_rest="${item_choice#${name_group_choice}${separator_group}}"
+				text_rest="${text_rest^^}"
+			fi
+
+			marker_group="${marker_value_other}"
+			marker_row="${marker_value_other}"
+
+			if [ "${values_setting[${name_setting}]%%${separator_group}*}" = "${name_group_choice}" ]
+			then
+				marker_group="${marker_value_current}"
+			fi
+
+			if [ "${values_setting[${name_setting}]}" = "${item_choice}" ]
+			then
+				marker_row="${marker_value_current}"
+			fi
+
+			printf "${format_line}" "${name_group_choice}${separator_fields}$(printf "${format_row_value}" "${marker_group}" "${name_group_choice^^}")${separator_fields}$(printf "${format_row_value}" "${marker_row}" "${text_rest}")"
+		done | menu_grouped_show
+	)"
+
+	if [ -z "${selection}" ]
+	then
+		return
+	fi
+
+	# a picked row is the group with the rest of the choice, a typed one the group with the typed text
+
+	name_group_picked="${selection%%${separator_fields}*}"
+	text_rest="${selection#*${separator_fields}}"
+	text_rest="${text_rest#[${marker_value_current}${marker_value_other}] }"
+
+	if [ "${text_rest}" = "${label_choice_group_whole}" ]
+	then
+		value_selection="${name_group_picked}"
+	else
+		value_selection="${name_group_picked}${separator_group}$(value_case_set "${name_setting}" "${text_rest}")"
+	fi
+
+	if setting_value_valid_check "${name_setting}" "${value_selection}"
+	then
+		setting_set "${name_setting}" "${value_selection}"
+	fi
+
+}
+
 group_menu_show () {
 
 	# use to pick a setting of one group, the menu opens again with the new value until escape
@@ -1529,6 +1610,10 @@ group_menu_show () {
 		if [ -n "${finders_color_setting[${name_setting_picked}]}" ]
 		then
 			value_colors_menu_show "${name_setting_picked}"
+
+		elif [ -n "${separators_grouped_setting[${name_setting_picked}]}" ]
+		then
+			value_grouped_menu_show "${name_setting_picked}"
 		else
 			value_menu_show "${name_setting_picked}"
 		fi

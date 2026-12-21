@@ -18,13 +18,143 @@ name_setting_screensaver="screensaver"
 name_setting_application="screensaver_application"
 value_screensaver_on="on"
 format_line='%s\n'
+separator_variant=" "
+separator_field=$'\t'
 
-# screensaver applications in default order, each named by its program, its parameters set by screensaver_<application>_arguments when it has one
-# the installed ones are the choices of the i3-settings application setting, a missing or unset choice falls back to the first installed one
+# screensaver applications in default order, each named by its program, its command line set by screensaver_<application>_command from the parameters of the picked variant
+# an application is installed when its program is found, or when its screensaver_<application>_available function succeeds
+# every combination of the option axes of an application is a variant named "<application> <label> <label>", the application alone takes the first value of every axis
+# the installed ones and their variants are the choices of the i3-settings application setting, a missing or unset choice falls back to the first installed one
 
 list_applications_screensaver=(
 	studworx
+	xscreensaver
+	feh
+	mpv
+	cmatrix
+	pipes
 )
+
+# option axes of each application, an axis is an array, or a function printing the same lines, of "label<tab>parameter<tab>parameter"
+
+declare -A axes_application=(
+	[studworx]="axis_studworx_rotation axis_studworx_screens"
+	[xscreensaver]="axis_xscreensaver_effect"
+	[feh]="axis_feh_scaling axis_feh_order"
+	[mpv]="axis_mpv_order axis_mpv_sound"
+	[cmatrix]="axis_cmatrix_color axis_cmatrix_style axis_cmatrix_bold"
+	[pipes]="axis_pipes_style axis_pipes_color"
+)
+
+axis_studworx_rotation=(
+	$'z axis\t--turntable-axis\tz'
+	$'y axis\t--turntable-axis\ty'
+	$'x axis\t--turntable-axis\tx'
+)
+
+axis_studworx_screens=(
+	$'all screens\t--turntable-screens\tall'
+	$'primary screen\t--turntable-screens\tprimary'
+)
+
+axis_feh_scaling=(
+	$'fill\t--zoom\tfill'
+	$'fit\t--zoom\tmax'
+	$'original size\t--zoom\t100'
+)
+
+axis_feh_order=(
+	$'random order\t--randomize'
+	$'by name\t--sort\tname'
+	$'by folder\t--sort\tdirname'
+	$'by date\t--sort\tmtime'
+	$'by file size\t--sort\tsize'
+	$'by resolution\t--sort\tpixels'
+	$'by width\t--sort\twidth'
+	$'by height\t--sort\theight'
+	$'by format\t--sort\tformat'
+)
+
+axis_mpv_order=(
+	$'random order\t--shuffle'
+	$'by name'
+)
+
+axis_mpv_sound=(
+	$'muted\t--no-audio'
+	$'with sound'
+)
+
+axis_cmatrix_color=(
+	$'green\t-C\tgreen'
+	$'red\t-C\tred'
+	$'blue\t-C\tblue'
+	$'white\t-C\twhite'
+	$'yellow\t-C\tyellow'
+	$'cyan\t-C\tcyan'
+	$'magenta\t-C\tmagenta'
+	$'black\t-C\tblack'
+)
+
+axis_cmatrix_style=(
+	$'standard'
+	$'lambda\t-m'
+	$'old style\t-o'
+	$'asynchronous\t-a'
+)
+
+axis_cmatrix_bold=(
+	$'bold\t-b'
+	$'all bold\t-B'
+	$'no bold\t-n'
+)
+
+axis_pipes_style=(
+	$'heavy\t-t\t0'
+	$'rounded\t-t\t1'
+	$'light\t-t\t2'
+	$'double\t-t\t3'
+	$'ascii\t-t\t4'
+	$'slashes\t-t\t5'
+	$'dots\t-t\t6'
+	$'dots and rings\t-t\t7'
+	$'railway\t-t\t8'
+	$'knobby\t-t\t9'
+)
+
+axis_pipes_color=(
+	$'color'
+	$'monochrome\t-C'
+)
+
+# folders searched after the path, games install outside it
+
+list_directories_program=(
+	/usr/games
+	/usr/local/games
+)
+
+# windows that do not fill the screen themselves carry this title or instance, the i3 configuration makes them fullscreen
+
+name_window_screensaver="i3-screensaver"
+
+# xscreensaver effects, a program counts as an effect when xscreensaver describes it in its configuration folder, helpers have no description
+# each effect is named by the label of its description, random picks one each run
+
+list_directories_effects=(
+	/usr/libexec/xscreensaver
+	/usr/lib/xscreensaver
+)
+list_directories_effects_configuration=(
+	/usr/share/xscreensaver/config
+)
+extension_effect_configuration=".xml"
+label_effect_random="random"
+pattern_effect_label='<screensaver name="([^"]*)" _label="([^"]*)"'
+
+# feh pictures and mpv videos from the desktop folders
+
+seconds_slide=30
 
 # studworx models of the folder and its subfolders, each run shows one not shown before, all shown starts a new round
 
@@ -67,13 +197,15 @@ do
 			echo -e "Note:             Without an option, the screensaver starts, xss-lock runs it when the session is idle."
 			echo -e "                  The screensaver settings of ${name_script_settings} turn it on or off, pick the application and set its delay."
 			echo -e "                  The applications and their parameters are set in this script: ${list_applications_screensaver[*]}"
+			echo -e "                  Every combination of the options of an application is a choice of its own, the application alone takes its first options."
 			echo -e "                  Each studworx run shows a model of ${directory_models} not shown before, every model once before any repeats."
+			echo -e "                  xscreensaver runs the picked effect or a random one, feh the pictures folder, mpv the videos folder, cmatrix and pipes the session terminal."
 			echo
 			echo -e "-s, --start       [S]tart the screensaver until any input, nothing when it is off or the application is missing."
 			echo
 			echo -e "-a, --available   Exit with success when a screensaver application is [a]vailable, ${name_script_settings} times the lock and standby without it."
 			echo
-			echo -e "-l, --list        [L]ist the installed screensaver applications, the default first."
+			echo -e "-l, --list        [L]ist the installed screensaver applications and their variants, the default first."
 			echo
 			echo -e "-h, --help        Show [h]elp and usage information."
 			echo
@@ -110,28 +242,164 @@ done
 
 # functions
 
+program_find () {
+
+	# use to print the path of the program named in the first argument, from the path or the program folders
+
+	local directory_program
+
+	if command -v "${1}" 2> "${sink}"
+	then
+		return
+	fi
+
+	for directory_program in "${list_directories_program[@]}"
+	do
+		if [ -x "${directory_program}/${1}" ]
+		then
+			printf "${format_line}" "${directory_program}/${1}"
+
+			return
+		fi
+	done
+
+	return 1
+
+}
+
+application_available () {
+
+	# use to succeed when the application in the first argument is installed
+
+	if declare -F "screensaver_${1}_available" > "${sink}"
+	then
+		"screensaver_${1}_available"
+
+		return
+	fi
+
+	program_find "${1}" > "${sink}"
+
+}
+
+axis_entries_read () {
+
+	# use to fill list_entries_axis with the lines of the axis named in the first argument, from its function or its array
+
+	list_entries_axis=()
+
+	if declare -F "${1}" > "${sink}"
+	then
+		mapfile -t list_entries_axis < <("${1}")
+
+		return
+	fi
+
+	local -n list_entries_named="${1}"
+
+	list_entries_axis=( "${list_entries_named[@]}" )
+
+}
+
+variants_combine () {
+
+	# use to print "label<tab>parameter..." for every combination of the axes named after the label and the parameters gathered so far
+
+	local label_variant="${1}"
+	local text_parameters="${2}"
+	local entry_axis
+	local label_entry
+	local text_parameters_entry
+	local list_entries_current=()
+
+	shift 2
+
+	if (( ! $# ))
+	then
+		printf "${format_line}" "${label_variant}${separator_field}${text_parameters}"
+
+		return
+	fi
+
+	axis_entries_read "${1}"
+	list_entries_current=( "${list_entries_axis[@]}" )
+
+	shift
+
+	for entry_axis in "${list_entries_current[@]}"
+	do
+		label_entry="${entry_axis%%${separator_field}*}"
+		text_parameters_entry=""
+
+		if [ "${label_entry}" != "${entry_axis}" ]
+		then
+			text_parameters_entry="${entry_axis#*${separator_field}}"
+		fi
+
+		variants_combine "${label_variant}${separator_variant}${label_entry,,}" "${text_parameters}${text_parameters:+${text_parameters_entry:+${separator_field}}}${text_parameters_entry}" "${@}"
+	done
+
+}
+
+variants_list () {
+
+	# use to print every variant of the application in the first argument as "<application> <labels><tab>parameter...", the application alone first with the first value of every axis
+
+	local list_axes=()
+	local line_variant
+	local state_first=1
+
+	read -r -a list_axes <<< "${axes_application[${1}]}"
+
+	while IFS= read -r line_variant
+	do
+		if [ -n "${state_first}" ]
+		then
+			printf "${format_line}" "${1}${separator_field}${line_variant#*${separator_field}}"
+			state_first=""
+		fi
+
+		printf "${format_line}" "${line_variant}"
+	done < <(variants_combine "${1}" "" "${list_axes[@]}")
+
+}
+
 applications_installed_list () {
 
-	# use to print every application of the list whose program is installed, in list order
+	# use to print the name of every installed application of the list and of all its variants, in list order
 
 	local name_application
+	local line_variant
 
 	for name_application in "${list_applications_screensaver[@]}"
 	do
-		if command -v "${name_application}" > "${sink}"
+		if ! application_available "${name_application}"
+		then
+			continue
+		fi
+
+		if [ -z "${axes_application[${name_application}]}" ]
 		then
 			printf "${format_line}" "${name_application}"
+
+			continue
 		fi
+
+		while IFS= read -r line_variant
+		do
+			printf "${format_line}" "${line_variant%%${separator_field}*}"
+		done < <(variants_list "${name_application}")
 	done
 
 }
 
 application_selected_find () {
 
-	# use to print the application picked in the settings when installed, else the first installed one, nothing without any
+	# use to print the variant picked in the settings when installed, else the first installed one, nothing without any
 
 	local name_application_picked="${settings_current[${name_setting_application}]}"
 	local list_applications_installed=()
+	local name_application_installed
 
 	mapfile -t list_applications_installed < <(applications_installed_list)
 
@@ -140,21 +408,55 @@ application_selected_find () {
 		return
 	fi
 
-	if [ -n "${name_application_picked}" ] &&
-	   [[ " ${list_applications_installed[*]} " == *" ${name_application_picked} "* ]]
-	then
-		printf "${format_line}" "${name_application_picked}"
+	for name_application_installed in "${list_applications_installed[@]}"
+	do
+		if [ "${name_application_installed}" = "${name_application_picked}" ]
+		then
+			printf "${format_line}" "${name_application_picked}"
 
-		return
-	fi
+			return
+		fi
+	done
 
 	printf "${format_line}" "${list_applications_installed[0]}"
 
 }
 
-screensaver_studworx_arguments () {
+variant_parameters_read () {
 
-	# use to fill list_arguments_screensaver with the studworx turntable parameters and a model not shown before, none without a model
+	# use to fill list_parameters_variant with the parameters of the variant named in the first argument
+
+	local name_application="${1%%${separator_variant}*}"
+	local line_variant
+	local text_parameters
+
+	list_parameters_variant=()
+
+	if [ -z "${axes_application[${name_application}]}" ]
+	then
+		return
+	fi
+
+	while IFS= read -r line_variant
+	do
+		if [ "${line_variant%%${separator_field}*}" = "${1}" ]
+		then
+			text_parameters="${line_variant#*${separator_field}}"
+
+			if [ -n "${text_parameters}" ]
+			then
+				IFS="${separator_field}" read -r -a list_parameters_variant <<< "${text_parameters}"
+			fi
+
+			return
+		fi
+	done < <(variants_list "${name_application}")
+
+}
+
+screensaver_studworx_command () {
+
+	# use to fill list_command_screensaver with the studworx turntable, the variant parameters and a model not shown before, none without a model
 
 	model_unshown_pick
 
@@ -163,15 +465,200 @@ screensaver_studworx_arguments () {
 		return 1
 	fi
 
-	list_arguments_screensaver=(
+	list_command_screensaver=(
+		studworx
 		--turntable-turn-time 30
-		--turntable-axis z
 		--turntable-change 0
-		--turntable-screens all
 		--turntable-models same
 		--turntable-frame-rate 60
+		"${@}"
 		--turntable "${file_model_picked}"
 	)
+
+}
+
+effect_described () {
+
+	# use to succeed when an effects configuration folder describes the effect named in the first argument
+
+	local directory_configuration_effects
+
+	for directory_configuration_effects in "${list_directories_effects_configuration[@]}"
+	do
+		if [ -f "${directory_configuration_effects}/${1}${extension_effect_configuration}" ]
+		then
+			return
+		fi
+	done
+
+	return 1
+
+}
+
+effects_list () {
+
+	# use to print every described xscreensaver effect of the first effects folder that holds any
+
+	local directory_effects
+	local file_effect
+	local state_found=""
+
+	for directory_effects in "${list_directories_effects[@]}"
+	do
+		for file_effect in "${directory_effects}"/*
+		do
+			if [ -f "${file_effect}" ] &&
+			   [ -x "${file_effect}" ] &&
+			   effect_described "${file_effect##*/}"
+			then
+				printf "${format_line}" "${file_effect}"
+				state_found=1
+			fi
+		done
+
+		if [ -n "${state_found}" ]
+		then
+			return
+		fi
+	done
+
+}
+
+screensaver_xscreensaver_available () {
+
+	# use to succeed when an xscreensaver effect is installed
+
+	[ -n "$(effects_list)" ]
+
+}
+
+axis_xscreensaver_effect () {
+
+	# use to print the random entry, then every described effect as "label<tab>program" by the label of its description
+
+	local file_effect
+	local file_configuration
+	local directory_configuration_effects
+	local line_description
+	local -A labels_effect=()
+
+	for directory_configuration_effects in "${list_directories_effects_configuration[@]}"
+	do
+		for file_configuration in "${directory_configuration_effects}"/*"${extension_effect_configuration}"
+		do
+			if [ ! -f "${file_configuration}" ]
+			then
+				continue
+			fi
+
+			while IFS= read -r line_description
+			do
+				if [[ "${line_description}" =~ ${pattern_effect_label} ]]
+				then
+					labels_effect[${BASH_REMATCH[1]}]="${BASH_REMATCH[2]}"
+
+					break
+				fi
+			done < "${file_configuration}"
+		done
+	done
+
+	printf "${format_line}" "${label_effect_random}"
+
+	while IFS= read -r file_effect
+	do
+		printf "${format_line}" "${labels_effect[${file_effect##*/}]:-${file_effect##*/}}${separator_field}${file_effect}"
+	done < <(effects_list)
+
+}
+
+screensaver_xscreensaver_command () {
+
+	# use to fill list_command_screensaver with the effect program in the first argument, a random effect without it, in its own window named for the fullscreen rule
+
+	local list_files_effect=()
+	local file_effect="${1}"
+
+	if [ -z "${file_effect}" ]
+	then
+		mapfile -t list_files_effect < <(effects_list)
+
+		if (( ! ${#list_files_effect[@]} ))
+		then
+			return 1
+		fi
+
+		file_effect="${list_files_effect[$(( SRANDOM % ${#list_files_effect[@]} ))]}"
+	fi
+
+	list_command_screensaver=(
+		"${file_effect}"
+		-name "${name_window_screensaver}"
+		-title "${name_window_screensaver}"
+	)
+
+}
+
+screensaver_feh_command () {
+
+	# use to fill list_command_screensaver with a fullscreen slideshow of the pictures folder and its subfolders, scaled and ordered by the variant parameters
+
+	list_command_screensaver=(
+		feh
+		--fullscreen
+		--hide-pointer
+		--recursive
+		--slideshow-delay "${seconds_slide}"
+		"${@}"
+		"$(directory_pictures_find)"
+	)
+
+}
+
+screensaver_mpv_command () {
+
+	# use to fill list_command_screensaver with the videos folder looped fullscreen, ordered and sounded by the variant parameters
+
+	list_command_screensaver=(
+		mpv
+		--fullscreen
+		--loop-playlist=inf
+		--really-quiet
+		"${@}"
+		"$(directory_videos_find)"
+	)
+
+}
+
+terminal_command_set () {
+
+	# use to fill list_command_screensaver with the session terminal running the arguments under the fullscreen rule title
+
+	options_title_set "${name_window_screensaver}" "${terminal}"
+	options_execute_set "${terminal}"
+
+	list_command_screensaver=(
+		"${terminal}"
+		"${list_title[@]}"
+		"${list_terminal_execute[@]}"
+		"${@}"
+	)
+
+}
+
+screensaver_cmatrix_command () {
+
+	# use to fill list_command_screensaver with cmatrix in its screensaver mode with the variant parameters, in the session terminal
+
+	terminal_command_set "$(program_find cmatrix)" -s "${@}"
+
+}
+
+screensaver_pipes_command () {
+
+	# use to fill list_command_screensaver with pipes with the variant parameters, in the session terminal
+
+	terminal_command_set "$(program_find pipes)" "${@}"
 
 }
 
@@ -268,17 +755,23 @@ then
 		exit
 	fi
 
-	list_arguments_screensaver=()
+	# the parameters of the picked variant go to the command function of its application
 
-	# an application without its own arguments function starts without parameters
+	name_application_run="${name_application_selected%%${separator_variant}*}"
 
-	if declare -F "screensaver_${name_application_selected}_arguments" > "${sink}" &&
-	   ! "screensaver_${name_application_selected}_arguments"
+	variant_parameters_read "${name_application_selected}"
+
+	# an application without its own command function starts its program with the variant parameters
+
+	list_command_screensaver=( "$(program_find "${name_application_run}")" "${list_parameters_variant[@]}" )
+
+	if declare -F "screensaver_${name_application_run}_command" > "${sink}" &&
+	   ! "screensaver_${name_application_run}_command" "${list_parameters_variant[@]}"
 	then
 		exit
 	fi
 
 	# exec keeps the process xss-lock stops on input and before locking
 
-	exec "${name_application_selected}" "${list_arguments_screensaver[@]}" > "${sink}" 2>&1
+	exec "${list_command_screensaver[@]}" > "${sink}" 2>&1
 fi

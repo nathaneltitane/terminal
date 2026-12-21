@@ -65,7 +65,7 @@ frobulator.script
 
 # version ──────────────────────────────────────────────────────────────────────
 
-version="2026-12-18"
+version="2026-12-21"
 
 # usage ────────────────────────────────────────────────────────────────────────
 
@@ -220,6 +220,15 @@ list_session=(
 	xss-lock
 )
 
+# xscreensaver effects that i3-screensaver runs on their own, xss-lock stays the idle watcher so the xscreensaver daemon is left out
+
+list_screensavers=(
+	xscreensaver-data
+	xscreensaver-data-extra
+	xscreensaver-gl
+	xscreensaver-gl-extra
+)
+
 list_devices=(
 	bluez
 	network-manager
@@ -298,6 +307,7 @@ list=(
 	"${list_menus[@]}"
 	"${list_notifications[@]}"
 	"${list_session[@]}"
+	"${list_screensavers[@]}"
 	"${list_devices[@]}"
 	"${list_terminals[@]}"
 	"${list_files[@]}"

@@ -37,10 +37,23 @@ list_columns_process=(
 	"command=COMMAND"
 )
 
+# every process of every user, with or without a terminal
+
+list_options_selection=(
+	a
+	x
+)
+
 # ps splits headers at spaces
 
 character_space=" "
 character_placeholder="_"
+
+# owner groups, each named by its account with its process count, an owner without an account by its number
+
+separator_fields=$'\t'
+format_row_owner="%s [%s]"
+index_column_owner=1
 
 # process and command columns
 
@@ -51,7 +64,7 @@ index_column_command=12
 
 process_list () {
 
-	# use to list terminal processes
+	# use to list every process with its readable header
 
 	local item_column
 
@@ -66,7 +79,7 @@ process_list () {
 		)
 	done
 
-	mapfile -t list_lines < <(ps a "${list_options[@]}")
+	mapfile -t list_lines < <(ps "${list_options_selection[@]}" "${list_options[@]}")
 
 	# restore spaces in header line
 
@@ -76,11 +89,68 @@ process_list () {
 
 }
 
+owners_grouped_list () {
+
+	# use to print "owner<tab>owner row<tab>process row" for the grouped menu, owners by name, each with the header then its processes
+
+	local line_process
+	local line_header
+	local name_account
+	local id_account
+	local name_owner
+	local text_rest
+	local list_columns_line=()
+	local list_owners=()
+	local -A names_account=()
+	local -A counts_owner=()
+	local -A rows_owner=()
+
+	while IFS=: read -r name_account text_rest id_account text_rest
+	do
+		names_account[${id_account}]="${name_account}"
+	done < <(getent passwd 2> "${sink}")
+
+	while IFS= read -r line_process
+	do
+		if [ -z "${line_header}" ]
+		then
+			line_header="${line_process}"
+
+			continue
+		fi
+
+		read -r -a list_columns_line <<< "${line_process}"
+
+		id_account="${list_columns_line[index_column_owner]}"
+		name_owner="${names_account[${id_account}]:-${id_account}}"
+
+		counts_owner[${name_owner}]=$(( ${counts_owner[${name_owner}]:-0} + 1 ))
+		rows_owner[${name_owner}]+="${line_process}"$'\n'
+	done < <(process_list)
+
+	mapfile -t list_owners < <(printf "${format_line}" "${!counts_owner[@]}" | sort)
+
+	for name_owner in "${list_owners[@]}"
+	do
+		printf "%s${separator_fields}${format_row_owner}${separator_fields}%s\n" "${name_owner}" "${name_owner^^}" "${counts_owner[${name_owner}]}" "${line_header}"
+
+		while IFS= read -r line_process
+		do
+			if [ -n "${line_process}" ]
+			then
+				printf "%s${separator_fields}${format_row_owner}${separator_fields}%s\n" "${name_owner}" "${name_owner^^}" "${counts_owner[${name_owner}]}" "${line_process}"
+			fi
+		done <<< "${rows_owner[${name_owner}]}"
+	done
+
+}
+
 # main
 
-# selected process line
+# selected process line, owner first, then one of its processes
 
-line_process="$(process_list | menu_show)"
+line_process="$(owners_grouped_list | menu_grouped_show)"
+line_process="${line_process#*${separator_fields}}"
 
 # process number and command columns
 

@@ -67,7 +67,9 @@ pattern_size_font='^[1-9][0-9]*$'
 
 name_program_folders_user="xdg-user-dir"
 name_folder_pictures="PICTURES"
+name_folder_videos="VIDEOS"
 directory_pictures_fallback="${directory_home}/Pictures"
+directory_videos_fallback="${directory_home}/Videos"
 directory_notes_default="${directory_home}/.notes"
 
 # monospace families, letters, digits and space of one width, kept until the installed font files change
@@ -557,20 +559,36 @@ fonts_monospace_find () {
 
 }
 
-directory_pictures_find () {
+directory_user_find () {
 
-	# use to print the pictures folder of the desktop, the fallback when it is unset, xdg-user-dir then answers the home folder
+	# use to print the desktop folder of the xdg-user-dir name in the first argument, the fallback in the second when it is unset, xdg-user-dir then answers the home folder
 
-	local directory_pictures
+	local directory_user
 
-	directory_pictures="$("${name_program_folders_user}" "${name_folder_pictures}" 2> "${sink}")"
+	directory_user="$("${name_program_folders_user}" "${1}" 2> "${sink}")"
 
-	if [ -z "${directory_pictures}" ] || [ "${directory_pictures}" = "${directory_home}" ]
+	if [ -z "${directory_user}" ] || [ "${directory_user}" = "${directory_home}" ]
 	then
-		directory_pictures="${directory_pictures_fallback}"
+		directory_user="${2}"
 	fi
 
-	printf '%s' "${directory_pictures}"
+	printf '%s' "${directory_user}"
+
+}
+
+directory_pictures_find () {
+
+	# use to print the pictures folder of the desktop
+
+	directory_user_find "${name_folder_pictures}" "${directory_pictures_fallback}"
+
+}
+
+directory_videos_find () {
+
+	# use to print the videos folder of the desktop
+
+	directory_user_find "${name_folder_videos}" "${directory_videos_fallback}"
 
 }
 
@@ -1375,6 +1393,101 @@ menu_show () {
 		-sb "${color_selected_background}"	\
 		-sf "${color_selected_foreground}"	\
 		"${@}"
+
+}
+
+menu_grouped_show () {
+
+	# use to pick a group, then a row of it, from standard input lines of "group<tab>group row<tab>row", groups in the order they first come
+	# the prompt names the picked group on the second menu, escape there goes back to the groups, escape on the groups ends with nothing
+	# prints "group<tab>row" for the pick, a typed row stays as typed, a typed group name matches in any case
+
+	local prompt_groups="${prompt}"
+	local separator_fields=$'\t'
+	local line_input
+	local name_group
+	local text_row_group
+	local text_row
+	local name_group_picked
+	local selection_group
+	local selection
+	local index_line
+	local list_groups=()
+	local list_rows_group=()
+	local list_names_line=()
+	local list_rows_line=()
+	local -A rows_group=()
+
+	while IFS= read -r line_input
+	do
+		name_group="${line_input%%${separator_fields}*}"
+		line_input="${line_input#*${separator_fields}}"
+		text_row_group="${line_input%%${separator_fields}*}"
+		text_row="${line_input#*${separator_fields}}"
+
+		if [ -z "${rows_group[${name_group}]+set}" ]
+		then
+			list_groups+=( "${name_group}" )
+			list_rows_group+=( "${text_row_group}" )
+			rows_group[${name_group}]="${text_row_group}"
+		fi
+
+		list_names_line+=( "${name_group}" )
+		list_rows_line+=( "${text_row}" )
+	done
+
+	while :
+	do
+		prompt="${prompt_groups}"
+
+		selection_group="$(printf "${format_line}" "${list_rows_group[@]}" | menu_show)"
+
+		if [ -z "${selection_group}" ]
+		then
+			prompt="${prompt_groups}"
+
+			return
+		fi
+
+		name_group_picked=""
+
+		for index_line in "${!list_groups[@]}"
+		do
+			if [ "${selection_group}" = "${list_rows_group[${index_line}]}" ] ||
+			   [ "${selection_group^^}" = "${list_groups[${index_line}]^^}" ]
+			then
+				name_group_picked="${list_groups[${index_line}]}"
+			fi
+		done
+
+		if [ -z "${name_group_picked}" ]
+		then
+			prompt="${prompt_groups}"
+
+			return
+		fi
+
+		prompt="${prompt_groups}${name_group_picked^^}${separator}"
+
+		selection="$(
+			for index_line in "${!list_names_line[@]}"
+			do
+				if [ "${list_names_line[${index_line}]}" = "${name_group_picked}" ]
+				then
+					printf "${format_line}" "${list_rows_line[${index_line}]}"
+				fi
+			done | menu_show
+		)"
+
+		if [ -n "${selection}" ]
+		then
+			prompt="${prompt_groups}"
+
+			printf "${format_line}" "${name_group_picked}${separator_fields}${selection}"
+
+			return
+		fi
+	done
 
 }
 
