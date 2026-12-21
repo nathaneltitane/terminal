@@ -155,6 +155,230 @@ audio_combine_sink_find () {
 	echo "${name_sink_found}"
 }
 
+audio_combine_card_name () {
+
+	# card of a bluetooth device, bluez_card.<address> with underscores under pulseaudio and pipewire alike
+
+	local address_bluetooth="${1}"
+
+	local prefix_card
+	local separator_address
+	local separator_card
+
+	prefix_card="bluez_card."
+	separator_address=":"
+	separator_card="_"
+
+	echo "${prefix_card}${address_bluetooth//${separator_address}/${separator_card}}"
+}
+
+audio_combine_codecs_list () {
+
+	# codecs a bluetooth device offers one per line, pipewire as one a2dp-sink-<codec> profile each, pulseaudio through its card message
+	# the codec in use on a line of its own after the active marker, the way to switch after the switch marker, profile or message
+
+	local address_bluetooth="${1}"
+
+	local name_card
+	local line_card
+	local name_profile
+	local text_codecs
+	local state_card_found
+	local prefix_name
+	local prefix_profile_codec
+	local prefix_active
+	local separator_profile
+	local pattern_codec_pulseaudio
+	local format_path_message
+	local message_codecs_list
+	local message_codec_current
+	local marker_active
+	local marker_switch
+	local switch_profile
+	local switch_message
+	local state_profiles_found
+	local state_card_seen
+
+	prefix_name="Name: "
+	prefix_profile_codec="a2dp-sink-"
+	prefix_active="Active Profile: "
+	separator_profile=":"
+	pattern_codec_pulseaudio='"name":"([^"]+)"'
+	format_path_message="/card/%s/bluez"
+	message_codecs_list="list-codecs"
+	message_codec_current="get-codec"
+	marker_active="active "
+	marker_switch="switch "
+	switch_profile="profile"
+	switch_message="message"
+
+	name_card="$(audio_combine_card_name "${address_bluetooth}")"
+
+	while IFS= read -r line_card
+	do
+		line_card="${line_card#"${line_card%%[![:space:]]*}"}"
+
+		if [[ "${line_card}" = "${prefix_name}"* ]]
+		then
+			state_card_found=""
+
+			if [ "${line_card#"${prefix_name}"}" = "${name_card}" ]
+			then
+				state_card_found="1"
+				state_card_seen="1"
+			fi
+
+		elif [ -n "${state_card_found}" ] &&
+		     [[ "${line_card}" = "${prefix_active}${prefix_profile_codec}"* ]]
+		then
+			echo "${marker_active}${line_card#"${prefix_active}${prefix_profile_codec}"}"
+
+		elif [ -n "${state_card_found}" ] &&
+		     [[ "${line_card}" = "${prefix_profile_codec}"*"${separator_profile}"* ]]
+		then
+			name_profile="${line_card%%"${separator_profile}"*}"
+			state_profiles_found="1"
+
+			echo "${name_profile#"${prefix_profile_codec}"}"
+		fi
+	done < <(LC_ALL=C pactl list cards 2> "${sink}")
+
+	# a device without a card offers nothing
+
+	if [ -z "${state_card_seen}" ]
+	then
+		return 0
+	fi
+
+	if [ -n "${state_profiles_found}" ]
+	then
+		echo "${marker_switch}${switch_profile}"
+
+		return 0
+	fi
+
+	# pulseaudio keeps one a2dp profile and switches its codec by message
+
+	printf -v format_path_message -- "${format_path_message}" "${name_card}"
+
+	text_codecs="$(pactl send-message "${format_path_message}" "${message_codecs_list}" 2> "${sink}")"
+
+	while [[ "${text_codecs}" =~ ${pattern_codec_pulseaudio} ]]
+	do
+		echo "${BASH_REMATCH[1]}"
+
+		text_codecs="${text_codecs#*"${BASH_REMATCH[0]}"}"
+	done
+
+	text_codecs="$(pactl send-message "${format_path_message}" "${message_codec_current}" 2> "${sink}")"
+	text_codecs="${text_codecs//\"/}"
+
+	if [ -n "${text_codecs}" ]
+	then
+		echo "${marker_active}${text_codecs}"
+	fi
+
+	echo "${marker_switch}${switch_message}"
+}
+
+audio_combine_codec_set () {
+
+	# codec of a bluetooth device set when it offers it and uses another, nothing done when already in use
+	# status 2 when the device does not offer it, the codecs it offers printed, status 1 when the switch does not take within its timeout
+
+	local address_bluetooth="${1}"
+	local name_codec="${2}"
+
+	local line_codec
+	local name_codec_active
+	local name_card
+	local state_offered
+	local prefix_profile_codec
+	local marker_active
+	local marker_switch
+	local switch_profile
+	local switch_codec
+	local format_path_message
+	local message_codec_switch
+	local status_offered_not
+	local timeout_switch_seconds
+	local delay_switch_seconds
+	local index_second_switch
+
+	local -a list_codecs_offered=()
+
+	prefix_profile_codec="a2dp-sink-"
+	marker_active="active "
+	marker_switch="switch "
+	switch_profile="profile"
+	format_path_message="/card/%s/bluez"
+	message_codec_switch="switch-codec"
+	status_offered_not="2"
+	timeout_switch_seconds="10"
+	delay_switch_seconds="1"
+
+	while IFS= read -r line_codec
+	do
+		if [[ "${line_codec}" = "${marker_active}"* ]]
+		then
+			name_codec_active="${line_codec#"${marker_active}"}"
+
+			continue
+		fi
+
+		if [[ "${line_codec}" = "${marker_switch}"* ]]
+		then
+			switch_codec="${line_codec#"${marker_switch}"}"
+
+			continue
+		fi
+
+		list_codecs_offered+=("${line_codec}")
+
+		if [ "${line_codec}" = "${name_codec}" ]
+		then
+			state_offered="1"
+		fi
+	done < <(audio_combine_codecs_list "${address_bluetooth}")
+
+	if [ -z "${state_offered}" ]
+	then
+		echo "${list_codecs_offered[*]}"
+
+		return "${status_offered_not}"
+	fi
+
+	if [ "${name_codec_active}" = "${name_codec}" ]
+	then
+		return 0
+	fi
+
+	name_card="$(audio_combine_card_name "${address_bluetooth}")"
+
+	if [ "${switch_codec}" = "${switch_profile}" ]
+	then
+		pactl set-card-profile "${name_card}" "${prefix_profile_codec}${name_codec}" 2> "${sink}"
+	else
+		printf -v format_path_message -- "${format_path_message}" "${name_card}"
+
+		pactl send-message "${format_path_message}" "${message_codec_switch}" "\"${name_codec}\"" > "${sink}" 2>&1
+	fi
+
+	# the switch renegotiates with the device, done once it reports the codec in use
+
+	for (( index_second_switch = 0 ; index_second_switch < timeout_switch_seconds ; index_second_switch ++ ))
+	do
+		if audio_combine_codecs_list "${address_bluetooth}" | grep -qxF "${marker_active}${name_codec}"
+		then
+			return 0
+		fi
+
+		sleep "${delay_switch_seconds}"
+	done
+
+	return 1
+}
+
 audio_combine_sink_wait () {
 
 	# sink of a bluetooth device awaited and its name printed
@@ -430,6 +654,14 @@ audio_combine_watch_run () {
 		then
 			sleep "${delay_new}"
 
+			# a returning speaker may come back under the codec its sound server remembers, the chosen one set again
+			# a switched codec makes its sink again, the next new sink event rebuilds
+
+			for address_bluetooth in "${list_addresses_bluetooth[@]}"
+			do
+				audio_combine_codec_set "${address_bluetooth}" "${name_codec}" > "${sink}"
+			done
+
 			# every speaker back under its sink with names found again since a returning device may get a new one
 
 			list_sinks_slave=()
@@ -462,9 +694,10 @@ audio_combine_watch () {
 
 	local file_id_process_watch="${1}"
 	local name_sink_combined="${2}"
+	local name_codec="${3}"
 
-	local -a list_addresses_bluetooth=(${3})
-	local -a list_sinks_slave=("${@:4}")
+	local -a list_addresses_bluetooth=(${4})
+	local -a list_sinks_slave=("${@:5}")
 	local address_bluetooth
 	local name_sink_slave
 
@@ -490,7 +723,7 @@ audio_combine_watch_stop () {
 		pkill -P "${id_process_watch}" 2> "${sink}"
 		kill "${id_process_watch}" 2> "${sink}"
 
-		rm --force "${file_id_process_watch}"
+		gio trash --force -- "${file_id_process_watch}"
 	fi
 }
 
@@ -511,7 +744,7 @@ audio_combine_unload () {
 audio-combine () {
 
 	# two bluetooth speakers combined into one output kept alive across dropouts
-	# usage audio-combine [start | stop], start without an action
+	# usage audio-combine [start | stop] [--codec <codec>], start without an action, every speaker on one codec, sbc unless given
 
 	local name_sink_combined="bluez_sink_combined"
 
@@ -538,6 +771,20 @@ audio-combine () {
 	local name_id_process_watch
 	local name_disconnected_bluetooth
 	local file_disconnected_bluetooth
+	local name_codec
+	local name_codec_default
+	local option_codec
+	local text_codecs_offered
+	local text_hint
+	local status_codec
+	local status_offered_not
+	local count_arguments_option_codec
+	local message_codec_missing
+	local format_hint_codec_missing
+	local message_codec_offered_not
+	local format_hint_codecs_offered
+	local separator_codecs_shown
+	local -a list_arguments_action=()
 
 	# actions, the first one when none is given
 
@@ -551,6 +798,18 @@ audio-combine () {
 	name_id_process_watch="audio-combine.pid"
 	name_disconnected_bluetooth="bluetooth-disconnected"
 
+	# one codec for every speaker, plain sbc leaves the most airtime when one adapter streams to several
+
+	option_codec="--codec"
+	name_codec_default="sbc"
+	status_offered_not="2"
+	count_arguments_option_codec="2"
+	message_codec_missing="Missing codec"
+	format_hint_codec_missing="Give a codec the speakers offer, %s by default."
+	message_codec_offered_not="Codec not offered"
+	format_hint_codecs_offered="Codecs offered: %s."
+	separator_codecs_shown=" | "
+
 	directory_runtime="${XDG_RUNTIME_DIR:-${directory_runtime_default}}"
 	file_id_process_watch="${directory_runtime}/${name_id_process_watch}"
 
@@ -558,12 +817,40 @@ audio-combine () {
 
 	file_disconnected_bluetooth="${directory_runtime}/${name_disconnected_bluetooth}"
 
-	action_combine="${1:-${list_actions_combine[0]}}"
-	action_combine="${action_combine,,}"
-
 	# output starts one line below the command
 
 	echo
+
+	name_codec="${name_codec_default}"
+
+	while (( ${#} ))
+	do
+		if [ "${1}" = "${option_codec}" ]
+		then
+			if [ -z "${2}" ]
+			then
+				printf -v text_hint -- "${format_hint_codec_missing}" "${name_codec_default}"
+
+				frobulator.err "${message_codec_missing}" "[ ${option_codec} ]"
+				frobulator.nul "${text_hint}"
+
+				return 1
+			fi
+
+			name_codec="${2,,}"
+
+			shift "${count_arguments_option_codec}"
+
+			continue
+		fi
+
+		list_arguments_action+=("${1}")
+
+		shift
+	done
+
+	action_combine="${list_arguments_action[0]:-${list_actions_combine[0]}}"
+	action_combine="${action_combine,,}"
 
 	if [[ " ${list_actions_combine[*]} " != *" ${action_combine} "* ]]
 	then
@@ -607,12 +894,34 @@ audio-combine () {
 	done
 
 	# sink of each speaker found by its address since pulseaudio and pipewire name them differently
+	# its card is there once the sink is, the chosen codec set then and the sink read again since a switch makes it anew
 
 	for address_bluetooth in "${list_addresses_bluetooth[@]}"
 	do
 		name_sink_slave="$(audio_combine_sink_wait "${address_bluetooth}")"
 
 		status_wait="${?}"
+
+		if [ "${status_wait}" -eq 0 ]
+		then
+			text_codecs_offered="$(audio_combine_codec_set "${address_bluetooth}" "${name_codec}")"
+
+			status_codec="${?}"
+
+			if [ "${status_codec}" -eq "${status_offered_not}" ]
+			then
+				printf -v text_hint -- "${format_hint_codecs_offered}" "${text_codecs_offered// /${separator_codecs_shown}}"
+
+				frobulator.err "${message_codec_offered_not}" "[ ${name_codec}${marker_spc}${marker_hnt}${marker_spc}${address_bluetooth} ]"
+				frobulator.nul "${text_hint}"
+
+				return 1
+			fi
+
+			name_sink_slave="$(audio_combine_sink_wait "${address_bluetooth}")"
+
+			status_wait="${?}"
+		fi
 
 		if [ "${status_wait}" -ne 0 ]
 		then
@@ -638,7 +947,7 @@ audio-combine () {
 		return "${status_load}"
 	fi
 
-	audio_combine_watch "${file_id_process_watch}" "${name_sink_combined}" "${list_addresses_bluetooth[*]}" "${list_sinks_slave[@]}"
+	audio_combine_watch "${file_id_process_watch}" "${name_sink_combined}" "${name_codec}" "${list_addresses_bluetooth[*]}" "${list_sinks_slave[@]}"
 
 	frobulator.scs "Combined audio active" "[ $(audio_combine_description_find "${name_sink_combined}") ]"
 }
