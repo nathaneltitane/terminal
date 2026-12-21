@@ -15,28 +15,26 @@ then
 fi
 
 name_setting_screensaver="screensaver"
+name_setting_application="screensaver_application"
 value_screensaver_on="on"
-name_setting_folder="screensaver_folder"
-value_setting_preferences="preferences"
-name_program_turntable="studworx"
-option_program_turntable="--turntable"
+format_line='%s\n'
 
-# turntable options by i3-settings name, a setting left at preferences passes nothing and studworx keeps its own preference
+# screensaver applications in default order, each named by its program, its parameters set by screensaver_<application>_arguments when it has one
+# the installed ones are the choices of the i3-settings application setting, a missing or unset choice falls back to the first installed one
 
-declare -A options_turntable_setting=(
-	[screensaver_turn_seconds]="--turntable-turn-time"
-	[screensaver_axis]="--turntable-axis"
-	[screensaver_subfolders]="--turntable-folders"
-	[screensaver_order]="--turntable-order"
-	[screensaver_change_seconds]="--turntable-change"
-	[screensaver_screens]="--turntable-screens"
-	[screensaver_models]="--turntable-models"
-	[screensaver_frame_rate]="--turntable-frame-rate"
+list_applications_screensaver=(
+	studworx
 )
+
+# studworx models of the folder and its subfolders, each run shows one not shown before, all shown starts a new round
+
+directory_models="/media/internal/Lego/models"
+list_suffixes_model=( ldr mpd dat lcd lxf lxfml )
+file_models_shown="${directory_state}/screensaver-models-shown"
 
 # version
 
-version="2026-12-19"
+version="2026-12-21"
 
 # defaults
 
@@ -52,17 +50,30 @@ do
 			option="start"
 		;;
 
+		-a|--available)
+			option="available"
+		;;
+
+		-l|--list)
+			option="list"
+		;;
+
 		-h|--help)
 			echo
-			echo -e "Usage: ./${script} -s | -h"
+			echo -e "Usage: ./${script} -s | -a | -l | -h"
 			echo
 			echo -e "Options:"
 			echo
 			echo -e "Note:             Without an option, the screensaver starts, xss-lock runs it when the session is idle."
-			echo -e "                  The screensaver settings of ${name_script_settings} turn it on or off and pick its folder, order and motion,"
-			echo -e "                  each one left at preferences follows the StudWorx turntable preferences."
+			echo -e "                  The screensaver settings of ${name_script_settings} turn it on or off, pick the application and set its delay."
+			echo -e "                  The applications and their parameters are set in this script: ${list_applications_screensaver[*]}"
+			echo -e "                  Each studworx run shows a model of ${directory_models} not shown before, every model once before any repeats."
 			echo
-			echo -e "-s, --start       [S]tart the screensaver until any input, nothing when it is off or StudWorx is missing."
+			echo -e "-s, --start       [S]tart the screensaver until any input, nothing when it is off or the application is missing."
+			echo
+			echo -e "-a, --available   Exit with success when a screensaver application is [a]vailable, ${name_script_settings} times the lock and standby without it."
+			echo
+			echo -e "-l, --list        [L]ist the installed screensaver applications, the default first."
 			echo
 			echo -e "-h, --help        Show [h]elp and usage information."
 			echo
@@ -81,7 +92,7 @@ do
 
 		*)
 			echo
-			echo -e "Usage: ./${script} -s | -h"
+			echo -e "Usage: ./${script} -s | -a | -l | -h"
 			echo
 			echo -e "Unknown option: '${script} ${1}':"
 			echo -e "Type './${script} -h' for help and usage information."
@@ -99,46 +110,175 @@ done
 
 # functions
 
-turntable_arguments_list () {
+applications_installed_list () {
 
-	# use to fill list_arguments_turntable with the folder and the options of the settings that are not left at preferences
+	# use to print every application of the list whose program is installed, in list order
 
-	local name_setting
+	local name_application
 
-	list_arguments_turntable=( "${option_program_turntable}" )
-
-	if [ -n "${settings_current[${name_setting_folder}]}" ] &&
-	   [ "${settings_current[${name_setting_folder}]}" != "${value_setting_preferences}" ]
-	then
-		list_arguments_turntable+=( "${settings_current[${name_setting_folder}]}" )
-	fi
-
-	for name_setting in "${!options_turntable_setting[@]}"
+	for name_application in "${list_applications_screensaver[@]}"
 	do
-		if [ -n "${settings_current[${name_setting}]}" ] &&
-		   [ "${settings_current[${name_setting}]}" != "${value_setting_preferences}" ]
+		if command -v "${name_application}" > "${sink}"
 		then
-			list_arguments_turntable+=( "${options_turntable_setting[${name_setting}]}" "${settings_current[${name_setting}]}" )
+			printf "${format_line}" "${name_application}"
 		fi
 	done
 
 }
 
+application_selected_find () {
+
+	# use to print the application picked in the settings when installed, else the first installed one, nothing without any
+
+	local name_application_picked="${settings_current[${name_setting_application}]}"
+	local list_applications_installed=()
+
+	mapfile -t list_applications_installed < <(applications_installed_list)
+
+	if (( ! ${#list_applications_installed[@]} ))
+	then
+		return
+	fi
+
+	if [ -n "${name_application_picked}" ] &&
+	   [[ " ${list_applications_installed[*]} " == *" ${name_application_picked} "* ]]
+	then
+		printf "${format_line}" "${name_application_picked}"
+
+		return
+	fi
+
+	printf "${format_line}" "${list_applications_installed[0]}"
+
+}
+
+screensaver_studworx_arguments () {
+
+	# use to fill list_arguments_screensaver with the studworx turntable parameters and a model not shown before, none without a model
+
+	model_unshown_pick
+
+	if [ -z "${file_model_picked}" ]
+	then
+		return 1
+	fi
+
+	list_arguments_screensaver=(
+		--turntable-turn-time 30
+		--turntable-axis z
+		--turntable-change 0
+		--turntable-screens all
+		--turntable-models same
+		--turntable-frame-rate 60
+		--turntable "${file_model_picked}"
+	)
+
+}
+
+model_unshown_pick () {
+
+	# use to set file_model_picked to a random model not in the shown record and add it there, a new round once every model was shown
+
+	local file_model
+	local file_model_last
+	local list_files_model=()
+	local list_files_unshown=()
+	local suffix_model
+	local -A files_shown=()
+
+	shopt -s globstar nullglob
+
+	for suffix_model in "${list_suffixes_model[@]}"
+	do
+		list_files_model+=( "${directory_models}"/**/*."${suffix_model}" )
+	done
+
+	file_model_picked=""
+
+	if (( ! ${#list_files_model[@]} ))
+	then
+		return
+	fi
+
+	if [ -f "${file_models_shown}" ]
+	then
+		while IFS= read -r file_model
+		do
+			files_shown[${file_model}]=1
+		done < "${file_models_shown}"
+	fi
+
+	for file_model in "${list_files_model[@]}"
+	do
+		if [ -z "${files_shown[${file_model}]}" ]
+		then
+			list_files_unshown+=( "${file_model}" )
+		fi
+	done
+
+	# every model shown, the record starts over without the last one so a round never opens with it
+
+	if (( ! ${#list_files_unshown[@]} ))
+	then
+		file_model_last="$(tail -n 1 "${file_models_shown}")"
+
+		for file_model in "${list_files_model[@]}"
+		do
+			if [ "${file_model}" != "${file_model_last}" ] || (( ${#list_files_model[@]} == 1 ))
+			then
+				list_files_unshown+=( "${file_model}" )
+			fi
+		done
+
+		: > "${file_models_shown}"
+	fi
+
+	file_model_picked="${list_files_unshown[$(( SRANDOM % ${#list_files_unshown[@]} ))]}"
+
+	mkdir -p "$(dirname -- "${file_models_shown}")"
+	printf '%s\n' "${file_model_picked}" >> "${file_models_shown}"
+
+}
+
 # main
+
+if [ "${option}" = "list" ]
+then
+	applications_installed_list
+
+	exit
+fi
+
+settings_current_read
+
+name_application_selected="$(application_selected_find)"
+
+if [ "${option}" = "available" ]
+then
+	[ -n "${name_application_selected}" ]
+
+	exit
+fi
 
 if [ "${option}" = "start" ]
 then
-	settings_current_read
-
 	if [ "${settings_current[${name_setting_screensaver}]}" != "${value_screensaver_on}" ] ||
-	   ! command -v "${name_program_turntable}" > "${sink}"
+	   [ -z "${name_application_selected}" ]
 	then
 		exit
 	fi
 
-	turntable_arguments_list
+	list_arguments_screensaver=()
+
+	# an application without its own arguments function starts without parameters
+
+	if declare -F "screensaver_${name_application_selected}_arguments" > "${sink}" &&
+	   ! "screensaver_${name_application_selected}_arguments"
+	then
+		exit
+	fi
 
 	# exec keeps the process xss-lock stops on input and before locking
 
-	exec "${name_program_turntable}" "${list_arguments_turntable[@]}" > "${sink}" 2>&1
+	exec "${name_application_selected}" "${list_arguments_screensaver[@]}" > "${sink}" 2>&1
 fi

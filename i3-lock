@@ -14,7 +14,7 @@ fi
 
 # version
 
-version="2026-12-19"
+version="2026-12-21"
 
 # defaults
 
@@ -85,10 +85,11 @@ label_prompt="LOCK"
 prompt="${label_prompt}${separator}"
 format_line='%s\n'
 name_locker="i3lock"
-color_lock="${color_background#\#}"
+color_fill_lock="$(background_fill_color_find)"
+color_lock="${color_fill_lock#\#}"
 symbol_lock="◌"
 color_symbol_lock="${color_foreground}"
-color_image_lock="${color_background}"
+color_image_lock="${color_fill_lock}"
 percentage_symbol_lock=25
 name_setting_symbol="lock_symbol"
 name_setting_size="lock_symbol_size_percent"

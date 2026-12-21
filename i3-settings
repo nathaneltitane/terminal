@@ -14,13 +14,26 @@ fi
 
 # version
 
-version="2026-12-20"
+version="2026-12-21"
 
 # settings registry, one entry per i3 setting in menu order, read by the menus, the options, the checks and the i3 configuration fallbacks
 # lowercase throughout, the menus show groups, labels and values in caps and turn picked or typed text back to lowercase
 # group, label, choices joined by the choice separator, typed value pattern, default and the command that applies it to open windows
 
 separator_choices="|"
+
+# screensaver applications the screensaver script finds installed, its default first, none without any
+
+name_script_screensaver="i3-screensaver"
+option_screensaver_list="--list"
+value_application_none="none"
+
+mapfile -t list_applications_screensaver < <("${directory_script}/${name_script_screensaver}" "${option_screensaver_list}" 2> "${sink}")
+
+if (( ! ${#list_applications_screensaver[@]} ))
+then
+	list_applications_screensaver=( "${value_application_none}" )
+fi
 
 list_settings=(
 	gaps_inner
@@ -58,16 +71,8 @@ list_settings=(
 	background_display
 	background_scheme
 	screensaver
+	screensaver_application
 	screensaver_delay_minutes
-	screensaver_folder
-	screensaver_subfolders
-	screensaver_order
-	screensaver_change_seconds
-	screensaver_turn_seconds
-	screensaver_axis
-	screensaver_screens
-	screensaver_models
-	screensaver_frame_rate
 	lock_delay_minutes
 	lock_symbol
 	lock_symbol_size_percent
@@ -113,16 +118,8 @@ declare -A groups_setting=(
 	[background_display]="background"
 	[background_scheme]="background"
 	[screensaver]="screensaver"
+	[screensaver_application]="screensaver"
 	[screensaver_delay_minutes]="screensaver"
-	[screensaver_folder]="screensaver"
-	[screensaver_subfolders]="screensaver"
-	[screensaver_order]="screensaver"
-	[screensaver_change_seconds]="screensaver"
-	[screensaver_turn_seconds]="screensaver"
-	[screensaver_axis]="screensaver"
-	[screensaver_screens]="screensaver"
-	[screensaver_models]="screensaver"
-	[screensaver_frame_rate]="screensaver"
 	[lock_delay_minutes]="lock"
 	[lock_symbol]="lock"
 	[lock_symbol_size_percent]="lock"
@@ -168,16 +165,8 @@ declare -A labels_setting=(
 	[background_display]="background display"
 	[background_scheme]="background scheme"
 	[screensaver]="screensaver"
+	[screensaver_application]="application"
 	[screensaver_delay_minutes]="screensaver minutes"
-	[screensaver_folder]="folder"
-	[screensaver_subfolders]="subfolders"
-	[screensaver_order]="order"
-	[screensaver_change_seconds]="change seconds"
-	[screensaver_turn_seconds]="turn seconds"
-	[screensaver_axis]="axis"
-	[screensaver_screens]="screens"
-	[screensaver_models]="models per screen"
-	[screensaver_frame_rate]="frame rate"
 	[lock_delay_minutes]="lock minutes"
 	[lock_symbol]="lock symbol"
 	[lock_symbol_size_percent]="lock symbol size"
@@ -223,16 +212,8 @@ declare -A choices_setting=(
 	[background_display]="center|fill|scale|tile|zoom"
 	[background_scheme]="on|off"
 	[screensaver]="on|off"
+	[screensaver_application]="$(IFS="${separator_choices}"; printf '%s' "${list_applications_screensaver[*]}")"
 	[screensaver_delay_minutes]="1|5|10|15|20|30|45|60"
-	[screensaver_folder]="preferences"
-	[screensaver_subfolders]="preferences|top|all"
-	[screensaver_order]="preferences|random|name"
-	[screensaver_change_seconds]="preferences|0|30|60|120|300|600"
-	[screensaver_turn_seconds]="preferences|10|20|30|60|120"
-	[screensaver_axis]="preferences|z|y|x"
-	[screensaver_screens]="preferences|primary|all"
-	[screensaver_models]="preferences|same|different"
-	[screensaver_frame_rate]="preferences|15|30|60"
 	[lock_delay_minutes]="5|10|15|20|30|45|60"
 	[lock_symbol]="◌|${marker_circle_empty}|${marker_circle_full}|◯|none"
 	[lock_symbol_size_percent]="10|15|20|25|30|40|50"
@@ -256,10 +237,6 @@ declare -A patterns_setting=(
 	[color_highlight]='^#[0-9a-f]{6}$'
 	[background_image]='^/.+'
 	[screensaver_delay_minutes]='^[1-9][0-9]*$'
-	[screensaver_folder]='^/.+'
-	[screensaver_change_seconds]='^[0-9]+$'
-	[screensaver_turn_seconds]='^[1-9][0-9]*$'
-	[screensaver_frame_rate]='^[1-9][0-9]*$'
 	[lock_delay_minutes]='^[1-9][0-9]*$'
 	[lock_symbol]='^.$'
 	[lock_symbol_size_percent]='^([1-9]|[1-9][0-9])$'
@@ -305,16 +282,8 @@ declare -A defaults_setting=(
 	[background_display]="fill"
 	[background_scheme]="${background_scheme_default}"
 	[screensaver]="on"
+	[screensaver_application]="${list_applications_screensaver[0]}"
 	[screensaver_delay_minutes]="5"
-	[screensaver_folder]="preferences"
-	[screensaver_subfolders]="preferences"
-	[screensaver_order]="preferences"
-	[screensaver_change_seconds]="preferences"
-	[screensaver_turn_seconds]="preferences"
-	[screensaver_axis]="preferences"
-	[screensaver_screens]="preferences"
-	[screensaver_models]="preferences"
-	[screensaver_frame_rate]="preferences"
 	[lock_delay_minutes]="10"
 	[lock_symbol]="◌"
 	[lock_symbol_size_percent]="25"
@@ -348,15 +317,7 @@ declare -A scripts_setting=(
 	[bar_date]="i3-status"
 	[bar_temperature]="i3-status"
 	[bar_labels]="i3-status"
-	[screensaver_folder]="i3-screensaver"
-	[screensaver_subfolders]="i3-screensaver"
-	[screensaver_order]="i3-screensaver"
-	[screensaver_change_seconds]="i3-screensaver"
-	[screensaver_turn_seconds]="i3-screensaver"
-	[screensaver_axis]="i3-screensaver"
-	[screensaver_screens]="i3-screensaver"
-	[screensaver_models]="i3-screensaver"
-	[screensaver_frame_rate]="i3-screensaver"
+	[screensaver_application]="i3-screensaver"
 	[lock_symbol]="i3-lock"
 	[lock_symbol_size_percent]="i3-lock"
 	[volume_step_percent]="i3-audio"
@@ -397,7 +358,6 @@ declare -A cases_kept_setting=(
 	[notes_folder]=1
 	[font_name]=1
 	[background_image]=1
-	[screensaver_folder]=1
 	[lock_symbol]=1
 )
 
@@ -558,6 +518,7 @@ name_list_image="image"
 name_list_display="display"
 name_command_confirmed="true"
 name_program_idle="xset"
+option_screensaver_available="--available"
 value_screensaver_off="off"
 value_standby_none="none"
 seconds_minute=60
@@ -837,11 +798,40 @@ background_apply () {
 idle_timers_apply () {
 
 	# use to set the x screensaver that xss-lock follows, the screensaver runs for the cycle before the lock, and the standby
+	# the standby counts from the last input like the screensaver, so a shortened chain keeps the lock to standby interval
 
 	local seconds_screensaver=$(( values_setting[screensaver_delay_minutes] * seconds_minute ))
 	local seconds_lock=$(( values_setting[lock_delay_minutes] * seconds_minute ))
 	local seconds_standby=0
 	local seconds_cycle=$(( seconds_lock - seconds_screensaver ))
+
+	if [ "${values_setting[standby_delay_minutes]}" != "${value_standby_none}" ]
+	then
+		seconds_standby=$(( values_setting[standby_delay_minutes] * seconds_minute ))
+	fi
+
+	# without the screensaver application its stage drops out, the lock comes at the screensaver delay and the standby as much earlier
+
+	if [ "${values_setting[screensaver]}" != "${value_screensaver_off}" ] &&
+	   [ "${seconds_cycle}" -gt 0 ] &&
+	   ! "${directory_script}/${name_script_screensaver}" "${option_screensaver_available}" 2> "${sink}"
+	then
+		seconds_lock="${seconds_screensaver}"
+
+		# a standby shifted to 0 or below would turn it off, it stays at the shortest typed delay instead
+
+		if [ "${seconds_standby}" -gt 0 ]
+		then
+			seconds_standby=$(( seconds_standby - seconds_cycle ))
+
+			if [ "${seconds_standby}" -lt "${seconds_minute}" ]
+			then
+				seconds_standby="${seconds_minute}"
+			fi
+		fi
+
+		seconds_cycle=0
+	fi
 
 	# without a screensaver, or a lock at or before it, a cycle of 0 locks at the lock delay
 
@@ -850,11 +840,6 @@ idle_timers_apply () {
 	then
 		seconds_screensaver="${seconds_lock}"
 		seconds_cycle=0
-	fi
-
-	if [ "${values_setting[standby_delay_minutes]}" != "${value_standby_none}" ]
-	then
-		seconds_standby=$(( values_setting[standby_delay_minutes] * seconds_minute ))
 	fi
 
 	if ! command -v "${name_program_idle}" > "${sink}"

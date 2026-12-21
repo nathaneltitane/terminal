@@ -1234,16 +1234,13 @@ colors_resources_load () {
 
 }
 
-background_draw () {
+background_fill_color_find () {
 
-	# use to show the last picked background image, or without one a solid fill one tone darker than the window background of the active scheme
+	# use to print the solid fill colour, one tone darker than the window background of the active scheme
 	# with background_scheme on the fill follows the highlight instead, every other place takes the highlight either way
-	# the fill is a tiled one pixel image set through feh, which publishes the root pixmap the compositor paints
 
 	local state_background_scheme
 	local color_base
-	local color_fill
-	local path_image_solid
 
 	state_background_scheme="$(setting_saved_value_read "${name_setting_background_scheme}" "${background_scheme_default}")"
 	color_base="${color_background}"
@@ -1253,7 +1250,19 @@ background_draw () {
 		color_base="${color_selected_background}"
 	fi
 
-	color_fill="$(color_mix "${color_base}" "${color_black}" "${percent_tone_darker}")"
+	color_mix "${color_base}" "${color_black}" "${percent_tone_darker}"
+
+}
+
+background_draw () {
+
+	# use to show the last picked background image, or without one the solid fill of background_fill_color_find
+	# the fill is a tiled one pixel image set through feh, which publishes the root pixmap the compositor paints
+
+	local color_fill
+	local path_image_solid
+
+	color_fill="$(background_fill_color_find)"
 	path_image_solid="${directory_image_solid}/${prefix_image_solid}${color_fill#\#}${extension_image_solid}"
 
 	if [ -x "${file_background}" ]
