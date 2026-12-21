@@ -54,7 +54,7 @@ do
 			echo
 			echo -e "-c, --commands        Run [c]ommands found in the path."
 			echo
-			echo -e "-f, --filter <type>   [F]ilter a launcher list through the menu - internal."
+			echo -e "-f, --filter <type>   [F]ilter a launcher list (internal)."
 			echo
 			echo -e "-h, --help            Show [h]elp and usage information."
 			echo

@@ -82,9 +82,9 @@ $execute xss-lock --notifier i3-screensaver --transfer-sleep-lock -- i3-lock
 
 $execute i3-notifications --start
 
-# compositor
+# compositor, its configuration from the settings
 
-$execute picom
+$execute i3-compositor --start
 
 # clipboard history
 
@@ -130,12 +130,12 @@ set_from_resource $setting_font_size             i3.setting.font_size           
 # A - border
 # B - background
 # C - text
-# D - indicator
+# D - indicator, also the tiling drag preview, in the highlight
 # E - child border
 
 # color class             [ A ] [ B ] [ C ] [ D ] [ E ]
 
-client.focused             $color_background $color_background $color_foreground $color_foreground $color_background
+client.focused             $color_background $color_background $color_foreground $color_selected_background $color_background
 client.focused_inactive    $color_background $color_background $color_secondary $color_secondary $color_background
 client.unfocused           $color_background $color_background $color_secondary $color_background $color_background
 client.urgent              $color_background $color_background $color_urgent $color_urgent $color_background

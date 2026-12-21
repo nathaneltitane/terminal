@@ -137,13 +137,19 @@ list_rules_surf=(
 file_apt_configuration="${directory_state}/${name_file_apt_configuration}"
 text_apt_configuration='APT::Install-Recommends "false";'
 directory_sessions="/usr/share/xsessions"
-prefix_file_session="i3-kde-"
 extension_session=".desktop"
-prefix_name_session="i3 KDE "
-format_comment_session="i3 with KDE applications and the %s i3 theme"
-option_color="--color"
-option_list_schemes="--list"
+name_file_session="i3-kde${extension_session}"
+name_session="i3 KDE"
+comment_session="i3 with KDE applications and the i3 theme"
 path_session="${directory_binaries}/i3-session"
+suffix_session_hidden=".hidden"
+pattern_session_file="^${directory_sessions}/[^/]+\\${extension_session}\$"
+separator_package_owner=":"
+name_manager_apt="apt"
+name_manager_dnf="dnf"
+name_manager_yum="yum"
+format_package_name_rpm='%{NAME}\n'
+sink="/dev/null"
 
 # login screen checks tryexec as its own user, which cannot enter a private home, so it tests the window manager
 
@@ -153,6 +159,56 @@ format_line='%s\n'
 # defaults ─────────────────────────────────────────────────────────────────────
 
 # functions ────────────────────────────────────────────────────────────────────
+
+sessions_window_manager_list () {
+
+	# use to print the login entries the window manager package owns, read from the package database of the manager in use
+
+	local path_window_manager
+	local name_package
+
+	path_window_manager="$(realpath -- "$(command -v "${name_window_manager}")" 2> "${sink}")"
+
+	if [ -z "${path_window_manager}" ]
+	then
+		return
+	fi
+
+	if [ "${manager_package}" = "${name_manager_apt}" ]
+	then
+		name_package="$(dpkg-query --search "${path_window_manager}" 2> "${sink}" | cut --delimiter "${separator_package_owner}" --fields 1)"
+
+		if [ -n "${name_package}" ]
+		then
+			dpkg-query --listfiles "${name_package}" 2> "${sink}"
+		fi
+
+	elif [ "${manager_package}" = "${name_manager_dnf}" ] || [ "${manager_package}" = "${name_manager_yum}" ]
+	then
+		name_package="$(rpm --query --file --queryformat "${format_package_name_rpm}" "${path_window_manager}" 2> "${sink}")"
+
+		if [ -n "${name_package}" ]
+		then
+			rpm --query --list "${name_package}" 2> "${sink}"
+		fi
+	fi | grep --extended-regexp "${pattern_session_file}"
+
+}
+
+session_window_manager_hide () {
+
+	# use to hide a packaged login entry under the hidden suffix, a dpkg diversion keeps it hidden through package upgrades, rpm upgrades bring it back until the next run
+
+	if [ "${manager_package}" = "${name_manager_apt}" ]
+	then
+		dpkg-divert --local --rename --divert "${1}${suffix_session_hidden}" --add "${1}" > "${sink}"
+
+	elif [ -e "${1}" ]
+	then
+		mv -- "${1}" "${1}${suffix_session_hidden}"
+	fi
+
+}
 
 # update ───────────────────────────────────────────────────────────────────────
 
@@ -393,39 +449,28 @@ frobulator.download "${host_download}" "${directory_binaries}" "${list_downloads
 
 frobulator.link "${directory_binaries}" "${directory_i3}" "${file_i3_configuration}" "${file_type_link}"
 
-# color schemes from i3-session, one login entry each
+# one login entry, the session starts with the kept scheme or the default one
 
-mapfile -t list_colors_session < <("${path_session}" "${option_list_schemes}")
+text_session="$(
+	printf "${format_line}"							\
+		"[Desktop Entry]"							\
+		"Name=${name_session}"						\
+		"Comment=${comment_session}"				\
+		"Exec=${path_session}"						\
+		"TryExec=${name_window_manager}"			\
+		"Type=Application"							\
+		"DesktopNames=i3"
+)"
 
-if [ "${#list_colors_session[@]}" -eq 0 ]
-then
-	frobulator.err "No color schemes from" "[ ${path_session} ${option_list_schemes} ]"
+frobulator.write write "${text_session}" "${directory_sessions}" "${name_file_session}"
 
-	exit 1
-fi
+# login entries of the window manager package hidden, the own entry is the only one
 
-# login entries, one per session colour
+mapfile -t list_sessions_window_manager < <(sessions_window_manager_list)
 
-for item_color in "${list_colors_session[@]}"
+for item_session in "${list_sessions_window_manager[@]}"
 do
-	# entry name with spaced capitalised words, breeze-light as Breeze Light
-
-	read -r -a list_words_color <<< "${item_color//-/ }"
-
-	printf -v comment_session "${format_comment_session}" "${item_color//-/ }"
-
-	text_session="$(
-		printf "${format_line}"										\
-			"[Desktop Entry]"										\
-			"Name=${prefix_name_session}${list_words_color[*]^}"	\
-			"Comment=${comment_session}"							\
-			"Exec=${path_session} ${option_color} ${item_color}"	\
-			"TryExec=${name_window_manager}"						\
-			"Type=Application"										\
-			"DesktopNames=i3"
-	)"
-
-	frobulator.write write "${text_session}" "${directory_sessions}" "${prefix_file_session}${item_color}${extension_session}"
+	session_window_manager_hide "${item_session}"
 done
 
 # files back to the user when installed as root

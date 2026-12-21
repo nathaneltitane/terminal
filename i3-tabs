@@ -52,7 +52,6 @@ do
 			echo -e "Options:"
 			echo
 			echo -e "Note:                  Without an option, the tab menu opens."
-			echo -e "                       Tabs are i3 tabbed containers around the focused window."
 			echo
 			echo -e "-m, --menu             Open the tab [m]enu."
 			echo

@@ -53,9 +53,9 @@ do
 			echo -e "                       Text that is not an address is searched for."
 			echo -e "                       Arguments after '--' are passed to surf."
 			echo
-			echo -e "-m, --menu             Open the address [m]enu with recent addresses."
+			echo -e "-m, --menu             Open the address [m]enu."
 			echo
-			echo -e "-o, --open <address>   [O]pen an address or search text directly."
+			echo -e "-o, --open <address>   [O]pen an address or search text."
 			echo
 			echo -e "-c, --clear            [C]lear the address history."
 			echo

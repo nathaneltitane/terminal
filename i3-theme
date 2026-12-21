@@ -51,6 +51,12 @@ name_setting_background_scheme="background_scheme"
 value_background_scheme_on="on"
 background_scheme_default="off"
 
+# opacity of the tiling drag preview, kept by the settings, drawn by the compositor
+
+name_setting_opacity_drag="drag_preview_opacity_percent"
+opacity_drag_percent_default=25
+pattern_opacity_percent='^([1-9]|[1-9][0-9]|100)$'
+
 # interface font and size, kept by the settings, these until the kept ones are read at the end of the theme
 
 name_font_default="Noto Sans Mono"
@@ -149,10 +155,10 @@ list_colors_interface=(
 # colour schemes, the first one is the default, each name has a colors_scheme_<name> map of the interface colours and its dark or light variant, dashes of the name as underscores in the map name, its title the name the menus show
 
 list_color_schemes=(
+	breeze-dark
+	breeze-light
 	black
 	grey
-	breeze-light
-	breeze-dark
 )
 
 declare -gA colors_scheme_black=(

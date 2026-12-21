@@ -67,11 +67,11 @@ do
 			echo
 			echo -e "Note:            Without an option, the media menu opens."
 			echo
-			echo -e "-m, --menu       Open the [m]edia menu with actions and players."
+			echo -e "-m, --menu       Open the [m]edia menu."
 			echo
 			echo -e "-a, --action     Send an [a]ction to the player: ${list_actions_media[*]}"
 			echo
-			echo -e "-p, --player     Use this [p]layer instead of the picked one."
+			echo -e "-p, --player     Use this [p]layer."
 			echo
 			echo -e "-h, --help       Show [h]elp and usage information."
 			echo

@@ -60,7 +60,7 @@ do
 			echo
 			echo -e "-s, --start     Write the theme and [s]tart dunst."
 			echo
-			echo -e "-r, --restart   Write the theme and [r]estart the dunst started here."
+			echo -e "-r, --restart   Write the theme and [r]estart dunst."
 			echo
 			echo -e "-h, --help      Show [h]elp and usage information."
 			echo

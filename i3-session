@@ -14,7 +14,7 @@ fi
 
 # version
 
-version="2026-12-18"
+version="2026-12-21"
 
 # defaults
 
@@ -77,8 +77,9 @@ do
 			echo -e "-t, --theme     Write the KDE [t]heme only."
 			echo
 			echo -e "-c, --color     Set the [c]olor scheme to ${text_schemes}."
+			echo -e "                A saved scheme takes precedence at start."
 			echo
-			echo -e "-l, --list      [L]ist the color schemes, one per line."
+			echo -e "-l, --list      [L]ist the color schemes."
 			echo
 			echo -e "-h, --help      Show [h]elp and usage information."
 			echo
@@ -125,6 +126,13 @@ then
 	echo
 
 	exit 1
+fi
+
+# kept scheme over the requested one at the session start, the requested one only starts a session without a kept scheme
+
+if [ "${option}" = "start" ] && [ -n "${name_color_scheme_saved}" ]
+then
+	color_scheme="${name_color_scheme_saved}"
 fi
 
 # scheme list for the installer
@@ -263,11 +271,21 @@ format_sequence_palette='\e]4;%d;%s\a'
 format_sequence_foreground='\e]10;%s\a'
 format_sequence_background='\e]11;%s\a'
 format_sequence_cursor='\e]12;%s\a'
+format_sequences_kept='%s'
 
 # open terminals take the sequences on their device, the variable points elsewhere for tests, never at a live session
 
 directory_terminals_open="${I3_TERMINALS_OPEN_DIRECTORY:-/dev/pts}"
 pattern_terminal_open='^[0-9]+$'
+
+# terminals that ignore the cursor sequence take their own, found by the program holding the device, konsole 22.12 reads the cursor colour only as a profile change
+# xterm takes the same sequence as a font name, so it goes to the listed programs only
+
+name_program_processes="ps"
+prefix_device_terminal="pts/"
+declare -A formats_cursor_terminal_open=(
+	[konsole]='\e]50;UseCustomCursorColor=1;CustomCursorColor=%s\a'
+)
 
 # kde joins the login desktop names so wallet users such as chrome open the plasma wallet entry instead of a second secret service key
 
@@ -747,6 +765,26 @@ terminals_theme_write () {
 
 }
 
+terminal_program_find () {
+
+	# use to print the program holding a terminal device, the parent of the session leader on it, nothing when none is found
+
+	local id_session
+	local id_process
+	local id_parent
+
+	while read -r id_session id_process id_parent
+	do
+		if [ "${id_session}" = "${id_process}" ]
+		then
+			"${name_program_processes}" -o comm= -p "${id_parent}" 2> "${sink}"
+
+			return
+		fi
+	done < <("${name_program_processes}" -t "${1}" -o sid=,pid=,ppid= 2> "${sink}")
+
+}
+
 terminals_open_colors_send () {
 
 	# use to recolour the terminals already open, the colour sequences written to every terminal device of the user
@@ -754,6 +792,8 @@ terminals_open_colors_send () {
 
 	local path_terminal
 	local text_sequences
+	local name_program_terminal
+	local format_cursor_terminal
 
 	if [ ! -f "${file_sequences_terminal}" ]
 	then
@@ -768,7 +808,22 @@ terminals_open_colors_send () {
 		   [ -O "${path_terminal}" ] &&
 		   [ -w "${path_terminal}" ]
 		then
-			printf '%s' "${text_sequences}" > "${path_terminal}" 2> "${sink}"
+			name_program_terminal="$(terminal_program_find "${prefix_device_terminal}${path_terminal##*/}")"
+			format_cursor_terminal=""
+
+			if [ -n "${name_program_terminal}" ]
+			then
+				format_cursor_terminal="${formats_cursor_terminal_open[${name_program_terminal}]}"
+			fi
+
+			{
+				printf "${format_sequences_kept}" "${text_sequences}"
+
+				if [ -n "${format_cursor_terminal}" ]
+				then
+					printf "${format_cursor_terminal}" "${color_terminal_cursor}"
+				fi
+			} > "${path_terminal}" 2> "${sink}"
 		fi
 	done
 

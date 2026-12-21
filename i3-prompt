@@ -65,15 +65,15 @@ do
 			echo
 			echo -e "Options:"
 			echo
-			echo -e "Note:             Typed text is printed to standard output, masked by default."
+			echo -e "Note:             Prints the typed text to standard output, masked by default."
 			echo
-			echo -e "-p, --prompt      Show the [p]rompt text in the input window."
+			echo -e "-p, --prompt      Set the [p]rompt text."
 			echo
 			echo -e "-i, --input       Show typed [i]nput as: ${list_modes_input[*]}"
 			echo
-			echo -e "-m, --menu        Open the input [m]enu to pick how typed text shows."
+			echo -e "-m, --menu        Open the input [m]ode menu."
 			echo
-			echo -e "-r, --read        [R]ead keys inside the input window - internal."
+			echo -e "-r, --read        [R]ead keys (internal)."
 			echo
 			echo -e "-h, --help        Show [h]elp and usage information."
 			echo

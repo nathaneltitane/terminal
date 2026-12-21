@@ -42,9 +42,9 @@ do
 			echo
 			echo -e "Note:             Without an option, the screen locks."
 			echo
-			echo -e "-l, --lock        [L]ock the screen and wait until it is unlocked."
+			echo -e "-l, --lock        [L]ock the screen until unlocked."
 			echo
-			echo -e "-m, --menu        Open the lock [m]enu to lock and suspend or turn the screen off."
+			echo -e "-m, --menu        Open the lock [m]enu."
 			echo
 			echo -e "-h, --help        Show [h]elp and usage information."
 			echo

@@ -72,15 +72,15 @@ do
 			echo -e "Options:"
 			echo
 			echo -e "Note:             Without an option, the status line is fed to the bar."
-			echo -e "                  Hidden blocks are kept across sessions."
+			echo -e "                  Hidden blocks persist across sessions."
 			echo
 			echo -e "-f, --feed        [F]eed the status line to the bar."
 			echo
-			echo -e "-m, --menu        Open the block [m]enu to show or hide bar blocks."
+			echo -e "-m, --menu        Open the bar block [m]enu."
 			echo
-			echo -e "-l, --list        [L]ist every bar block with its state, shown or hidden."
+			echo -e "-l, --list        [L]ist the bar blocks and states."
 			echo
-			echo -e "-b, --block       Set one bar [b]lock shown or hidden: ${list_blocks[*]}"
+			echo -e "-b, --block       Show or hide a bar [b]lock: ${list_blocks[*]}"
 			echo
 			echo -e "-h, --help        Show [h]elp and usage information."
 			echo

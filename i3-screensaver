@@ -212,21 +212,20 @@ do
 			echo
 			echo -e "Options:"
 			echo
-			echo -e "Note:             Without an option, the screensaver starts, xss-lock runs it when the session is idle."
-			echo -e "                  The screensaver settings of ${name_script_settings} turn it on or off, pick the application and set its delay."
-			echo -e "                  The applications and their options are set in this script: ${list_applications_screensaver[*]}"
-			echo -e "                  Each option of the picked application is a setting of its own in ${name_script_settings}, its first choice the default."
-			echo -e "                  Each studworx run shows a model of ${directory_models} not shown before, every model once before any repeats."
-			echo -e "                  xscreensaver runs the picked effect or a random one, feh the pictures folder."
+			echo -e "Note:             Without an option, the screensaver starts."
+			echo -e "                  Configured in the screensaver settings of ${name_script_settings}."
+			echo -e "                  Applications: ${list_applications_screensaver[*]}"
+			echo -e "                  studworx shows every model of ${directory_models} once before repeating."
+			echo -e "                  xscreensaver shows the picked or a random effect, feh the pictures folder."
 			echo
-			echo -e "-s, --start       [S]tart the screensaver until any input, nothing when it is off or the application is missing."
+			echo -e "-s, --start       [S]tart the screensaver."
 			echo
-			echo -e "-a, --available   Exit with success when a screensaver application is [a]vailable, ${name_script_settings} times the lock and standby without it."
+			echo -e "-a, --available   Exit with success when a screensaver application is [a]vailable."
 			echo
 			echo -e "-l, --list        [L]ist the installed screensaver applications, the default first."
 			echo
-			echo -e "-o, --options     List the [o]ptions of the installed applications as settings, one a line:"
-			echo -e "                  setting, application, label, minimum, maximum, then its choices, tab separated."
+			echo -e "-o, --options     List the [o]ptions of the installed applications:"
+			echo -e "                  tab-separated setting, application, label, minimum, maximum and choices."
 			echo
 			echo -e "-h, --help        Show [h]elp and usage information."
 			echo

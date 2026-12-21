@@ -62,20 +62,20 @@ do
 			echo -e "Options:"
 			echo
 			echo -e "Note:            Without an option, the color scheme menu opens."
-			echo -e "                 KDE applications follow at once, GTK applications from a login with that scheme."
+			echo -e "                 KDE applications change at once, GTK applications at the next login."
 			echo
 			echo -e "-m, --menu       Open the [m]enu of color schemes."
 			echo
 			echo -e "-c, --color      Switch to the [c]olor scheme: ${list_color_schemes[*]}"
 			echo -e "                 The highlight returns to ${list_color_highlights[0]}."
 			echo
-			echo -e "-g, --highlight  Set the hi[g]hlight over the scheme selection color: ${list_color_highlights[*]} or a #rrggbb code"
+			echo -e "-g, --highlight  Set the hi[g]hlight color: ${list_color_highlights[*]} or #rrggbb"
 			echo -e "                 ${list_color_highlights[0]} keeps the highlight of the scheme."
 			echo
 			echo -e "-t, --terminal   Set the [t]erminal colors: ${list_color_terminals[*]}"
 			echo -e "                 ${list_color_terminals[0]} follows the scheme and highlight, ${list_color_terminals[1]} keeps a black terminal."
 			echo
-			echo -e "-l, --list       [L]ist the color schemes, the active one marked."
+			echo -e "-l, --list       [L]ist the color schemes, active one marked."
 			echo
 			echo -e "-h, --help       Show [h]elp and usage information."
 			echo

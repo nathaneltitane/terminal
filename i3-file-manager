@@ -75,9 +75,9 @@ do
 			echo -e "Note:                    Without an option, the file manager opens."
 			echo -e "                         Folders open inside, files open selected."
 			echo
-			echo -e "-o, --open [Directory]   [O]pen the file manager, in a directory when given."
+			echo -e "-o, --open [Directory]   [O]pen the file manager."
 			echo
-			echo -e "-m, --menu               Open the [m]enu with every list."
+			echo -e "-m, --menu               Open the [m]enu of all lists."
 			echo
 			echo -e "-l, --list [Type]        Open the menu with one [l]ist: ${list_types[*]}"
 			echo

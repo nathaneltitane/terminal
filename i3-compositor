@@ -1,0 +1,197 @@
+#!/bin/bash
+
+script=$(basename -- "${BASH_SOURCE[0]}")
+
+# shared theme
+
+directory_script="$(dirname -- "${BASH_SOURCE[0]}")"
+file_theme="${directory_script}/i3-theme"
+
+if [ -f "${file_theme}" ]
+then
+	source "${file_theme}"
+fi
+
+# version
+
+version="2026-12-21"
+
+# option names
+
+name_option_start="start"
+name_option_restart="restart"
+
+# defaults
+
+option="${name_option_start}"
+
+# usage
+
+while (( $# ))
+do
+	case "${1}"
+	in
+		-s|--start)
+			option="${name_option_start}"
+		;;
+
+		-r|--restart)
+			option="${name_option_restart}"
+		;;
+
+		-h|--help)
+			echo
+			echo -e "Usage: ./${script} -s | -r | -h"
+			echo
+			echo -e "Options:"
+			echo
+			echo -e "Note:            Settings come from i3-settings."
+			echo
+			echo -e "-s, --start      Write the configuration and [s]tart picom (default)."
+			echo
+			echo -e "-r, --restart    [R]estart picom when its configuration changed."
+			echo
+			echo -e "-h, --help       Show [h]elp and usage information."
+			echo
+			echo -e "'${script}' [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
+			echo
+
+			exit
+		;;
+
+		"")
+			# handle empty argument:
+			# use default values specified in script
+
+			:
+		;;
+
+		*)
+			echo
+			echo -e "Usage: ./${script} -s | -r | -h"
+			echo
+			echo -e "Unknown option: '${script} ${1}':"
+			echo -e "Type './${script} -h' for help and usage information."
+			echo
+
+			exit 1
+
+		;;
+
+		esac
+
+	shift
+
+done
+
+# variables
+
+name_daemon="picom"
+option_configuration_daemon="--config"
+file_configuration="${directory_state}/picom.conf"
+seconds_daemon_exit=2
+# i3 names its tiling drag preview window i3-drag for compositor rules
+class_drag_preview="i3-drag"
+format_header='# written by %s from the i3 settings\n'
+format_plain='%s'
+directory_processes="/proc"
+name_file_command_line="cmdline"
+character_null='\0'
+character_line=$'\n'
+format_rule_opacity='opacity-rule = [ "%s:class_g = '\''%s'\''" ];\n'
+
+# functions
+
+opacity_drag_read () {
+
+	# use to print the kept drag preview opacity, the default for a missing or invalid value
+
+	local opacity_drag_percent
+
+	opacity_drag_percent="$(setting_saved_value_read "${name_setting_opacity_drag}" "${opacity_drag_percent_default}")"
+
+	if [[ ! "${opacity_drag_percent}" =~ ${pattern_opacity_percent} ]]
+	then
+		opacity_drag_percent="${opacity_drag_percent_default}"
+	fi
+
+	printf "${format_plain}" "${opacity_drag_percent}"
+
+}
+
+settings_write () {
+
+	# use to write the picom configuration, picom keeps its own defaults for everything else
+
+	printf "${format_header}" "${script}"
+	printf "${format_rule_opacity}" "$(opacity_drag_read)" "${class_drag_preview}"
+
+}
+
+daemon_running_read () {
+
+	# use to print the id of the picom of this user running with the i3 configuration, nothing otherwise
+
+	local id_daemon
+	local arguments_daemon
+
+	while read -r id_daemon
+	do
+		arguments_daemon="$(tr "${character_null}" "${character_line}" < "${directory_processes}/${id_daemon}/${name_file_command_line}" 2> "${sink}")"
+
+		if [[ "${character_line}${arguments_daemon}${character_line}" == *"${character_line}${option_configuration_daemon}${character_line}${file_configuration}${character_line}"* ]]
+		then
+			printf "${format_plain}" "${id_daemon}"
+
+			return
+		fi
+	done < <(pgrep -u "${name_user}" -x "${name_daemon}" 2> "${sink}")
+
+}
+
+daemon_running_end () {
+
+	# use to end the picom running with the i3 configuration and wait for it to go
+
+	local id_daemon_running
+
+	id_daemon_running="$(daemon_running_read)"
+
+	if [ -z "${id_daemon_running}" ]
+	then
+		return 1
+	fi
+
+	kill "${id_daemon_running}"
+
+	timeout "${seconds_daemon_exit}" tail --pid="${id_daemon_running}" --follow /dev/null
+
+}
+
+# main
+
+# a restart needs a picom running with the i3 configuration and a changed configuration, every settings change runs it
+
+if [ "${option}" = "${name_option_restart}" ]
+then
+	if [ -z "$(daemon_running_read)" ] ||
+	   [ "$(settings_write)" = "$(cat "${file_configuration}" 2> "${sink}")" ]
+	then
+		exit 0
+	fi
+
+	option="${name_option_start}"
+fi
+
+# a start replaces a picom already running with the i3 configuration, two compositors cannot share the screen
+
+if [ "${option}" = "${name_option_start}" ]
+then
+	daemon_running_end
+
+	mkdir -p "${directory_state}"
+
+	settings_write > "${file_configuration}"
+
+	exec "${name_daemon}" "${option_configuration_daemon}" "${file_configuration}"
+fi

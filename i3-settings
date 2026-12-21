@@ -67,6 +67,7 @@ list_settings=(
 	color_scheme
 	color_highlight
 	color_terminal
+	drag_preview_opacity_percent
 	background_image
 	background_display
 	background_scheme
@@ -114,6 +115,7 @@ declare -A groups_setting=(
 	[color_scheme]="appearance"
 	[color_highlight]="appearance"
 	[color_terminal]="appearance"
+	[drag_preview_opacity_percent]="appearance"
 	[background_image]="background"
 	[background_display]="background"
 	[background_scheme]="background"
@@ -161,6 +163,7 @@ declare -A labels_setting=(
 	[color_scheme]="color scheme"
 	[color_highlight]="highlight"
 	[color_terminal]="terminal"
+	[drag_preview_opacity_percent]="drag preview opacity"
 	[background_image]="background"
 	[background_display]="background display"
 	[background_scheme]="background scheme"
@@ -208,6 +211,7 @@ declare -A choices_setting=(
 	[color_scheme]="$(IFS="${separator_choices}"; printf '%s' "${list_color_schemes[*]}")"
 	[color_highlight]="$(IFS="${separator_choices}"; printf '%s' "${list_color_highlights[*]}")"
 	[color_terminal]="$(IFS="${separator_choices}"; printf '%s' "${list_color_terminals[*]}")"
+	[drag_preview_opacity_percent]="10|25|50|75|100"
 	[background_image]="solid"
 	[background_display]="center|fill|scale|tile|zoom"
 	[background_scheme]="on|off"
@@ -242,6 +246,7 @@ declare -A patterns_setting=(
 	[lock_symbol_size_percent]='^([1-9]|[1-9][0-9])$'
 	[standby_delay_minutes]='^[1-9][0-9]*$'
 	[volume_step_percent]='^([1-9]|[1-4][0-9]|50)$'
+	[drag_preview_opacity_percent]="${pattern_opacity_percent}"
 	[screenshot_folder]='^/.+'
 	[notes_folder]='^/.+'
 )
@@ -278,6 +283,7 @@ declare -A defaults_setting=(
 	[color_scheme]="${list_color_schemes[0]}"
 	[color_highlight]="${list_color_highlights[0]}"
 	[color_terminal]="${list_color_terminals[0]}"
+	[drag_preview_opacity_percent]="${opacity_drag_percent_default}"
 	[background_image]="solid"
 	[background_display]="fill"
 	[background_scheme]="${background_scheme_default}"
@@ -308,6 +314,7 @@ declare -A appliers_setting=(
 	[screensaver_delay_minutes]="idle_timers_apply"
 	[lock_delay_minutes]="idle_timers_apply"
 	[standby_delay_minutes]="idle_timers_apply"
+	[drag_preview_opacity_percent]="compositor_apply"
 )
 
 # settings another script reads from the list, kept here and not handed to i3, the bar reads them again when the kept file changes
@@ -521,18 +528,18 @@ do
 			echo -e "Options:"
 			echo
 			echo -e "Note:            Without an option, the settings menu opens."
-			echo -e "                 Settings are kept for every later session started with i3-session."
+			echo -e "                 Settings persist across sessions."
 			echo
 			echo -e "-m, --menu       Open the [m]enu of settings by group."
 			echo
-			echo -e "-s, --set        [S]et one setting to a value: ${list_settings[*]}"
+			echo -e "-s, --set        [S]et a setting: ${list_settings[*]}"
 			echo
-			echo -e "-l, --list       [L]ist every setting with its value."
+			echo -e "-l, --list       [L]ist the settings and values."
 			echo
-			echo -e "-r, --reset      [R]eset every setting to its default."
+			echo -e "-r, --reset      [R]eset all settings."
 			echo
-			echo -e "-a, --apply      [A]pply the kept settings without reloading i3, used at session start, idle timers included."
-			echo -e "                 Colors, background and bar blocks stay with their own scripts, which restore them."
+			echo -e "-a, --apply      [A]pply the saved settings."
+			echo -e "                 Colors, background and bar blocks are saved by their own scripts."
 			echo
 			echo -e "-h, --help       Show [h]elp and usage information."
 			echo
@@ -605,6 +612,8 @@ name_script_session="i3-session"
 option_session_theme="--theme"
 option_session_color="--color"
 name_script_notifications="i3-notifications"
+name_script_compositor="i3-compositor"
+option_compositor_restart="--restart"
 option_notifications_restart="--restart"
 
 # cursor kept in the kde mouse settings of the user, the session folder only links to them
@@ -907,6 +916,14 @@ background_apply () {
 	# use to redraw the background, its solid fill follows the window background or with background_scheme on the highlight
 
 	"${directory_script}/${name_script_backgrounds}" "${option_backgrounds_restore}" > "${sink}" 2>&1
+
+}
+
+compositor_apply () {
+
+	# use to restart the compositor with the kept opacity, the compositor script restarts only on a changed configuration
+
+	"${directory_script}/${name_script_compositor}" "${option_compositor_restart}" > "${sink}" 2>&1
 
 }
 

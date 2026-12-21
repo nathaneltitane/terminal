@@ -42,7 +42,7 @@ do
 			echo
 			echo -e "Note:          Without an option, the history menu opens."
 			echo
-			echo -e "-w, --watch    Record new clipboard text - [w]atch in the background."
+			echo -e "-w, --watch    [W]atch the clipboard for the history."
 			echo
 			echo -e "-c, --clear    [C]lear the clipboard history."
 			echo
