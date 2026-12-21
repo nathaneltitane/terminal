@@ -117,8 +117,8 @@ done
 directory_printer="/media/internal/Printer/f3d"
 directory_source="${directory_printer}/configuration"
 directory_target="/usr/share/f3d"
-file_conf="f3d.conf"
-file_config="config.json"
+file_configuration_source="f3d.conf"
+file_configuration_target="config.json"
 
 # defaults ─────────────────────────────────────────────────────────────────────
 
@@ -146,5 +146,5 @@ if [ -d "${directory_printer}" ]
 then
 	frobulator.inf "Linking configuration"
 
-	frobulator.link "${directory_source}" "${directory_target}" "${file_conf}" "${file_config}"
+	frobulator.link "${directory_source}" "${directory_target}" "${file_configuration_source}" "${file_configuration_target}"
 fi

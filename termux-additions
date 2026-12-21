@@ -182,7 +182,7 @@ message="sms:"
 
 # functions ────────────────────────────────────────────────────────────────────
 
-activity_intent () {
+activity_intent_start () {
 
 	local activity
 
@@ -193,14 +193,14 @@ activity_intent () {
 
 }
 
-handle_intent () {
+handle_intent_start () {
 
 	local handle
 
 	handle="${1}"
 
-	am start	\
-		-a "${action_view}"	\
+	am start					\
+		-a "${action_view}"		\
 		-d "${handle}"	> "${sink}" 2>&1
 
 }
@@ -231,7 +231,7 @@ then
 		exit 1
 	fi
 
-	activity_intent "${activity}"
+	activity_intent_start "${activity}"
 
 elif [ "${option}" = "${name_option_handle}" ]
 then
@@ -258,5 +258,5 @@ then
 		exit 1
 	fi
 
-	handle_intent "${handle}"
+	handle_intent_start "${handle}"
 fi

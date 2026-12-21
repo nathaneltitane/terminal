@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# loaded by "${HOME}"/.local/bin/bash-functions
+# loaded by bash-functions
 
 # adb-reset-apk ────────────────────────────────────────────────────────────────
 
@@ -29,8 +29,8 @@ adb_reset_apk () {
 	adb "${device}" shell	\
 		pm clear "${application}"
 
-	adb "${device}" shell	\
-		am start			\
-			--user "${id_user}"	\
+	adb "${device}" shell			\
+		am start					\
+			--user "${id_user}"		\
 			-n "${component}"
 }

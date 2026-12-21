@@ -40,5 +40,5 @@ else
 	exit 1
 fi
 
-# use with i3wm binding:
+# use with an i3 binding
 # bindsym $modifier+key exec --no-startup-id i3-confirm "Prompt?" /usr/bin/command-to-execute arguments

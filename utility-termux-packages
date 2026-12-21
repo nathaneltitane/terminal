@@ -203,8 +203,8 @@ filter_tag='.tag_name // empty'
 filter_asset='[.assets[]? | select(.name | endswith($suffix))][0] // empty | "\(.id) \(.browser_download_url)"'
 name_argument="suffix"
 
-# package sources:
-# package | repository | release (latest / newest / tag) | asset name ending | file
+# package sources
+# package, repository, release as latest, newest or tag, asset name ending, file
 
 list_sources_package=(
 	"termux|termux-app|latest|_arm64-v8a.apk|package-termux.apk"
@@ -246,7 +246,7 @@ fi
 
 directory="${directory%${suffix_slash}}"
 
-# asset ids of downloaded packages - unchanged ones are skipped
+# asset ids of downloaded packages so unchanged ones are skipped
 
 file_versions="${directory}${suffix_slash}${name_versions}"
 
@@ -283,7 +283,7 @@ versions_save () {
 
 release_fetch () {
 
-	# repository release json - fetched once per run
+	# repository release json fetched once per run
 
 	local repository_release="${1}"
 	local selector_release="${2}"
@@ -351,8 +351,8 @@ package_update () {
 		tag_release="$(jq -r "${filter_tag}" <<< "${json_release}" 2> "${sink}")"
 
 		read -r id_asset url_asset < <(
-			jq -r --arg "${name_argument}" "${suffix_source}" \
-				"${filter_asset}" \
+			jq -r --arg "${name_argument}" "${suffix_source}"	\
+				"${filter_asset}"								\
 				<<< "${json_release}" 2> "${sink}"
 		)
 

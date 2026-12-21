@@ -185,7 +185,7 @@ do
 			-g ${name_governor}
 	done
 
-	# 'notify-send' path - empty if not installed
+	# notify-send path, empty when not installed
 
 	command_notify_send="\$(command -v notify-send)"
 
@@ -211,7 +211,7 @@ cat <<- 'FILE' > "${file_switch}"
 
 count_cpu="$(grep -c processor /proc/cpuinfo)"
 
-# governor of the first core - next governor in the cycle
+# governor of the first core and the next one in the cycle
 
 name_governor_current="$(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor)"
 
@@ -241,7 +241,7 @@ do
 		-g "${name_governor}"
 done
 
-# 'notify-send' path - empty if not installed
+# notify-send path, empty when not installed
 
 command_notify_send="$(command -v notify-send)"
 

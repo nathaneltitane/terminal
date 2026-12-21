@@ -213,7 +213,7 @@ frobulator.inf "Module" "[ ${option_module}${marker_spc}${marker_hnt}${marker_sp
 
 # avoid duplicate blacklist entries
 
-# existing module blacklist line - empty if not blacklisted yet
+# existing module blacklist line, empty when not blacklisted yet
 
 entry_blacklist="${prefix_blacklist}${module}"
 

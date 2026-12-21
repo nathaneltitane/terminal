@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# loaded by "${HOME}"/.local/bin/bash-functions
+# loaded by bash-functions
 
 # adb-download ─────────────────────────────────────────────────────────────────
 
@@ -12,7 +12,9 @@ adb_download () {
 	local name_fastboot="fastboot"
 	local name_root="root"
 	local label_tools="Android Platform Tools"
-	local directory_binaries="${HOME}/.local/bin"
+	local directory_home="${HOME}"
+	local name_user="${USER}"
+	local directory_binaries="${directory_home}/.local/bin"
 	local directory_temporary
 	local directory_extracted
 	local file_archive
@@ -100,11 +102,11 @@ adb_download () {
 		frobulator.link "${directory_platform_tools}" "${directory_binaries}" "${name_utility}"
 	done
 
-	if [ "${USER}" != "${name_root}" ]
+	if [ "${name_user}" != "${name_root}" ]
 	then
 		group_id="$(id -g "${USER}")"
 
-		chown --recursive "${USER}:${group_id}" "${directory_android}" "${file_adb}" "${file_fastboot}"
+		chown --recursive "${name_user}:${group_id}" "${directory_android}" "${file_adb}" "${file_fastboot}"
 	fi
 
 	frobulator.delete "${directory_temporary}"

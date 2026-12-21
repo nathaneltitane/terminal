@@ -130,15 +130,15 @@ done
 
 application="leocad"
 
-# binary install directory - outside package manager paths
+# binary install directory outside package manager paths
 
 directory_install="/usr/local/bin"
 
-# processing units available - parallel build jobs
+# available processing units as parallel build jobs
 
 count_processors="$(nproc)"
 
-# kde desktop shell - enables the embedded konsole terminal
+# kde desktop shell enabling the embedded konsole terminal
 
 command_plasma="plasmashell"
 
@@ -183,9 +183,9 @@ list=(
 	qttools5-dev-tools
 )
 
-# kde desktop - konsole part and kparts headers for the terminal panel
+# konsole part and kparts headers for the terminal panel on kde desktops
 
-# plasma command path - empty if not installed
+# plasma command path, empty when not installed
 
 path_plasma="$(command -v "${command_plasma}")"
 

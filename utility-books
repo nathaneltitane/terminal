@@ -282,7 +282,7 @@ filter_epub='.formats[$format]'
 filter_title='.title'
 filter_author='.authors[0].name'
 
-# api responses - temporary - removed on exit
+# temporary api responses removed on exit
 
 frobulator.temporary directory_temporary
 
@@ -346,7 +346,7 @@ languages_list () {
 
 }
 
-selections () {
+selections_show () {
 
 	frobulator.sep
 
@@ -629,7 +629,7 @@ book_query () {
 		url_search="${url_api}/?search=${query}"
 	fi
 
-	# response written to file - a background assignment never reaches the script
+	# response written to a file since a background assignment never reaches the script
 
 	frobulator.background process "Querying" -- curl --silent --output "${file_json_search}" "${url_search}"
 
@@ -657,7 +657,7 @@ book_query () {
 
 }
 
-book_details () {
+book_details_show () {
 
 	frobulator.ipt "Enter book identifier:"
 
@@ -683,7 +683,7 @@ book_details () {
 
 	text_formats="$(curl --silent "${url_api}/${id_book}/" | jq --raw-output "${filter_formats}")"
 
-	# details fetched in the background to a file - shown once they arrive
+	# details fetched in the background to a file and shown once they arrive
 
 	frobulator.background process "Fetching details" -- curl --silent --output "${file_json_book}" "${url_api}/${id_book}/"
 
@@ -754,7 +754,7 @@ book_download () {
 
 while true
 do
-	selections
+	selections_show
 
 	if [[ "${selection}" =~ ${pattern_selection_search} ]]
 	then
@@ -762,7 +762,7 @@ do
 
 	elif [[ "${selection}" =~ ${pattern_selection_details} ]]
 	then
-		book_details
+		book_details_show
 
 	elif [[ "${selection}" =~ ${pattern_selection_download} ]]
 	then

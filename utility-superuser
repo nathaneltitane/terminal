@@ -124,7 +124,11 @@ done
 
 # variables ────────────────────────────────────────────────────────────────────
 
-text_sudoers_rule="${SUDO_USER} ALL=(ALL) NOPASSWD: ALL"
+# environment acquisition
+
+name_user_sudo="${SUDO_USER}"
+
+text_sudoers_rule="${name_user_sudo} ALL=(ALL) NOPASSWD: ALL"
 mode_sudoers_file="0440"
 path_sudoers="/etc/sudoers"
 directory_sudoers="/etc/sudoers.d"
@@ -174,11 +178,11 @@ intent_sudoers_clean () {
 
 if [ "${option}" = "${mode_uninstall}" ]
 then
-	if [ -n "${SUDO_USER}" ]
+	if [ -n "${name_user_sudo}" ]
 	then
-		if [ -f "${directory_sudoers}/${SUDO_USER}" ]
+		if [ -f "${directory_sudoers}/${name_user_sudo}" ]
 		then
-			frobulator.delete "${directory_sudoers}" "${SUDO_USER}"
+			frobulator.delete "${directory_sudoers}" "${name_user_sudo}"
 		fi
 
 		intent_sudoers_clean
@@ -207,7 +211,7 @@ list=()
 
 # configuration ────────────────────────────────────────────────────────────────
 
-if [ -n "${SUDO_USER}" ]
+if [ -n "${name_user_sudo}" ]
 then
 	# passwordless sudo file
 
@@ -221,17 +225,17 @@ then
 
 	if [ "${status_sudoers}" -eq 0 ]
 	then
-		cp "${file_sudoers_temporary}" "${directory_sudoers}/${SUDO_USER}"
+		cp "${file_sudoers_temporary}" "${directory_sudoers}/${name_user_sudo}"
 
-		chmod "${mode_sudoers_file}" "${directory_sudoers}/${SUDO_USER}"
+		chmod "${mode_sudoers_file}" "${directory_sudoers}/${name_user_sudo}"
 
-		frobulator.scs "Passwordless sudo" "[ ${directory_sudoers}/${SUDO_USER} ]"
+		frobulator.scs "Passwordless sudo" "[ ${directory_sudoers}/${name_user_sudo} ]"
 
 		# remove legacy sudoers lines
 
 		intent_sudoers_clean
 	else
-		frobulator.err "Sudoers check failed - left unchanged" "[ ${directory_sudoers}/${SUDO_USER} ]"
+		frobulator.err "Sudoers check failed - left unchanged" "[ ${directory_sudoers}/${name_user_sudo} ]"
 	fi
 
 	rm -f "${file_sudoers_temporary}"

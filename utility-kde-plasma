@@ -116,6 +116,12 @@ done
 
 # variables ────────────────────────────────────────────────────────────────────
 
+# environment acquisition
+
+directory_home="${HOME}"
+name_user_sudo="${SUDO_USER}"
+desktop_current="${XDG_CURRENT_DESKTOP}"
+
 label_setting_up="Setting up"
 label_taskbar_skipped="Taskbar skipped - plasma not running"
 label_taskbar_failed="Taskbar layout failed"
@@ -123,8 +129,7 @@ pattern_desktop_kde="[kK][dD][eE]"
 pattern_number="^[0-9]+$"
 pattern_group='^\[.*\]$'
 pattern_views='^\[PlasmaViews\]\[Panel ([0-9]+)\]'
-name_environment="${XDG_CURRENT_DESKTOP}"
-name_user="${SUDO_USER:-${USER}}"
+name_user="${name_user_sudo:-${USER}}"
 host_download="get.trmnl.me"
 directory_runtime="/run/user"
 name_bus="bus"
@@ -132,13 +137,13 @@ name_shell="plasmashell"
 name_service_shell="org.kde.plasmashell"
 path_object_shell="/PlasmaShell"
 name_method_script="org.kde.PlasmaShell.evaluateScript"
-directory_configuration="${HOME}/.config"
+directory_configuration="${directory_home}/.config"
 directory_environment="${directory_configuration}/plasma-workspace/env"
 file_environment="memory.sh"
 file_shell_configuration="${directory_configuration}/plasmashellrc"
 group_views="PlasmaViews"
 prefix_panel="Panel"
-directory_face="${HOME}/.local/share/ksysguard/sensorfaces/local.text_row"
+directory_face="${directory_home}/.local/share/ksysguard/sensorfaces/local.text_row"
 name_download_environment="kde-plasma-environment"
 name_download_panel="kde-plasma-panel"
 mode_file="644"
@@ -306,21 +311,21 @@ list=()
 # user files and session bus: as the user when started as the superuser
 
 if [ "${EUID}" -eq 0 ] &&
-   [ -n "${SUDO_USER}" ]
+   [ -n "${name_user_sudo}" ]
 then
-	id_user="$(id --user "${SUDO_USER}")"
+	id_user="$(id --user "${name_user_sudo}")"
 
 	list_user=(
 		runuser
 		--user
-		"${SUDO_USER}"
+		"${name_user_sudo}"
 		--
 		env
 		"DBUS_SESSION_BUS_ADDRESS=unix:path=${directory_runtime}/${id_user}/${name_bus}"
 	)
 fi
 
-if [[ "${name_environment}" = ${pattern_desktop_kde} ]]
+if [[ "${desktop_current}" = ${pattern_desktop_kde} ]]
 then
 	frobulator.inf "${label_setting_up}" "[ ${script} ]"
 

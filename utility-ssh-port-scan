@@ -125,6 +125,10 @@ done
 
 # variables ────────────────────────────────────────────────────────────────────
 
+# environment acquisition
+
+path_shell="${SHELL}"
+
 prefix_option="-"
 pattern_letters='[a-zA-Z]'
 pattern_prefix='^([0-9]{1,3})\.([0-9]{1,3})\.([0-9]{1,3})'
@@ -188,7 +192,7 @@ ssh_scan () {
 
 		address_display=$(printf "${format_address_display}" "${octet_01}" "${octet_02}" "${octet_03}" "${octet_host}")
 
-		timeout "${delay_probe}" "${SHELL}" -c "echo > /dev/tcp/${address_host}/${port_ssh}" 2> "${sink}"
+		timeout "${delay_probe}" "${path_shell}" -c "echo > /dev/tcp/${address_host}/${port_ssh}" 2> "${sink}"
 
 		status_probe="${?}"
 
@@ -199,7 +203,7 @@ ssh_scan () {
 			# secure shell
 
 			output_ssh=$(
-				ssh									\
+				ssh											\
 					-oBatchMode="${value_yes}"				\
 					-oStrictHostKeyChecking="${value_no}"	\
 					-oConnectTimeout="${delay_connect}"		\
@@ -215,7 +219,7 @@ ssh_scan () {
 			# secure file transfer
 
 			output_sftp=$(
-				sftp								\
+				sftp										\
 					-oBatchMode="${value_yes}"				\
 					-oStrictHostKeyChecking="${value_no}"	\
 					-oConnectTimeout="${delay_connect}"		\
@@ -238,7 +242,7 @@ ssh_scan () {
 
 }
 
-ssh_results () {
+ssh_results_show () {
 
 	# port
 
@@ -397,4 +401,4 @@ done < "${file_results}"
 
 rm -f "${file_results}"
 
-ssh_results
+ssh_results_show

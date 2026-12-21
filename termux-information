@@ -69,10 +69,12 @@ then
 	HOSTNAME="${name_host_android}"
 fi
 
-if [ -z "${USER}" ]
-then
-	USER="${name_user_default}"
-fi
+# user and termux version into internal names, user name fallback for the shell
+
+name_user="${USER:-${name_user_default}}"
+version_termux="${TERMUX_VERSION}"
+
+USER="${name_user}"
 
 unset PS1
 
@@ -85,7 +87,7 @@ PS1+="$(tput setab "${color_background}")"
 PS1+="$(tput el)"
 PS1+=" HOSTNAME: ${HOSTNAME}"
 PS1+="${separator}"
-PS1+=" USER: ${USER}"
+PS1+=" USER: ${name_user}"
 PS1+="${separator}"
 PS1+=" DATE: ${date}"
 PS1+="${separator}"
@@ -93,8 +95,8 @@ PS1+=" BATT. % ${capacity_battery} [ ${status_battery} ]"
 PS1+="${separator}"
 PS1+=" NET: ${interface_network}"
 PS1+="${separator}"
-PS1+="TERMUX: ${TERMUX_VERSION}"
+PS1+="TERMUX: ${version_termux}"
 PS1+="$(tput sgr "${color_reset}")"
 PS1+="$(tput rc)"
 PS1+="${sequence_close}"
-PS1+="[ ${USER} ] >_ $ "
+PS1+="[ ${name_user} ] >_ $ "

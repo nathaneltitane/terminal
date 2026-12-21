@@ -114,16 +114,22 @@ done
 
 # variables ────────────────────────────────────────────────────────────────────
 
+# environment acquisition
+
+directory_home="${HOME}"
+name_user="${USER}"
+path_shell="${SHELL}"
+
 process="rclone-google-drive"
 service="${process}.service"
-file_count_runs="${HOME}"/.local/bin/rclone-google-drive-run-count
+file_count_runs="${directory_home}"/.local/bin/rclone-google-drive-run-count
 
 name_service_cloud="google drive"
 
 directory_server_cloud="drive:"
 directory_server_local="/media/internal"
 
-file_script="${HOME}/.local/bin/${process}"
+file_script="${directory_home}/.local/bin/${process}"
 mode_executable="+x"
 pattern_directory_rclone="/media/[iI]nternal/[rR][cC]lone"
 name_configuration="rclone.conf"
@@ -135,8 +141,8 @@ name_sysctl="99-inotify.conf"
 directory_systemd="/etc/systemd"
 directory_unit="system"
 file_unit="${directory_systemd}/${directory_unit}/${service}"
-pattern_listings_bisync="${HOME}/.cache/rclone/bisync/*.lst"
-directory_cache="${HOME}/.cache"
+pattern_listings_bisync="${directory_home}/.cache/rclone/bisync/*.lst"
+directory_cache="${directory_home}/.cache"
 name_cache="rclone"
 
 # defaults ─────────────────────────────────────────────────────────────────────
@@ -178,9 +184,9 @@ then
 	then
 		frobulator.inf "Linking configuration"
 
-		frobulator.directory "${HOME}" "${directory_configuration}"
+		frobulator.directory "${directory_home}" "${directory_configuration}"
 
-		frobulator.link ${pattern_directory_rclone}/ "${HOME}/${directory_configuration}" "${name_configuration}"
+		frobulator.link ${pattern_directory_rclone}/ "${directory_home}/${directory_configuration}" "${name_configuration}"
 
 		frobulator.complete
 	fi
@@ -199,9 +205,9 @@ file_lock_synchronize="\${HOME}"/.local/bin/rclone-google-drive-sync-lock
 directory_listings="\${HOME}"/.cache/rclone/bisync
 
 # folders left out of the sync
-# Books - too large - LLM - live claude state and login token - RClone - this sync's own login token
-# Music - empty on both sides - music lives on the external drive - bisync refuses an empty history
-# Git - kept on github - live edits clash with the sync
+# Books too large, LLM holds live claude state and login token, RClone holds this sync's own login token
+# Music empty on both sides as music lives on the external drive and bisync refuses an empty history
+# Git kept on github since live edits clash with the sync
 
 list_directories_excluded=(
 ${TAB}Books
@@ -211,7 +217,7 @@ ${TAB}Music
 ${TAB}RClone
 )
 
-# top level files left out - .discogs-token - a personal access token stays off the cloud
+# top level files left out, .discogs-token keeps a personal access token off the cloud
 
 list_files_excluded=(
 ${TAB}.discogs-token
@@ -226,7 +232,7 @@ ${TAB}duration_lock_maximum="120"
 ${TAB}duration_window_modify="1"
 ${TAB}count_streams="16"
 ${TAB}count_transfers="32"
-${TAB}file_log="${HOME}/.config/rclone/rclone.log"
+${TAB}file_log="${directory_home}/.config/rclone/rclone.log"
 
 ${TAB}mode_synchronization="\${1}"
 
@@ -254,7 +260,7 @@ ${TAB}command_transfer+=(--fix-case)
 ${TAB}command_transfer+=(--max-lock "\${duration_lock_maximum}s")
 ${TAB}command_transfer+=(--metadata)
 ${TAB}command_transfer+=(--exclude '.Trash-*/**')
-${TAB}# git metadata left out at every depth - refs and index change on each commit - a sync between commits splits them into conflict copies
+${TAB}# git metadata left out at every depth since refs and index change on each commit and a sync between commits splits them into conflict copies
 ${TAB}command_transfer+=(--exclude '.git/**')
 ${TAB}command_transfer+=(--modify-window "\${duration_window_modify}s")
 ${TAB}command_transfer+=(--multi-thread-streams "\${count_streams}")
@@ -269,14 +275,14 @@ ${TAB}command_transfer+=(--log-file "\${file_log}")
 
 ${TAB}command_transfer+=("\${list_arguments_extra[@]}")
 
-${TAB}# run as built - no eval - paths and patterns passed untouched
+${TAB}# run as built without eval, paths and patterns passed untouched
 
 ${TAB}"\${command_transfer[@]}"
 }
 
-bisync_pair () {
+bisync_pair_run () {
 
-${TAB}# use to run one pair from its own sync state - deletions on either side count, no merge of both sides
+${TAB}# use to run one pair from its own sync state, deletions on either side count, no merge of both sides
 
 ${TAB}path_cloud="\${1}"
 ${TAB}path_local="\${2}"
@@ -286,7 +292,7 @@ ${TAB}shift 3
 
 ${TAB}list_arguments_pair=("\${@}")
 
-${TAB}# state lost - a critical error renames it lst-err - the newest earlier state goes back so the run compares against it
+${TAB}# lost state renamed lst-err by a critical error, the newest earlier state restored for comparison
 
 ${TAB}if [ ! -e "\${base_listings}.path1.lst" ] || [ ! -e "\${base_listings}.path2.lst" ]
 ${TAB}then
@@ -294,7 +300,7 @@ ${TAB}${TAB}suffix_state=""
 
 ${TAB}${TAB}for suffix_candidate in lst-err lst-old
 ${TAB}${TAB}do
-${TAB}${TAB}${TAB}# both sides needed - newest pair wins
+${TAB}${TAB}${TAB}# both sides needed, newest pair wins
 
 ${TAB}${TAB}${TAB}if [ -e "\${base_listings}.path1.\${suffix_candidate}" ] && [ -e "\${base_listings}.path2.\${suffix_candidate}" ]
 ${TAB}${TAB}${TAB}then
@@ -312,7 +318,7 @@ ${TAB}${TAB}${TAB}echo "Sync state restored from \${suffix_state}: \${path_local
 ${TAB}${TAB}${TAB}cp -p "\${base_listings}.path1.\${suffix_state}" "\${base_listings}.path1.lst"
 ${TAB}${TAB}${TAB}cp -p "\${base_listings}.path2.\${suffix_state}" "\${base_listings}.path2.lst"
 ${TAB}${TAB}else
-${TAB}${TAB}${TAB}# never synced - the first run merges both sides, newer file wins
+${TAB}${TAB}${TAB}# never synced, the first run merges both sides and the newer file wins
 
 ${TAB}${TAB}${TAB}echo "Resync triggered - new pair: \${path_local}"
 
@@ -327,9 +333,9 @@ ${TAB}rclone_transfer bisync "\${path_cloud}" "\${path_local}" "\${list_argument
 
 # set IFS
 
-synchronize () {
+drive_synchronize () {
 
-${TAB}# lock held only while a run lasts - released and closed at its end - skipped runs close it too
+${TAB}# lock held only while a run lasts, released and closed at its end, skipped runs close it too
 
 ${TAB}exec 200> "\${file_lock_synchronize}"
 
@@ -375,7 +381,7 @@ ${TAB})
 
 ${TAB}IFS=''
 
-${TAB}# top level - excluded folders left out
+${TAB}# top level without excluded folders
 
 ${TAB}list_arguments_excluded=()
 
@@ -389,9 +395,9 @@ ${TAB}do
 ${TAB}${TAB}list_arguments_excluded+=(--exclude "/\${name_file_excluded}")
 ${TAB}done
 
-${TAB}bisync_pair "\${directory_server_cloud}/" "\${directory_server_local}/" "drive_..media_internal" --max-depth 1 "\${list_arguments_excluded[@]}"
+${TAB}bisync_pair_run "\${directory_server_cloud}/" "\${directory_server_local}/" "drive_..media_internal" --max-depth 1 "\${list_arguments_excluded[@]}"
 
-${TAB}# excluded names spaced for matching - independent of IFS - empty here
+${TAB}# excluded names spaced for matching independent of IFS, empty here
 
 ${TAB}text_directories_excluded="\$(printf ' %s ' "\${list_directories_excluded[@]}")"
 
@@ -399,7 +405,7 @@ ${TAB}for name_directory_server in "\${list_directories_server[@]}"
 ${TAB}do
 ${TAB}${TAB}name_directory_server=\${name_directory_server##*/}
 
-${TAB}${TAB}# excluded folder - skipped
+${TAB}${TAB}# excluded folder skipped
 
 ${TAB}${TAB}if [[ "\${text_directories_excluded}" == *" \${name_directory_server} "* ]]
 ${TAB}${TAB}then
@@ -408,7 +414,7 @@ ${TAB}${TAB}fi
 
 ${TAB}${TAB}# each folder from its own sync state
 
-${TAB}${TAB}bisync_pair "\${directory_server_cloud}/\${name_directory_server}" "\${directory_server_local}/\${name_directory_server}" "drive_\${name_directory_server}..media_internal_\${name_directory_server}"
+${TAB}${TAB}bisync_pair_run "\${directory_server_cloud}/\${name_directory_server}" "\${directory_server_local}/\${name_directory_server}" "drive_\${name_directory_server}..media_internal_\${name_directory_server}"
 
 ${TAB}${TAB}sleep 1
 ${TAB}done
@@ -432,7 +438,7 @@ list_directories_server=()
 
 # initial sync, then event-driven for local changes, periodic for cloud-side changes
 
-synchronize
+drive_synchronize
 
 interval_periodic="180"
 
@@ -441,15 +447,15 @@ ${TAB}while true
 ${TAB}do
 ${TAB}${TAB}sleep "\${interval_periodic}"
 
-${TAB}${TAB}synchronize
+${TAB}${TAB}drive_synchronize
 ${TAB}done
 ) &
 
 inotifywait										\
 ${TAB}--monitor									\
-${TAB}--recursive									\
+${TAB}--recursive								\
 ${TAB}--event modify,create,delete,move,attrib	\
-${TAB}--exclude '(\.?Trash.*|\.?Git.*/)'			\
+${TAB}--exclude '(\.?Trash.*|\.?Git.*/)'		\
 ${TAB}																	"\${directory_server_local}" |
 while read -r directory_event name_event file_event
 do
@@ -466,7 +472,7 @@ ${TAB}${TAB}${TAB}state_debounce_pending=false
 ${TAB}${TAB}fi
 ${TAB}done
 
-${TAB}synchronize
+${TAB}drive_synchronize
 done
 FILE
 
@@ -478,7 +484,7 @@ chmod "${mode_executable}" "${file_script}"
 
 frobulator.complete
 
-# inotify watch limit - raised for recursive monitoring of large trees - the default is far too low
+# inotify watch limit raised for recursive monitoring of large trees above the low default
 
 count_watches_required="524288"
 
@@ -510,10 +516,10 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
-User=${USER}
-Group=${USER}
-Environment=HOME=${HOME}
-ExecStart=${SHELL} ${HOME}/.local/bin/${process}
+User=${name_user}
+Group=${name_user}
+Environment=HOME=${directory_home}
+ExecStart=${path_shell} ${directory_home}/.local/bin/${process}
 Restart=always
 RestartSec=1s
 StandardOutput=journal
@@ -525,8 +531,8 @@ FILE
 
 frobulator.complete
 
-# prepare - first install only
-# earlier sync state kept - a fresh resync merges both sides and brings back every file deleted since
+# first install preparation
+# earlier sync state kept since a fresh resync merges both sides and restores every deleted file
 
 list_listings_bisync=(${pattern_listings_bisync})
 

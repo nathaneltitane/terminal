@@ -256,7 +256,7 @@ done
 url_terminal="get.trmnl.me"
 pattern_reply_yes="^[yY]"
 
-# every module in setup order - packages first, the desktop manager only on request
+# every module in setup order, packages first, the desktop manager only on request
 
 list_utilities_all=(
 	utility-applications

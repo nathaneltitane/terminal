@@ -148,9 +148,9 @@ cat << "FILE" > "${file_selector}"
 
 # conky configuration directory
 
-directory_config="${HOME}"/.config
+directory_configuration="${HOME}"/.config
 
-file_config_frame="${directory_config}"/conky-picture-frame/conky-picture-framerc
+file_configuration_frame="${directory_configuration}"/conky-picture-frame/conky-picture-framerc
 
 # specify source image
 
@@ -212,16 +212,16 @@ read width_picture height_picture <<< "$geometry_picture"
 
 # send result to conky
 
-sed -i -e "s/^minimum_size\ .*/minimum_size ${width_picture} ${height_picture}/g" "${directory_config}"/conky-picture-frame/conky-picture-framerc
+sed -i -e "s/^minimum_size\ .*/minimum_size ${width_picture} ${height_picture}/g" "${directory_configuration}"/conky-picture-frame/conky-picture-framerc
 
 wait
 
 
-sudo kill -SIGTERM $(pgrep -f "${file_config_frame}")
+sudo kill -SIGTERM $(pgrep -f "${file_configuration_frame}")
 
 wait
 
-conky -c "${file_config_frame}" &
+conky -c "${file_configuration_frame}" &
 FILE
 
 chmod "${mode_executable}" "${file_selector}"

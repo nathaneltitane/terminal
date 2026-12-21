@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# loaded by "${HOME}"/.local/bin/bash-functions
+# loaded by bash-functions
 
 # preview ──────────────────────────────────────────────────────────────────────
 
@@ -19,7 +19,7 @@ preview () {
 
 	file="${2}"
 
-	# 'cat' and 'head' paths - empty if not installed
+	# cat and head paths, empty when not installed
 
 	command_cat="$(command -v cat)"
 	command_head="$(command -v head)"

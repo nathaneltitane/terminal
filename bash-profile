@@ -29,13 +29,21 @@ version="2026-12-10"
 
 # variables ────────────────────────────────────────────────────────────────────
 
+# environment acquisition
+
+directory_home="${HOME}"
+directory_prefix="${PREFIX}"
+version_termux="${TERMUX_VERSION}"
+name_user="${USER}"
+display_x11="${DISPLAY}"
+
 option_install="install"
-directory_aliases="${HOME}/.bash-aliases"
-file_aliases="${HOME}/.bash_aliases"
-directory_functions="${HOME}/.bash-functions"
-file_functions="${HOME}/.bash_functions"
+directory_aliases="${directory_home}/.bash-aliases"
+file_aliases="${directory_home}/.bash_aliases"
+directory_functions="${directory_home}/.bash-functions"
+file_functions="${directory_home}/.bash_functions"
 name_function_terminal="terminal-default"
-directory_dextop="${HOME}/.dextop"
+directory_dextop="${directory_home}/.dextop"
 file_ticker="${directory_dextop}/dextop-ticker"
 file_login="${directory_dextop}/dextop-login"
 value_login_enabled="login"
@@ -73,10 +81,10 @@ list_path_container=(
 )
 
 list_path_termux=(
-	"${HOME}/.local/sbin"
+	"${directory_home}/.local/sbin"
 	"${directory_binaries}"
-	"${HOME}/.sbin"
-	"${HOME}/.bin"
+	"${directory_home}/.sbin"
+	"${directory_home}/.bin"
 )
 
 list_directories_prefix=(
@@ -163,7 +171,7 @@ then
 
 	if [ "${option}" = "${option_install}" ]
 	then
-		# blank line - output separated from the shell prompt
+		# blank line separating output from the shell prompt
 
 		echo
 
@@ -188,13 +196,13 @@ fi
 
 # shell ────────────────────────────────────────────────────────────────────────
 
-# loading order - login shell:
+# login shell loading order
 
 # system profile
 # system bash configuration
 # home bash configuration
 
-# loading order - non-login shell:
+# non-login shell loading order
 
 # system bash configuration
 # home bash configuration
@@ -203,7 +211,7 @@ fi
 
 # profile ──────────────────────────────────────────────────────────────────────
 
-if [ -n "${TERMUX_VERSION}" ]
+if [ -n "${version_termux}" ]
 then
 	frobulator.fwd "Loading profile..."
 
@@ -294,13 +302,13 @@ fi
 
 # termux prefix
 
-if [ -n "${PREFIX}" ]
+if [ -n "${directory_prefix}" ]
 then
 	for name_directory_prefix in "${list_directories_prefix[@]}"
 	do
-		if [ -d "${PREFIX}/${name_directory_prefix}" ]
+		if [ -d "${directory_prefix}/${name_directory_prefix}" ]
 		then
-			PATH+="${PREFIX}/${name_directory_prefix}${separator_path}"
+			PATH+="${directory_prefix}/${name_directory_prefix}${separator_path}"
 		fi
 	done
 fi
@@ -319,11 +327,12 @@ PATH="${PATH}"
 
 # user  ────────────────────────────────────────────────────────────────────────
 
-if [ -n "${TERMUX_VERSION}" ]
+if [ -n "${version_termux}" ]
 then
-	if [ -z "${USER}" ]
+	if [ -z "${name_user}" ]
 	then
-		USER="${name_termux}"
+		name_user="${name_termux}"
+		USER="${name_user}"
 	fi
 fi
 
@@ -344,12 +353,12 @@ reset="${sequence_prompt_start}$(tput sgr "${code_reset}")${sequence_prompt_end}
 
 unset PS1
 
-# logged in user name and running proot container process ids - empty outside one
+# logged in user name and running proot container process ids, empty outside one
 
-name_user="$(id --user --name)"
+name_user_effective="$(id --user --name)"
 id_process_proot="$(pidof "${name_process_proot}")"
 
-if [ "${name_user}" = "${name_user_root}" ]
+if [ "${name_user_effective}" = "${name_user_root}" ]
 then
 	color_prompt="${red}"
 
@@ -361,35 +370,35 @@ else
 fi
 
 PS1+="${reset}${text_prompt_open}"
-PS1+="${color_prompt}${USER}"
+PS1+="${color_prompt}${name_user}"
 PS1+="${reset}${text_prompt_close}"
 
-if [ "${name_user}" = "${name_user_root}" ]
+if [ "${name_user_effective}" = "${name_user_root}" ]
 then
 	PS1+="${white} ${text_prompt_symbol} ${text_prompt_root} ${reset}"
 else
 	PS1+="${white} ${text_prompt_symbol} ${text_prompt_user} ${reset}"
 fi
 
-unset name_user
+unset name_user_effective
 
 unset color_prompt
 
 # display ──────────────────────────────────────────────────────────────────────
 
-if [ -n "${TERMUX_VERSION}" ]
+if [ -n "${version_termux}" ]
 then
 	TERMUX_X11_APPLICATION="com.termux.x11"
 	TERMUX_X11_SERVER="termux-x11"
 	TERMUX_X11_DRIVER="virpipe"
 	TERMUX_X11_ACCELERATOR="virgl_test_server"
 
-	if [ -z "${DISPLAY}" ]
+	if [ -z "${display_x11}" ]
 	then
-		DISPLAY="${display_default}"
+		display_x11="${display_default}"
 	fi
 
-	# running graphics accelerator and termux x11 application process ids - empty if stopped
+	# running graphics accelerator and termux x11 application process ids, empty when stopped
 
 	id_process_accelerator="$(pgrep --full "${TERMUX_X11_ACCELERATOR}")"
 	id_process_x11_application="$(pgrep --full "${TERMUX_X11_APPLICATION}")"
@@ -405,12 +414,12 @@ then
 	then
 		:
 	else
-		"${TERMUX_X11_SERVER}" "${DISPLAY}" &
+		"${TERMUX_X11_SERVER}" "${display_x11}" &
 	fi
 
 	# export variables
 
-	export DISPLAY="${DISPLAY}"
+	export DISPLAY="${display_x11}"
 
 	export TERMUX_X11_APPLICATION="${TERMUX_X11_APPLICATION}"
 	export TERMUX_X11_SERVER="${TERMUX_X11_SERVER}"
@@ -423,7 +432,7 @@ unset id_process_x11_application
 
 # dextop ───────────────────────────────────────────────────────────────────────
 
-if [ -n "${TERMUX_VERSION}" ]
+if [ -n "${version_termux}" ]
 then
 	# get session login count
 
@@ -433,7 +442,7 @@ then
 
 	# load welcome message
 
-	# proot container processes matching by command line - empty outside a container
+	# proot container processes matching by command line, empty outside a container
 
 	id_process_proot="$(pgrep --full "${name_process_proot}")"
 
@@ -494,3 +503,14 @@ fi
 
 unset id_process_proot
 unset content_login_dextop
+
+# startup environment names cleared once the outermost startup file ends, sourced files keep them for their caller
+
+if [ "${#BASH_SOURCE[@]}" -eq 1 ]
+then
+	unset directory_home
+	unset directory_prefix
+	unset version_termux
+	unset name_user
+	unset display_x11
+fi

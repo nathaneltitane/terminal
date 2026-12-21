@@ -65,19 +65,19 @@ terminal_open () {
 	# use to open a terminal in a directory
 
 	"${list_command_tab[@]}"	\
-	env					\
-		--chdir="${1}"	\
+	env							\
+		--chdir="${1}"			\
 		"${terminal}"
 
 	tab_reset
 
 }
 
-terminal_open_visual () {
+file_manager_terminal_open () {
 
 	# use to open the file manager in a directory
 
-	"${list_command_tab[@]}"					\
+	"${list_command_tab[@]}"			\
 	"${terminal}"						\
 		-e "${command_file_manager}"	\
 		"${1}"
@@ -181,7 +181,7 @@ do
 
 	elif [ "${selection}" = "${label_selections_terminal_visual}" ]
 	then
-		terminal_open_visual "${selection_navigation}"
+		file_manager_terminal_open "${selection_navigation}"
 
 		history_write "${selection_navigation}"
 

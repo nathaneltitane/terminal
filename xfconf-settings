@@ -202,7 +202,7 @@ xfconf-query -l | sed "${pattern_channel_header}" | while read channel
 do
 	xfconf-query -l -v -c "${channel}" | while read property setting
 	do
-		# provide data type:
+		# data types
 		# needs to be researched before making a new .xfconf file
 		# “bool”   - boolean value: either 'true'or 'false'
 		# “int”    - 32-bit signed integer value, in the range from -2·147·483·648 through 2·147·483·647
@@ -243,7 +243,7 @@ do
 
 done > "${file_settings}"
 
-# fix 'UNSUPPORTED' values:
+# UNSUPPORTED values fixed
 # write essential values back into settings file
 
 # add 'xfce4-appfinder' actions string

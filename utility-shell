@@ -124,6 +124,11 @@ done
 
 # variables ────────────────────────────────────────────────────────────────────
 
+# environment acquisition
+
+directory_home="${HOME}"
+name_user_sudo="${SUDO_USER}"
+
 name_root="root"
 delimiter_passwd=":"
 field_passwd_home="6"
@@ -136,7 +141,7 @@ repository_terminal="nathaneltitane/terminal"
 mode_shell_files="777"
 path_skel_bashrc="/etc/skel/.bashrc"
 name_bin_relative=".local/bin"
-directory_bin="${HOME}/${name_bin_relative}"
+directory_bin="${directory_home}/${name_bin_relative}"
 url_terminal="get.trmnl.me"
 
 # defaults ─────────────────────────────────────────────────────────────────────
@@ -153,10 +158,10 @@ then
 
 	directory_home_root="$(getent passwd "${name_root}" | cut --delimiter="${delimiter_passwd}" --fields="${field_passwd_home}")"
 
-	list_homes=("${HOME}")
+	list_homes=("${directory_home}")
 
 	if [ -n "${directory_home_root}" ] &&
-	   [ "${directory_home_root}" != "${HOME}" ]
+	   [ "${directory_home_root}" != "${directory_home}" ]
 	then
 		list_homes+=("${directory_home_root}")
 	fi
@@ -173,20 +178,20 @@ then
 		.bash_profile
 	)
 
-	for directory_home in "${list_homes[@]}"
+	for directory_home_entry in "${list_homes[@]}"
 	do
 		state_link_shell="false"
 
-		if [ -L "${directory_home}/${name_bashrc}" ]
+		if [ -L "${directory_home_entry}/${name_bashrc}" ]
 		then
 			state_link_shell="true"
 		fi
 
 		for name_link in "${list_links[@]}"
 		do
-			if [ -L "${directory_home}/${name_link}" ]
+			if [ -L "${directory_home_entry}/${name_link}" ]
 			then
-				frobulator.delete "${directory_home}" "${name_link}"
+				frobulator.delete "${directory_home_entry}" "${name_link}"
 			fi
 		done
 
@@ -195,11 +200,11 @@ then
 		if [ "${state_link_shell}" = "true" ] &&
 		   [ -f "${path_skel_bashrc}" ]
 		then
-			cp "${path_skel_bashrc}" "${directory_home}/${name_bashrc}"
+			cp "${path_skel_bashrc}" "${directory_home_entry}/${name_bashrc}"
 
-			chown --reference="${directory_home}" "${directory_home}/${name_bashrc}"
+			chown --reference="${directory_home_entry}" "${directory_home_entry}/${name_bashrc}"
 
-			frobulator.inf "Default shell configuration restored" "[ ${directory_home}/${name_bashrc} ]"
+			frobulator.inf "Default shell configuration restored" "[ ${directory_home_entry}/${name_bashrc} ]"
 		fi
 	done
 
@@ -248,10 +253,10 @@ then
 
 	# empty login notice file
 
-	if [ -f "${HOME}/${name_hushlogin}" ] &&
-	   [ ! -s "${HOME}/${name_hushlogin}" ]
+	if [ -f "${directory_home}/${name_hushlogin}" ] &&
+	   [ ! -s "${directory_home}/${name_hushlogin}" ]
 	then
-		frobulator.delete "${HOME}" "${name_hushlogin}"
+		frobulator.delete "${directory_home}" "${name_hushlogin}"
 	fi
 
 	frobulator.scs "Uninstalled" "[ ${script} ]"
@@ -279,11 +284,11 @@ list=()
 
 frobulator.inf "${label_setting_up}" "[ ${script} ]"
 
-frobulator.directory "${HOME}" "${name_bin_relative}"
+frobulator.directory "${directory_home}" "${name_bin_relative}"
 
 # no login notice at the prompt
 
-frobulator.file "${HOME}" "${name_hushlogin}"
+frobulator.file "${directory_home}" "${name_hushlogin}"
 
 list+=(
 	bash-aliases
@@ -295,7 +300,7 @@ list+=(
 	utility-command-run
 )
 
-# one file per function - loaded by bash-functions: names listed from the repository
+# one file per function loaded by bash-functions with names listed from the repository
 
 frobulator.repository "${repository_terminal}" "${prefix_function_file}"
 
@@ -311,13 +316,13 @@ frobulator.download "${url_terminal}" "${directory_bin}" ${list[@]}
 
 frobulator.link "${directory_bin}" "${directory_bin}" utility-command-run "${name_run}"
 
-frobulator.link "${directory_bin}"   "${HOME}"                bash-aliases       .bash_aliases
-frobulator.link "${directory_bin}"   "${HOME}"                bash-configuration .bashrc
-frobulator.link "${directory_bin}"   "${HOME}"                bash-configuration .bash_configuration
-frobulator.link "${directory_bin}"   "${HOME}"                bash-functions     .bash_functions
-frobulator.link "${directory_bin}"   "${HOME}"                bash-login         .bash_login
-frobulator.link "${directory_bin}"   "${HOME}"                bash-logout        .bash_logout
-frobulator.link "${directory_bin}"   "${HOME}"                bash-profile       .bash_profile
+frobulator.link "${directory_bin}"   "${directory_home}"      bash-aliases       .bash_aliases
+frobulator.link "${directory_bin}"   "${directory_home}"      bash-configuration .bashrc
+frobulator.link "${directory_bin}"   "${directory_home}"      bash-configuration .bash_configuration
+frobulator.link "${directory_bin}"   "${directory_home}"      bash-functions     .bash_functions
+frobulator.link "${directory_bin}"   "${directory_home}"      bash-login         .bash_login
+frobulator.link "${directory_bin}"   "${directory_home}"      bash-logout        .bash_logout
+frobulator.link "${directory_bin}"   "${directory_home}"      bash-profile       .bash_profile
 
 # superuser home
 
@@ -334,11 +339,11 @@ frobulator.link "${directory_bin}"   "${directory_home_root}" bash-profile      
 # files back to user
 
 if [ "${EUID}" -eq 0 ] &&
-   [ -n "${SUDO_USER}" ]
+   [ -n "${name_user_sudo}" ]
 then
 	for item in "${list_files_shell[@]}"
 	do
-		chown "${SUDO_USER}":"${SUDO_USER}" "${directory_bin}/${item}"
+		chown "${name_user_sudo}":"${name_user_sudo}" "${directory_bin}/${item}"
 
 		chmod "${script}" "${directory_bin}/${item}"
 	done
@@ -379,9 +384,9 @@ do
 	ln -sfn "${name_run}" "${directory_bin}/${name_link}"
 
 	if [ "${EUID}" -eq 0 ] &&
-	   [ -n "${SUDO_USER}" ]
+	   [ -n "${name_user_sudo}" ]
 	then
-		chown -h "${SUDO_USER}":"${SUDO_USER}" "${directory_bin}/${name_link}"
+		chown -h "${name_user_sudo}":"${name_user_sudo}" "${directory_bin}/${name_link}"
 	fi
 done
 

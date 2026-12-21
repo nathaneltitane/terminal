@@ -159,10 +159,15 @@ done
 
 # variables ────────────────────────────────────────────────────────────────────
 
+# environment acquisition
+
+directory_home="${HOME}"
+version_termux="${TERMUX_VERSION}"
+
 label_setting_up="Setting up"
-directory_bin="${HOME}/.local/bin"
-directory_termux="${HOME}/.termux"
-directory_geany="${HOME}/.config/geany"
+directory_bin="${directory_home}/.local/bin"
+directory_termux="${directory_home}/.termux"
+directory_geany="${directory_home}/.config/geany"
 url_termux="get.trmx.app"
 url_terminal="get.trmnl.me"
 url_android="${url_terminal}/android"
@@ -181,7 +186,7 @@ fi
 
 # functions ────────────────────────────────────────────────────────────────────
 
-settings_intent () {
+settings_intent_send () {
 
 	local action_reload
 	local package_termux
@@ -238,7 +243,7 @@ then
 	frobulator.link "${directory_bin}" "${directory_termux}" termux-font       font.ttf
 	frobulator.link "${directory_bin}" "${directory_termux}" termux-properties termux.properties
 
-	settings_intent
+	settings_intent_send
 
 	list=()
 fi
@@ -250,7 +255,7 @@ if [ "${option}" = "${option_git}" ] ||
 then
 	frobulator.inf "${label_setting_up}" "[ ${option_git} ]"
 
-	if [ -z "${TERMUX_VERSION}" ]
+	if [ -z "${version_termux}" ]
 	then
 		storage="${directory_storage_desktop}"
 	else
@@ -262,8 +267,8 @@ then
 		fi
 	fi
 
-	frobulator.link "${storage}/${directory_git}" "${HOME}" git-configuration .gitconfig
-	frobulator.link "${storage}/${directory_git}" "${HOME}" git-credentials   .git-credentials
+	frobulator.link "${storage}/${directory_git}" "${directory_home}" git-configuration .gitconfig
+	frobulator.link "${storage}/${directory_git}" "${directory_home}" git-credentials   .git-credentials
 fi
 
 # shell
@@ -284,13 +289,13 @@ then
 
 	frobulator.download "${url_terminal}" "${directory_bin}" ${list[@]}
 
-	frobulator.link "${directory_bin}" "${HOME}" bash-aliases       .bash_aliases
-	frobulator.link "${directory_bin}" "${HOME}" bash-configuration .bashrc
-	frobulator.link "${directory_bin}" "${HOME}" bash-configuration .bash_configuration
-	frobulator.link "${directory_bin}" "${HOME}" bash-functions     .bash_functions
-	frobulator.link "${directory_bin}" "${HOME}" bash-login         .bash_login
-	frobulator.link "${directory_bin}" "${HOME}" bash-logout        .bash_logout
-	frobulator.link "${directory_bin}" "${HOME}" bash-profile       .bash_profile
+	frobulator.link "${directory_bin}" "${directory_home}" bash-aliases       .bash_aliases
+	frobulator.link "${directory_bin}" "${directory_home}" bash-configuration .bashrc
+	frobulator.link "${directory_bin}" "${directory_home}" bash-configuration .bash_configuration
+	frobulator.link "${directory_bin}" "${directory_home}" bash-functions     .bash_functions
+	frobulator.link "${directory_bin}" "${directory_home}" bash-login         .bash_login
+	frobulator.link "${directory_bin}" "${directory_home}" bash-logout        .bash_logout
+	frobulator.link "${directory_bin}" "${directory_home}" bash-profile       .bash_profile
 
 	list=()
 fi

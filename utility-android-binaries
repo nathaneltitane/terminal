@@ -211,13 +211,13 @@ done
 
 # variables ────────────────────────────────────────────────────────────────────
 
-# static android sdk tools builds - per architecture
+# static android sdk tool builds per architecture
 
 host_api="api.github.com"
 path_release="/repos/lzhiyong/android-sdk-tools/releases/latest"
 url_binaries_release="${marker_hts}${host_api}${path_release}"
 
-# fixed values - names, suffixes, separators and filters
+# fixed names, suffixes, separators and filters
 
 name_tools="android-sdk-tools"
 name_all="all"
@@ -242,7 +242,7 @@ filter_tag='.tag_name // empty'
 filter_asset='[.assets[]? | select(.name | endswith($suffix))][0] // empty | "\(.id) \(.browser_download_url)"'
 
 # architectures: release archive name ending | file name ending
-# x86_64 is the plain name - arm64 (termux) carries a suffix - as binary-leocad / binary-leocad-arm64
+# x86_64 under the plain name and arm64 for termux with a suffix, as binary-leocad and binary-leocad-arm64
 
 list_architectures_binary=(
 	"${suffix_archive_x86}${separator_field}"
@@ -284,13 +284,13 @@ fi
 
 if [ "${deploy}" = "true" ]
 then
-	# this computer only: its architecture - no suffix
+	# this computer only, its architecture without suffix
 
 	directory="${directory_deploy}"
 
 	file_list="${directory}/${prefix_hidden}${name_file_list}"
 
-	# machine architecture reported by the kernel: x86_64 / aarch64 ...
+	# machine architecture reported by the kernel such as x86_64 or aarch64
 
 	architecture_machine="$(uname -m)"
 
@@ -307,7 +307,7 @@ then
 		exit 1
 	fi
 else
-	# repository: both architectures - served to dextop and termux
+	# repository holds both architectures served to dextop and termux
 
 	file_script="$(readlink --canonicalize -- "${BASH_SOURCE[0]}")"
 
@@ -316,7 +316,7 @@ else
 	file_list="${directory}/${name_file_list}"
 fi
 
-# release asset id of each binary is kept in the list file - unchanged ones are skipped
+# release asset id of each binary kept in the list file so unchanged ones are skipped
 
 # functions ────────────────────────────────────────────────────────────────────
 
@@ -342,7 +342,7 @@ list_load () {
 	done < "${file_list}"
 }
 
-list_original () {
+name_original_find () {
 
 	# original binary name inside the release archive for a list file name
 
@@ -368,9 +368,9 @@ list_original () {
 	echo "${text_placeholder}"
 }
 
-list_tabs () {
+tabs_column_count () {
 
-	# tabs from a text length to a column - tab width 4
+	# tabs from a text length to a column at tab width 4
 
 	local length_text="${1}"
 	local column_target="${2}"
@@ -387,7 +387,7 @@ list_tabs () {
 
 list_save () {
 
-	# file / original binary name / release asset id - columns aligned on tab stops (tab width 4):
+	# file, original binary name and release asset id in columns on tab stops at tab width 4
 	# each text column one tab wider than its longest entry
 
 	local width_file=0
@@ -404,7 +404,7 @@ list_save () {
 
 	for name_file_entry in "${!list_assets_binary[@]}"
 	do
-		list_originals["${name_file_entry}"]="$(list_original "${name_file_entry}")"
+		list_originals["${name_file_entry}"]="$(name_original_find "${name_file_entry}")"
 
 		if [ "${#name_file_entry}" -gt "${width_file}" ]
 		then
@@ -425,18 +425,18 @@ list_save () {
 		name_original="${list_originals[${name_file_entry}]}"
 		position_original=$(( column_file + ${#name_original} ))
 
-		printf "${format_entry}"										\
-			"${name_file_entry}"										\
-			"$(list_tabs "${#name_file_entry}" "${column_file}")"		\
-			"${name_original}"											\
-			"$(list_tabs "${position_original}" "${column_original}")"	\
+		printf "${format_entry}"												\
+			"${name_file_entry}"												\
+			"$(tabs_column_count "${#name_file_entry}" "${column_file}")"		\
+			"${name_original}"													\
+			"$(tabs_column_count "${position_original}" "${column_original}")"	\
 			"${list_assets_binary[${name_file_entry}]}"
 	done | LC_ALL=C sort > "${file_list}"
 }
 
 binaries_update () {
 
-	# for each architecture: download its release archive once - then replace each selected binary that changed
+	# release archive downloaded once per architecture, then each selected binary replaced when changed
 
 	local status=0
 

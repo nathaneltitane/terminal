@@ -134,6 +134,11 @@ done
 
 # variables ────────────────────────────────────────────────────────────────────
 
+# environment acquisition
+
+directory_home="${HOME}"
+name_user="${USER}"
+
 interface_default="enp2s0"
 name_bridge_default="bridge0"
 
@@ -159,8 +164,8 @@ type_ethernet="ethernet"
 property_autoconnect="connection.autoconnect-slaves"
 value_autoconnect="1"
 line_export="export LIBVIRT_DEFAULT_URI='qemu:///system'"
-permission_acl_user="u:${USER}:rwX"
-permission_acl_default="d:u:${USER}:rwx"
+permission_acl_user="u:${name_user}:rwX"
+permission_acl_default="d:u:${name_user}:rwx"
 
 # defaults ─────────────────────────────────────────────────────────────────────
 
@@ -311,11 +316,11 @@ frobulator.inf "Configuring permissions"
 usermod										\
 	--append								\
 	--groups "${name_group_libvirt}"		\
-											"${USER}"
+											"${name_user}"
 
 frobulator.complete
 
-frobulator.write append "${line_export}" "${HOME}" "${file_bashrc}"
+frobulator.write append "${line_export}" "${directory_home}" "${file_bashrc}"
 
 frobulator.complete
 

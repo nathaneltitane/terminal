@@ -135,9 +135,14 @@ done
 
 # variables ────────────────────────────────────────────────────────────────────
 
+# environment acquisition
+
+directory_home="${HOME}"
+name_user="${USER}"
+
 name_legacy=".claude"
 name_json=".claude.json"
-name_config=".config"
+name_configuration=".config"
 name_link="claude"
 name_environment="environment.d"
 name_file_environment="claude.conf"
@@ -163,11 +168,11 @@ fi
 
 # configuration paths
 
-directory_config="${HOME}/${name_config}"
-directory_claude="${directory_config}/${name_link}"
+directory_configuration="${directory_home}/${name_configuration}"
+directory_claude="${directory_configuration}/${name_link}"
 directory_storage_parent="$(dirname -- "${directory_storage}")"
 name_storage="$(basename -- "${directory_storage}")"
-directory_environment="${directory_config}/${name_environment}"
+directory_environment="${directory_configuration}/${name_environment}"
 file_environment="${directory_environment}/${name_file_environment}"
 
 # validate arguments
@@ -187,7 +192,7 @@ fi
 
 # claude code must not run while linking
 
-# running claude code process id - empty if not running
+# running claude code process id, empty when not running
 
 ids_process_claude="$(pgrep --exact "${name_process}")"
 
@@ -316,9 +321,9 @@ claude_link () {
 
 	claude_merge "${directory_storage}/${name_legacy}" "${directory_storage}" || return
 
-	claude_merge "${HOME}/${name_json}" "${directory_storage}/${name_json}" || return
+	claude_merge "${directory_home}/${name_json}" "${directory_storage}/${name_json}" || return
 
-	claude_merge "${HOME}/${name_legacy}" "${directory_storage}" || return
+	claude_merge "${directory_home}/${name_legacy}" "${directory_storage}" || return
 
 	# already linked
 
@@ -331,18 +336,18 @@ claude_link () {
 
 	claude_merge "${directory_claude}" "${directory_storage}" || return
 
-	frobulator.link "${directory_storage_parent}" "${directory_config}" "${name_storage}" "${name_link}"
+	frobulator.link "${directory_storage_parent}" "${directory_configuration}" "${name_storage}" "${name_link}"
 }
 
 claude_environment () {
 
 	# desktop session variable
 
-	frobulator.directory "${directory_config}" "${name_environment}"
+	frobulator.directory "${directory_configuration}" "${name_environment}"
 
 	echo "${name_variable}=${directory_claude}" > "${file_environment}"
 
-	chown "${USER}:" "${directory_environment}" "${file_environment}"
+	chown "${name_user}:" "${directory_environment}" "${file_environment}"
 
 	frobulator.inf "Configured" "[ ${name_variable}=${directory_claude} ]"
 }

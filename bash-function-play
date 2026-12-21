@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# loaded by "${HOME}"/.local/bin/bash-functions
+# loaded by bash-functions
 
 # play ─────────────────────────────────────────────────────────────────────────
 
@@ -23,7 +23,7 @@ play () {
 	local sequence_carriage_return
 	local sequence_line_continue
 
-	# 'mpv' path - empty if not installed
+	# mpv path, empty when not installed
 
 	# output starts one line below the command
 
@@ -61,7 +61,7 @@ play () {
 
 	# frobulator.pmt "${@}"
 
-	# substitute standard input for function specific criteria:
+	# standard input substituted for function specific criteria
 	# [ ... ] action ───────────────────────────────────────────...─── [ title_audio ]
 
 	frobulator.pmt "${action}" "${title_audio}"
@@ -79,7 +79,7 @@ play () {
 
 	index_frame=0
 
-	# player started in the background - no job notices - ticker drawn below while it plays
+	# player started in the background without job notices, ticker drawn below while it plays
 
 	frobulator.background --	\
 		mpv						\

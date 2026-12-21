@@ -152,7 +152,11 @@ cat <<- 'FILE' > "${file_selector}"
 
 # conky color selector #
 
-rgb_to_hex () {
+# environment acquisition
+
+directory_home="${HOME}"
+
+color_hexadecimal_convert () {
 
 	IFS='(,)'
 
@@ -161,33 +165,33 @@ rgb_to_hex () {
 	printf '%02x%02x%02x\n' ${value_red} ${value_green} ${value_blue}
 }
 
-hex_to_rgb () {
+color_rgb_convert () {
 
-	read code_hex <<< "${1}"
+	read code_hexadecimal <<< "${1}"
 
-	[[ ${code_hex:0:1} = "#" ]] && code_hex=${code_hex:1:6}
+	[[ ${code_hexadecimal:0:1} = "#" ]] && code_hexadecimal=${code_hexadecimal:1:6}
 
-	value_red=$(( 16#${code_hex:0:2} ))
-	value_green=$(( 16#${code_hex:2:2} ))
-	value_blue=$(( 16#${code_hex:4:2} ))
+	value_red=$(( 16#${code_hexadecimal:0:2} ))
+	value_green=$(( 16#${code_hexadecimal:2:2} ))
+	value_blue=$(( 16#${code_hexadecimal:4:2} ))
 
 	printf '%03d %03d %03d\n' ${value_red} ${value_green} ${value_blue}
 }
 
 color_default="cccccc"
 input_color="$(zenity --color-selection --color="#cccccc" --show-palette)"
-code_hex_selection=$(rgb_to_hex "${input_color}")
+code_hexadecimal_selection=$(color_hexadecimal_convert "${input_color}")
 
 if [[ "${input_color}" != "" ]]
 then
-	color="${code_hex_selection}"
+	color="${code_hexadecimal_selection}"
 else
 	color="${color_default}"
 fi
 
-find "${HOME}" -type f -name *conkyrc -exec \
-	sed -i \
-	-e "s|default_color.*|default_color $color|g" \
+find "${directory_home}" -type f -name *conkyrc -exec	\
+	sed -i												\
+	-e "s|default_color.*|default_color $color|g"		\
 	-e "s|default_shade_color.*|default_shade_color $color|g" {} +
 FILE
 

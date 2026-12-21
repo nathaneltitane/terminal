@@ -1,12 +1,12 @@
 #!/bin/bash
 
-# loaded by "${HOME}"/.local/bin/bash-functions
+# loaded by bash-functions
 
 # audio control ────────────────────────────────────────────────────────────────
 
 audio_combine_connect () {
 
-	# connect a bluetooth device unless already connected - wait for each attempt:
+	# bluetooth device connected unless already connected, each attempt awaited
 	# speakers often answer only after a few page timeouts
 
 	local address_bluetooth="${1}"
@@ -26,7 +26,7 @@ audio_combine_connect () {
 
 	for (( index_attempt = 1 ; index_attempt <= count_attempts ; index_attempt ++ ))
 	do
-		# bluez device details - including its 'Connected: yes / no' line
+		# bluez device details including its Connected line
 
 		information_bluetooth="$(bluetoothctl info "${address_bluetooth}" 2> "${sink}")"
 
@@ -112,8 +112,8 @@ audio_combine_disconnected_clear () {
 
 audio_combine_sink_find () {
 
-	# print the sink of a bluetooth device - found by its address in the sink name:
-	# pulseaudio names it bluez_sink.<address>.a2dp_sink - pipewire bluez_output.<address>.<number>
+	# sink of a bluetooth device found by its address in the sink name
+	# pulseaudio names it bluez_sink.<address>.a2dp_sink, pipewire bluez_output.<address>.<number>
 	# a high fidelity sink over a headset one when the device offers both
 
 	local address_bluetooth="${1}"
@@ -157,7 +157,7 @@ audio_combine_sink_find () {
 
 audio_combine_sink_wait () {
 
-	# wait for the sink of a bluetooth device to appear - print its name
+	# sink of a bluetooth device awaited and its name printed
 
 	local address_bluetooth="${1}"
 	local timeout_sink="${2:-15}"
@@ -180,9 +180,9 @@ audio_combine_sink_wait () {
 	return 1
 }
 
-audio_combine_modules () {
+audio_combine_modules_list () {
 
-	# indexes of the loaded combine modules - one per line - all of them, or the one of a combined sink name
+	# indexes of the loaded combine modules one per line, all of them or the one of a combined sink name
 
 	local name_sink_combined="${1}"
 
@@ -204,9 +204,9 @@ audio_combine_modules () {
 	done < <(LC_ALL=C pactl list short modules 2> "${sink}")
 }
 
-audio_combine_inputs () {
+audio_combine_inputs_list () {
 
-	# every playing stream as its index and the module that owns it - tab separated - n/a for streams of applications
+	# every playing stream as tab separated index and owner module, n/a for application streams
 	# the owner is read from the full listing: the short listing names no module on pipewire
 
 	local line_input
@@ -235,9 +235,9 @@ audio_combine_inputs () {
 	done < <(LC_ALL=C pactl list sink-inputs 2> "${sink}")
 }
 
-audio_combine_outputs () {
+audio_combine_outputs_count () {
 
-	# number of outputs the combined sink currently plays to - its own streams, owned by its module
+	# number of outputs the combined sink plays to as its own streams owned by its module
 
 	local name_sink_combined="${1}"
 
@@ -246,7 +246,7 @@ audio_combine_outputs () {
 	local index_input
 	local owner_input
 
-	index_module_combined="$(audio_combine_modules "${name_sink_combined}")"
+	index_module_combined="$(audio_combine_modules_list "${name_sink_combined}")"
 
 	if [ -z "${index_module_combined}" ]
 	then
@@ -261,15 +261,15 @@ audio_combine_outputs () {
 		then
 			count_inputs_combined=$(( count_inputs_combined + 1 ))
 		fi
-	done < <(audio_combine_inputs)
+	done < <(audio_combine_inputs_list)
 
 	echo "${count_inputs_combined}"
 }
 
 audio_combine_description_find () {
 
-	# print the human readable name of the given sinks - their own descriptions joined - a sink without one by its name
-	# a single quote would end the quoted module argument - shown as a typographic apostrophe
+	# human readable name of the given sinks from their joined descriptions, a sink without one by its name
+	# single quotes shown as typographic apostrophes since one would end the quoted module argument
 
 	local name_sink_wanted
 	local name_sink
@@ -318,7 +318,7 @@ audio_combine_description_find () {
 
 audio_combine_load () {
 
-	# (re)create the combined sink - make it default - move playing streams to it
+	# combined sink created or recreated, made default, playing streams moved to it
 
 	local name_sink_combined="${1}"
 
@@ -353,12 +353,12 @@ audio_combine_load () {
 
 	text_slaves_joined="${list_sinks_slave[*]}"
 
-	# the combined sink shown under the names of its speakers - its sink name is for the scripts
+	# combined sink shown under the names of its speakers, its sink name kept for the scripts
 
 	text_description_combined="$(audio_combine_description_find "${list_sinks_slave[@]}")"
 
-	# adjust_time=0: no rate adjustment timer - pulseaudio 16.1 aborts in its callback
-	# ('u->time_event == e' in module-combine-sink time_callback) - dropping both speakers
+	# adjust_time=0 disables the rate adjustment timer since pulseaudio 16.1 aborts in its callback
+	# u->time_event == e assertion in module-combine-sink time_callback drops both speakers
 
 	pactl load-module "${name_module_combine}" "${parameter_sink_name}=${name_sink_combined}" "${parameter_sink_properties}=\"device.description='${text_description_combined}'\"" "${parameter_slaves}=${text_slaves_joined// /${separator_slaves}}" "${parameter_adjust}" > "${sink}"
 
@@ -371,9 +371,9 @@ audio_combine_load () {
 
 	pactl set-default-sink "${name_sink_combined}"
 
-	# application streams move - streams owned by a combine module feed the speakers and stay
+	# application streams move while streams owned by a combine module feed the speakers and stay
 
-	list_modules_combine=" $(audio_combine_modules | tr '\n' ' ')"
+	list_modules_combine=" $(audio_combine_modules_list | tr '\n' ' ')"
 
 	while IFS=$'\t' read -r index_input owner_input
 	do
@@ -381,7 +381,7 @@ audio_combine_load () {
 		then
 			pactl move-sink-input "${index_input}" "${name_sink_combined}" 2> "${sink}"
 		fi
-	done < <(audio_combine_inputs)
+	done < <(audio_combine_inputs_list)
 
 	for name_sink_slave in "${list_sinks_slave[@]}"
 	do
@@ -391,10 +391,10 @@ audio_combine_load () {
 	pactl set-sink-volume "${name_sink_combined}" "${volume_combined}"
 }
 
-audio_combine_watch_loop () {
+audio_combine_watch_run () {
 
-	# reconnect dropped speakers - rebuild the combined sink once they return
-	# runs from audio_combine_watch - uses its variables
+	# dropped speakers reconnected and the combined sink rebuilt once they return
+	# runs from audio_combine_watch using its variables
 
 	local pattern_event_remove
 	local pattern_event_new
@@ -430,7 +430,7 @@ audio_combine_watch_loop () {
 		then
 			sleep "${delay_new}"
 
-			# every speaker back under its sink - names found again, a returning device may get a new one
+			# every speaker back under its sink with names found again since a returning device may get a new one
 
 			list_sinks_slave=()
 
@@ -443,7 +443,7 @@ audio_combine_watch_loop () {
 
 			# speakers the combined sink plays to
 
-			count_outputs_combined="$(audio_combine_outputs "${name_sink_combined}")"
+			count_outputs_combined="$(audio_combine_outputs_count "${name_sink_combined}")"
 
 			if [ "${count_outputs_combined}" -lt "${#list_sinks_slave[@]}" ]
 			then
@@ -458,9 +458,9 @@ audio_combine_watch () {
 	local line_event_audio
 	local count_outputs_combined
 
-	# background watcher: reconnect dropped speakers - rebuild the combined sink once they return
+	# background watcher reconnecting dropped speakers and rebuilding the combined sink once they return
 
-	local file_pid_watch="${1}"
+	local file_id_process_watch="${1}"
 	local name_sink_combined="${2}"
 
 	local -a list_addresses_bluetooth=(${3})
@@ -468,29 +468,29 @@ audio_combine_watch () {
 	local address_bluetooth
 	local name_sink_slave
 
-	# watcher started in the background - no job notices - its process identifier kept for stopping it
+	# watcher started in the background without job notices, its process identifier kept for stopping it
 
-	frobulator.background -- audio_combine_watch_loop > "${sink}" 2>&1
+	frobulator.background -- audio_combine_watch_run > "${sink}" 2>&1
 
-	echo "${frobulator_return[0]}" > "${file_pid_watch}"
+	echo "${frobulator_return[0]}" > "${file_id_process_watch}"
 }
 
 audio_combine_watch_stop () {
 
 	# stop the background watcher
 
-	local file_pid_watch="${1}"
+	local file_id_process_watch="${1}"
 
 	local id_process_watch
 
-	if [ -f "${file_pid_watch}" ]
+	if [ -f "${file_id_process_watch}" ]
 	then
-		id_process_watch="$(< "${file_pid_watch}")"
+		id_process_watch="$(< "${file_id_process_watch}")"
 
 		pkill -P "${id_process_watch}" 2> "${sink}"
 		kill "${id_process_watch}" 2> "${sink}"
 
-		rm --force "${file_pid_watch}"
+		rm --force "${file_id_process_watch}"
 	fi
 }
 
@@ -505,13 +505,13 @@ audio_combine_unload () {
 	while IFS= read -r index_module
 	do
 		pactl unload-module "${index_module}"
-	done < <(audio_combine_modules "${name_sink_combined}")
+	done < <(audio_combine_modules_list "${name_sink_combined}")
 }
 
 audio-combine () {
 
-	# combine two bluetooth speakers into one output - kept alive across dropouts
-	# usage: audio-combine [start | stop] - start without an action
+	# two bluetooth speakers combined into one output kept alive across dropouts
+	# usage audio-combine [start | stop], start without an action
 
 	local name_sink_combined="bluez_sink_combined"
 
@@ -523,7 +523,7 @@ audio-combine () {
 	local address_bluetooth
 	local -a list_sinks_slave=()
 	local name_sink_slave
-	local file_pid_watch
+	local file_id_process_watch
 	local status_connect
 	local status_wait
 	local status_load
@@ -535,7 +535,7 @@ audio-combine () {
 	local -a list_actions_combine
 	local directory_runtime_default
 	local directory_runtime
-	local name_pid_watch
+	local name_id_process_watch
 	local name_disconnected_bluetooth
 	local file_disconnected_bluetooth
 
@@ -548,11 +548,11 @@ audio-combine () {
 		"${action_stop}"
 	)
 	directory_runtime_default="/tmp"
-	name_pid_watch="audio-combine.pid"
+	name_id_process_watch="audio-combine.pid"
 	name_disconnected_bluetooth="bluetooth-disconnected"
 
 	directory_runtime="${XDG_RUNTIME_DIR:-${directory_runtime_default}}"
-	file_pid_watch="${directory_runtime}/${name_pid_watch}"
+	file_id_process_watch="${directory_runtime}/${name_id_process_watch}"
 
 	# devices disconnected from the bluetooth menu, shared with i3-bluetooth
 
@@ -579,7 +579,7 @@ audio-combine () {
 	then
 		text_description_combined="$(audio_combine_description_find "${name_sink_combined}")"
 
-		audio_combine_watch_stop "${file_pid_watch}"
+		audio_combine_watch_stop "${file_id_process_watch}"
 		audio_combine_unload "${name_sink_combined}"
 
 		frobulator.inf "Combined audio stopped" "[ ${text_description_combined} ]"
@@ -606,7 +606,7 @@ audio-combine () {
 		fi
 	done
 
-	# the sink of each speaker found by its address - pulseaudio and pipewire name them differently
+	# sink of each speaker found by its address since pulseaudio and pipewire name them differently
 
 	for address_bluetooth in "${list_addresses_bluetooth[@]}"
 	do
@@ -625,9 +625,9 @@ audio-combine () {
 		list_sinks_slave+=("${name_sink_slave}")
 	done
 
-	# one watcher at a time - the old one stopped before the rebuild, it would answer the sink leaving and coming back
+	# one watcher at a time, the old one stopped before the rebuild since it would answer the sink leaving and returning
 
-	audio_combine_watch_stop "${file_pid_watch}"
+	audio_combine_watch_stop "${file_id_process_watch}"
 
 	audio_combine_load "${name_sink_combined}" "${list_sinks_slave[@]}"
 
@@ -638,7 +638,7 @@ audio-combine () {
 		return "${status_load}"
 	fi
 
-	audio_combine_watch "${file_pid_watch}" "${name_sink_combined}" "${list_addresses_bluetooth[*]}" "${list_sinks_slave[@]}"
+	audio_combine_watch "${file_id_process_watch}" "${name_sink_combined}" "${list_addresses_bluetooth[*]}" "${list_sinks_slave[@]}"
 
 	frobulator.scs "Combined audio active" "[ $(audio_combine_description_find "${name_sink_combined}") ]"
 }

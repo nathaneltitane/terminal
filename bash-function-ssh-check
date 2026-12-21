@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# loaded by "${HOME}"/.local/bin/bash-functions
+# loaded by bash-functions
 
 # ssh-check ────────────────────────────────────────────────────────────────────
 
@@ -21,7 +21,7 @@ ssh-check () {
 
 	echo
 
-	# lan prefix - first three octets of the given address
+	# lan prefix from the first three octets of the given address
 
 	if [[ ! "${1}" =~ ${pattern_prefix} ]]
 	then
@@ -32,7 +32,7 @@ ssh-check () {
 
 	prefix_lan="${BASH_REMATCH[1]}"
 
-	# every lan address - ssh port probed - open ones reported
+	# ssh port probed on every lan address, open ones reported
 
 	for (( index_host = index_host_first ; index_host <= index_host_last ; index_host ++ ))
 	do

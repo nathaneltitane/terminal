@@ -191,10 +191,10 @@ do
 
 	url_project="${url_github}/${name_user}/${name_project}"
 
-	frobulator.background "${label_clone}" "[ ${name_project} ]" 						\
-		-- git clone															\
-			--quiet																\
-			--depth "${depth_clone}"											\
+	frobulator.background "${label_clone}" "[ ${name_project} ]"	\
+		-- git clone												\
+			--quiet													\
+			--depth "${depth_clone}"								\
 										"${url_project}"
 
 done

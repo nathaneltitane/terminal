@@ -206,7 +206,7 @@ manager_open () {
 		list_arguments_target=( "${option_ranger_select}${path_target}" )
 	fi
 
-	"${list_command_tab[@]}"					\
+	"${list_command_tab[@]}"			\
 	"${terminal}"						\
 		"${list_terminal_execute[@]}"	\
 		"${command_file_manager}"		\

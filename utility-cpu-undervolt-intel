@@ -69,7 +69,7 @@ version="2026-12-10"
 
 # usage ────────────────────────────────────────────────────────────────────────
 
-# voltage offsets per plane - name=millivolts - applied in the order given
+# voltage offsets per plane as name=millivolts applied in the order given
 
 declare -A offsets_plane=()
 
@@ -207,7 +207,7 @@ done
 
 # variables ────────────────────────────────────────────────────────────────────
 
-# model specific registers - intel core 6th to 10th generation
+# model specific registers of intel core 6th to 10th generation
 
 address_voltage=0x150
 address_units=0x606
@@ -245,7 +245,7 @@ limit_millivolts_maximum="500"
 limit_temperature_offset="63"
 limit_power_raw="0x7FFF"
 
-# register fields - bit positions, shifts and masks
+# register field bit positions, shifts and masks
 
 position_bit_request="63"
 position_bit_command_read="36"
@@ -311,7 +311,7 @@ list_planes=(
 
 msr_read () {
 
-	# register value on the first processor - 16 hex digits
+	# register value of the first processor as 16 hexadecimal digits
 
 	local address_register="${1}"
 	local value_register
@@ -336,7 +336,7 @@ msr_write () {
 
 offset_encode () {
 
-	# millivolts to the 11 bit offset field - steps of 1/1.024 millivolt - bits 21 to 31
+	# millivolts to the 11 bit offset field in bits 21 to 31 at steps of 1/1.024 millivolt
 
 	local millivolts="${1}"
 	local steps
@@ -354,7 +354,7 @@ offset_encode () {
 
 offset_decode () {
 
-	# offset field to millivolts - two decimals
+	# offset field to millivolts with two decimals
 
 	local value_offset="${1}"
 	local steps=$(( (value_offset & mask_word) >> shift_offset ))
@@ -385,7 +385,7 @@ offset_decode () {
 
 offset_read () {
 
-	# read request written to the mailbox - answer read back
+	# read request written to the mailbox and the answer read back
 
 	local name_plane="${1}"
 	local value_request=$(( (1 << position_bit_request) | (index_plane[${name_plane}] << shift_plane) | (1 << position_bit_command_read) ))
@@ -400,7 +400,7 @@ offset_read () {
 
 offset_write () {
 
-	# write request with the offset - read back to confirm
+	# write request with the offset read back to confirm
 
 	local name_plane="${1}"
 	local millivolts="${2}"
@@ -429,7 +429,7 @@ offset_write () {
 
 seconds_format () {
 
-	# time window field to seconds - 2^y * (1 + z/4) / time unit - three decimals
+	# time window field to seconds as 2^y * (1 + z/4) / time unit with three decimals
 
 	local field_time="${1}"
 	local unit_time="${2}"
@@ -447,7 +447,7 @@ seconds_format () {
 
 seconds_encode () {
 
-	# seconds to the closest 2^y * (1 + z/4) time window field - y up to 31 - z up to 3
+	# seconds to the closest 2^y * (1 + z/4) time window field with y up to 31 and z up to 3
 
 	local seconds="${1}"
 	local unit_time="${2}"
@@ -473,7 +473,7 @@ seconds_encode () {
 		milliseconds=$(( 10#${seconds} * count_thousand ))
 	fi
 
-	# compared in quarters - 2^y * (4 + z)
+	# compared in quarters as 2^y * (4 + z)
 
 	target=$(( milliseconds * unit_time * count_fraction_base / count_thousand ))
 
@@ -498,7 +498,7 @@ seconds_encode () {
 
 power_read () {
 
-	# power limit register - long term bits 0 to 23 - short term bits 32 to 55 - lock bit 63
+	# power limit register with long term bits 0 to 23, short term bits 32 to 55 and lock bit 63
 
 	local value_units
 	local value_power
@@ -556,7 +556,7 @@ power_read () {
 
 power_write () {
 
-	# limits not given keep their current values - reserved bits kept
+	# limits not given and reserved bits keep their current values
 
 	local value_units
 	local value_power
@@ -641,7 +641,7 @@ power_write () {
 
 temperature_read () {
 
-	# maximum junction temperature in bits 16 to 23 - target offset below it in bits 24 to 30
+	# maximum junction temperature in bits 16 to 23 and target offset below it in bits 24 to 30
 
 	local value_temperature
 	local maximum
@@ -814,7 +814,7 @@ then
 	exit 1
 fi
 
-# core and cache share one voltage on these processors - the higher offset is applied to both
+# core and cache share one voltage on these processors so the higher offset applies to both
 
 if [ -n "${offsets_plane[core]}" ] || [ -n "${offsets_plane[cache]}" ]
 then

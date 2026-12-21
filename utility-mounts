@@ -231,11 +231,11 @@ intent_fstab_align () {
 
 		read -r -a list_field <<< "${line_fstab}"
 
-		printf -v line_aligned "${format_entry}"	\
-			"${list_width[0]}" "${list_field[0]}"	\
-			"${list_width[1]}" "${list_field[1]}"	\
-			"${list_width[2]}" "${list_field[2]}"	\
-			"${list_width[3]}" "${list_field[3]:-${value_options_default}}"	\
+		printf -v line_aligned "${format_entry}"								\
+			"${list_width[0]}" "${list_field[0]}"								\
+			"${list_width[1]}" "${list_field[1]}"								\
+			"${list_width[2]}" "${list_field[2]}"								\
+			"${list_width[3]}" "${list_field[3]:-${value_options_default}}"		\
 			"${list_field[4]:-0}" "${list_field[5]:-0}"
 
 		printf "${format_line}" "${line_aligned}"
@@ -462,7 +462,7 @@ then
 		intent_fstab_entry "${list_mounts[${index_mount}]}" "${list_mounts[$(( index_mount + 1 ))]}"
 	done
 
-	# systemctl command path - empty if not installed
+	# systemctl command path, empty when not installed
 
 	path_systemctl="$(command -v systemctl)"
 

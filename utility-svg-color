@@ -381,7 +381,7 @@ colors=(
 
 # functions ────────────────────────────────────────────────────────────────────
 
-process_color () {
+color_process () {
 
 	extension="${extension_file}"
 
@@ -429,7 +429,7 @@ if [ "${option}" = "${option_all}" ]
 then
 	for name_color in "${!colors[@]}"
 	do
-		process_color "${name_color}"
+		color_process "${name_color}"
 	done
 
 else
@@ -454,6 +454,6 @@ else
 	read name_color
 	echo
 
-	process_color "${name_color}"
+	color_process "${name_color}"
 fi
 

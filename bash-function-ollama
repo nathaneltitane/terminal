@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# loaded by "${HOME}"/.local/bin/bash-functions
+# loaded by bash-functions
 
 # ollama update ────────────────────────────────────────────────────────────────
 
@@ -90,9 +90,9 @@ ollama_update () {
 
 ollama () {
 
-	local name_config=".config"
+	local name_configuration=".config"
 	local name_process="ollama"
-	local directory_settings="${HOME}/${name_config}/${name_process}"
+	local directory_settings="${HOME}/${name_configuration}/${name_process}"
 	local directory_home="${HOME}"
 
 	local directory_storage
@@ -165,7 +165,7 @@ ollama () {
 
 ollama_complete () {
 
-	# line up to the cursor - model names hold colons that split bash words
+	# line up to the cursor since model names hold colons that split bash words
 
 	local text_line="${COMP_LINE:0:COMP_POINT}"
 	local word_current="${text_line##* }"
@@ -237,7 +237,7 @@ ollama_complete () {
 
 	COMPREPLY=()
 
-	# commands first - local model names after a model command
+	# commands first, local model names after a model command
 
 	if [ "${index_word}" -eq "${index_command}" ]
 	then

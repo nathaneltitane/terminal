@@ -25,9 +25,14 @@ version="2026-12-10"
 
 # variables ────────────────────────────────────────────────────────────────────
 
+# environment acquisition
+
+directory_home="${HOME}"
+version_termux="${TERMUX_VERSION}"
+
 option_install="install"
-directory_install="${HOME}"/.local/bin
-file_logout_dextop="${HOME}"/.dextop/dextop-logout
+directory_install="${directory_home}"/.local/bin
+file_logout_dextop="${directory_home}"/.dextop/dextop-logout
 state_logout="logout"
 pattern_pulseaudio="pulseaudio"
 pattern_x11="com.termux.x11"
@@ -105,7 +110,7 @@ then
 
 	if [ "${option}" = "${option_install}" ]
 	then
-		# blank line - output separated from the shell prompt
+		# blank line separating output from the shell prompt
 
 		echo
 
@@ -130,7 +135,7 @@ fi
 
 # logout ───────────────────────────────────────────────────────────────────────
 
-if [ -n "${TERMUX_VERSION}" ]
+if [ -n "${version_termux}" ]
 then
 	frobulator.fwd "Logging out..."
 
@@ -139,7 +144,7 @@ fi
 
 # dextop ───────────────────────────────────────────────────────────────────────
 
-if [ -n "${TERMUX_VERSION}" ]
+if [ -n "${version_termux}" ]
 then
 	# automatic session stop
 
@@ -151,7 +156,7 @@ then
 	then
 		# audio
 
-		# running pulseaudio process ids - empty if stopped
+		# running pulseaudio process ids, empty when stopped
 
 		id_process_pulseaudio="$(pgrep -f "${pattern_pulseaudio}")"
 
@@ -162,7 +167,7 @@ then
 
 		# display
 
-		# running termux x11 display process ids - empty if stopped
+		# running termux x11 display process ids, empty when stopped
 
 		id_process_x11="$(pgrep -f "${pattern_x11}")"
 
@@ -180,3 +185,14 @@ fi
 unset content_logout_dextop
 unset id_process_pulseaudio
 unset id_process_x11
+
+# startup environment names cleared once the outermost startup file ends, sourced files keep them for their caller
+
+if [ "${#BASH_SOURCE[@]}" -eq 1 ]
+then
+	unset directory_home
+	unset directory_prefix
+	unset version_termux
+	unset name_user
+	unset display_x11
+fi

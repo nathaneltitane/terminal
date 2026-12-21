@@ -136,6 +136,10 @@ done
 
 # variables ────────────────────────────────────────────────────────────────────
 
+# environment acquisition
+
+name_user="${USER}"
+
 name_debian="debian"
 name_fedora="fedora"
 name_ubuntu="ubuntu"
@@ -180,7 +184,7 @@ then
 	directory_script="${PWD}${separator_path}${directory_script}"
 fi
 
-# supported distribution versions - name version codename - fedora has none
+# supported distribution versions as name, version and codename, fedora without codename
 
 list_versions_debian=(
 	debian	10	buster
@@ -209,7 +213,7 @@ list_versions=(
 	${list_versions_ubuntu[@]}
 )
 
-# fedora official container images - current releases then archived ones
+# fedora official container images, current releases then archived ones
 
 list_urls_fedora=(
 	"${url_fedora_current}"
@@ -292,7 +296,7 @@ image_select () {
 
 		unset version_distribution
 
-		# integer check:
+		# integer check
 		# handle numerical selection
 
 		count_entries=$(( ${#list_versions[@]} / count_fields ))
@@ -335,7 +339,7 @@ image_select () {
 
 image_handle () {
 
-	# validate name and version against the supported list - codename from the list
+	# name and version validated against the supported list with the codename from it
 
 	local url_debian="http://deb.debian.org/debian"
 	local url_debian_archive="http://archive.debian.org/debian"
@@ -373,7 +377,7 @@ image_handle () {
 		exit 1
 	fi
 
-	# debian before bullseye on the archive mirror - ubuntu arm images on the ports mirror
+	# debian before bullseye from the archive mirror, ubuntu arm images from the ports mirror
 
 	unset url_distribution
 
@@ -399,9 +403,9 @@ image_handle () {
 	frobulator.scs "Supported distribution version" "[ ${name_distribution} ${version_distribution}${codename_distribution:+${separator_codename}'${codename_distribution}'} ]"
 }
 
-image_fedora () {
+image_fedora_unpack () {
 
-	# official container image - single layer unpacked as the root filesystem
+	# official container image with its single layer unpacked as the root filesystem
 
 	local status=0
 	local url_release
@@ -520,7 +524,7 @@ image_fedora () {
 
 	frobulator.track || return "${status}"
 
-	# index - manifest - first layer
+	# index, manifest and first layer
 
 	text_index="$(< "${directory_oci}/${name_file_manifest_index}")"
 	digest_manifest="${text_index#*${prefix_digest}}"
@@ -531,12 +535,12 @@ image_fedora () {
 	digest_layer="${text_index#*${prefix_digest}}"
 	digest_layer="${digest_layer%%\"*}"
 
-	tar \
-		--extract \
-		--gzip \
-		--numeric-owner \
-		--preserve-permissions \
-		--file="${directory_oci}/${directory_blobs}/${digest_layer}" \
+	tar																	\
+		--extract														\
+		--gzip															\
+		--numeric-owner													\
+		--preserve-permissions											\
+		--file="${directory_oci}/${directory_blobs}/${digest_layer}"	\
 		--directory="${directory_build}" > "${sink}" 2>&1
 
 	frobulator.track || return "${status}"
@@ -568,12 +572,12 @@ image_build () {
 
 	if [ "${name_distribution}" = "${name_fedora}" ]
 	then
-		image_fedora
+		image_fedora_unpack
 
 		return
 	fi
 
-	# release keys and suite script - shared scripts cover releases newer than debootstrap
+	# release keys and suite script, shared scripts cover releases newer than debootstrap
 
 	if [ "${name_distribution}" = "${name_debian}" ]
 	then
@@ -590,7 +594,7 @@ image_build () {
 	then
 		file_script="${file_script_ubuntu}"
 
-		# official ubuntu keyring over https - kept out of the image
+		# official ubuntu keyring over https kept out of the image
 
 		file_keyring="${directory_build}${suffix_keyring}"
 
@@ -639,7 +643,7 @@ image_build () {
 		return "${status}"
 	fi
 
-	# second stage inside the image - foreign architectures run through qemu binfmt
+	# second stage inside the image with foreign architectures run through qemu binfmt
 
 	frobulator.silence log chroot "${directory_build}" "${file_second_stage}" --second-stage
 
@@ -656,7 +660,7 @@ image_build () {
 
 image_archive () {
 
-	# archive next to the script under the served name - hidden entries kept
+	# archive next to the script under the served name with hidden entries kept
 
 	local status=0
 	local file_archive="${prefix_archive}${name_distribution}-${version_distribution}${suffix_archive}"
@@ -673,11 +677,11 @@ image_archive () {
 		list_items+=("${item##*/}")
 	done < <(find "${directory_build}" -mindepth "${depth_minimum}" -maxdepth "${depth_maximum}" ! -name "${name_debootstrap}" ! -name "${file_archive}")
 
-	tar \
-		--create \
-		--file="${directory_build}/${file_archive}" \
-		--use-compress-program="${program_compress}" \
-		--directory="${directory_build}" \
+	tar													\
+		--create										\
+		--file="${directory_build}/${file_archive}"		\
+		--use-compress-program="${program_compress}"	\
+		--directory="${directory_build}"				\
 		"${list_items[@]}" > "${sink}" 2>&1
 
 	frobulator.track || return "${status}"
@@ -686,7 +690,7 @@ image_archive () {
 
 	frobulator.track || return "${status}"
 
-	chown "${USER}": "${directory_script}/${file_archive}"
+	chown "${name_user}": "${directory_script}/${file_archive}"
 
 	frobulator.track
 

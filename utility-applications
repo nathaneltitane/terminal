@@ -114,10 +114,14 @@ done
 
 # variables ────────────────────────────────────────────────────────────────────
 
+# environment acquisition
+
+display_x11="${DISPLAY}"
+desktop_current="${XDG_CURRENT_DESKTOP}"
+
 label_setting_up="Setting up"
 pattern_hostname="[pP][eE][nN][gG][uU][iI][nN]"
 pattern_desktop_kde="[kK][dD][eE]"
-name_environment="${XDG_CURRENT_DESKTOP}"
 directory_applications="/usr/share/applications"
 directory_packages="/media/internal/Linux/applications"
 pattern_package="*.deb"
@@ -198,14 +202,14 @@ list_kde=(
 	sweeper
 )
 
-if [[ "${name_environment}" = ${pattern_desktop_kde} ]]
+if [[ "${desktop_current}" = ${pattern_desktop_kde} ]]
 then
 	list+=(
 		${list_kde[@]}
 	)
 fi
 
-if [ -n "${DISPLAY}" ]
+if [ -n "${display_x11}" ]
 then
 	list+=(
 		${list_display[@]}

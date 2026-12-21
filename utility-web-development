@@ -126,6 +126,10 @@ done
 
 # variables ────────────────────────────────────────────────────────────────────
 
+# environment acquisition
+
+name_user="${USER}"
+
 directory_web_development="/var/www"
 directory_logs="/var/log"
 directory_sites_available="/etc/apache2/sites-available"
@@ -211,7 +215,7 @@ do
 
 	frobulator.complete
 
-	# site activation report: 'enabled' on success - 'error' on failure
+	# site activation report enabled on success and error on failure
 
 	output_site_activation="$(a2ensite "${item}${extension_configuration}")"
 
@@ -228,7 +232,7 @@ do
 		exit 1
 	fi
 
-	# site hosts file entry - written once - comments ignored - whole name matched
+	# site hosts file entry written once, comments ignored, whole name matched
 
 	pattern_item="${item//./\\.}"
 	pattern_domain="${suffix_domain//./\\.}"
@@ -245,14 +249,14 @@ do
 
 	frobulator.inf "Setting ownership"
 
-	# readable by the web server - directories traversable - file modes otherwise kept
-	# site may be a link to a git repository - a blanket 755 marks every file executable
+	# readable by the web server with traversable directories and file modes otherwise kept
+	# site may link to a git repository where a blanket 755 marks every file executable
 
 	chmod --recursive "${mode_permissions}" "${directory_site}"
 
 	frobulator.complete
 
-	chown --recursive "${USER}:${USER}" "${directory_site}"
+	chown --recursive "${name_user}:${name_user}" "${directory_site}"
 
 	frobulator.complete
 

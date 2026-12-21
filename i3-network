@@ -151,7 +151,7 @@ networks_parse () {
 			unset marker_row
 		fi
 
-		bars_network="$(signal_bars "${signal}")"
+		bars_network="$(signal_bars_draw "${signal}")"
 
 		printf -v text_row "${format_row}" "${bars_network}" "${name_network}" "${security}" "${marker_row}"
 
@@ -162,7 +162,7 @@ networks_parse () {
 
 }
 
-profile_known () {
+profile_known_check () {
 
 	# use to check for a saved profile
 
@@ -208,7 +208,7 @@ network_connect () {
 
 	unset message_failure
 
-	profile_known "${name_network}"
+	profile_known_check "${name_network}"
 
 	# saved profile
 

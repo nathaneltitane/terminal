@@ -114,6 +114,10 @@ done
 
 # variables ────────────────────────────────────────────────────────────────────
 
+# environment acquisition
+
+directory_home="${HOME}"
+
 name_command="lpub3d24"
 name_link="lpub3d"
 name_software="LPub3D Software"
@@ -125,10 +129,10 @@ name_archive_unofficial_link="lpub3dldrawunf.zip"
 mode_permissions="777"
 file_launcher="/usr/share/applications/lpub3d.desktop"
 directory_binaries="/usr/bin"
-directory_config_relative=".config/${name_software}"
+directory_configuration_relative=".config/${name_software}"
 directory_libraries_relative="${name_link}/libraries"
-directory_config="${HOME}/${directory_config_relative}"
-directory_share="${HOME}/.local/share/${name_software}"
+directory_configuration="${directory_home}/${directory_configuration_relative}"
+directory_share="${directory_home}/.local/share/${name_software}"
 directory_share_lpub3d="${directory_share}/${name_link}"
 directory_share_ldraw="${directory_share_lpub3d}/ldraw"
 directory_share_libraries="${directory_share_lpub3d}/libraries"
@@ -160,7 +164,7 @@ list=()
 
 # configuration ────────────────────────────────────────────────────────────────
 
-# 'lpub3d24' path - empty if not installed
+# lpub3d24 path, empty when not installed
 
 command_lpub3d24="$(command -v "${name_command}")"
 
@@ -179,9 +183,9 @@ then
 		then
 			frobulator.inf "Linking configuration"
 
-			frobulator.directory "${HOME}" "${directory_config_relative}"
+			frobulator.directory "${directory_home}" "${directory_configuration_relative}"
 
-			frobulator.link ${pattern_lpub3d} "${directory_config}" "${name_configuration}"
+			frobulator.link ${pattern_lpub3d} "${directory_configuration}" "${name_configuration}"
 		fi
 
 		if [ -f ${pattern_archive_official} ]

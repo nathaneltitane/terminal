@@ -171,7 +171,7 @@ alias_key="androiddebugkey"
 algorithm_key="RSA"
 size_key="2048"
 validity_key="10000"
-dname_key="CN=Android Debug,O=Android,C=US"
+name_distinguished_key="CN=Android Debug,O=Android,C=US"
 alignment_bytes="4"
 label_apk_tool="${name_apk_tool}"
 filter_tag='.tag_name // empty'
@@ -360,7 +360,7 @@ keystore_create () {
 		-keyalg "${algorithm_key}"			\
 		-keysize "${size_key}"				\
 		-validity "${validity_key}"			\
-		-dname "${dname_key}"				> "${sink}" 2>&1
+		-dname "${name_distinguished_key}"				> "${sink}" 2>&1
 
 	frobulator.fail "Unable to create signing key." || return
 

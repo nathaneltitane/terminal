@@ -19,7 +19,7 @@ pattern_jpg="*.jpg"
 pattern_png="*.png"
 pattern_svg="*.svg"
 pattern_exclude_cache="*.cache*"
-pattern_exclude_config="*.config*"
+pattern_exclude_configuration="*.config*"
 pattern_exclude_thumbnails="*thumbnails*"
 prefix_method="--bg-"
 format_line='%s\n'
@@ -146,18 +146,18 @@ image_list () {
 
 	# use to list home images
 
-	find "${directory_home}"						\
-		-maxdepth "${depth_search}"					\
-		-type f										\
-		-not -path "${pattern_exclude_cache}"		\
-		-not -path "${pattern_exclude_config}"		\
-		-not -path "${pattern_exclude_thumbnails}"	\
-		\(											\
-		-iname "${pattern_jpg}"						\
-		-o											\
-		-iname "${pattern_png}"						\
-		-o											\
-		-iname "${pattern_svg}"						\
+	find "${directory_home}"							\
+		-maxdepth "${depth_search}"						\
+		-type f											\
+		-not -path "${pattern_exclude_cache}"			\
+		-not -path "${pattern_exclude_configuration}"	\
+		-not -path "${pattern_exclude_thumbnails}"		\
+		\(												\
+		-iname "${pattern_jpg}"							\
+		-o												\
+		-iname "${pattern_png}"							\
+		-o												\
+		-iname "${pattern_svg}"							\
 		\)
 
 }
@@ -187,7 +187,7 @@ background_kept_read () {
 
 }
 
-display_known () {
+display_known_check () {
 
 	# use to test a display method against the list
 
@@ -242,7 +242,7 @@ then
 fi
 
 if [ "${option}" = "display" ] &&
-   ! display_known "${display_requested}"
+   ! display_known_check "${display_requested}"
 then
 	echo
 	echo -e "Usage: ./${script} -d [${list_options_display[*]}]"

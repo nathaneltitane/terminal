@@ -114,6 +114,10 @@ done
 
 # variables ────────────────────────────────────────────────────────────────────
 
+# environment acquisition
+
+directory_home="${HOME}"
+
 pattern_hostname="[pP][eE][nN][gG][uU][iI][nN]"
 
 # defaults ─────────────────────────────────────────────────────────────────────
@@ -153,7 +157,7 @@ then
 		Videos
 	)
 
-	frobulator.directory "${HOME}" ${list_directories[@]}
+	frobulator.directory "${directory_home}" ${list_directories[@]}
 
 	list_directories=()
 

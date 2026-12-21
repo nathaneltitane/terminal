@@ -19,6 +19,7 @@ version="2026-12-16"
 # defaults
 
 option="applications"
+path_shell="${SHELL:-/bin/sh}"
 
 # usage
 
@@ -175,7 +176,7 @@ commands_run () {
 
 	# use to run commands from the path
 
-	dmenu_path | "${path_script}" --filter "${type_commands}" | "${SHELL:-/bin/sh}" &
+	dmenu_path | "${path_script}" --filter "${type_commands}" | "${path_shell}" &
 
 }
 

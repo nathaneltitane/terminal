@@ -258,7 +258,7 @@ count_differential=0
 
 unset reply
 
-# handled formats - audio files and playlists - every other file ignored
+# handled formats are audio files and playlists, every other file ignored
 
 list_extensions_handled=(
 	aac
@@ -284,7 +284,7 @@ list_extensions_handled=(
 	xspf
 )
 
-# find filter - one name test per format - case insensitive
+# case insensitive find filter with one name test per format
 
 list_filter_find=()
 
@@ -297,7 +297,7 @@ list_filter_find=(\( "${list_filter_find[@]:1}" \))
 
 # defaults ─────────────────────────────────────────────────────────────────────
 
-# interactive: prompt for directories - dry run - then confirm
+# interactive directory prompts, dry run, then confirmation
 
 if [ "${count_arguments}" -eq 0 ]
 then
@@ -413,7 +413,7 @@ fi
 
 # functions ────────────────────────────────────────────────────────────────────
 
-index () {
+index_build () {
 
 	source="${1}"
 	destination="${2}"
@@ -440,9 +440,9 @@ index () {
 
 }
 
-display () {
+list_display () {
 
-	# numbered list - optional palette color matching its header
+	# numbered list with an optional palette color matching its header
 
 	source="${1}"
 	color_display="${2}"
@@ -527,7 +527,7 @@ remove () {
 
 # mirror: file name and size index
 
-index_size () {
+index_size_build () {
 
 	local source="${1}"
 	local destination="${2}"
@@ -537,7 +537,7 @@ index_size () {
 
 # mirror: case and accent insensitive name for matching renamed files
 
-fold_name () {
+name_fold () {
 
 	local folded
 
@@ -591,7 +591,7 @@ mirror_plan () {
 
 			echo "${file}" >> "${list_rename}"
 
-			file_fold="$(fold_name "${file}")"
+			file_fold="$(name_fold "${file}")"
 
 			list_folds_renamed["${file_fold}"]=1
 
@@ -615,9 +615,9 @@ mirror_plan () {
 
 		# stale spelling of a renamed file: gone once renamed
 
-		# case and accent insensitive name - as stored for renamed files
+		# case and accent insensitive name as stored for renamed files
 
-		file_fold="$(fold_name "${file}")"
+		file_fold="$(name_fold "${file}")"
 
 		if [ "${predict}" = true ] && [ -n "${list_folds_renamed[${file_fold}]+set}" ]
 		then
@@ -725,9 +725,9 @@ list=()
 
 if [ "${operation}" = "${operation_mirror}" ]
 then
-	frobulator.background "${label_index}" "${hint_from}" -- index_size "${from}" "${list_sizes_from}"
+	frobulator.background "${label_index}" "${hint_from}" -- index_size_build "${from}" "${list_sizes_from}"
 
-	frobulator.background "${label_index}" "${hint_to}" -- index_size "${to}" "${list_sizes_to}"
+	frobulator.background "${label_index}" "${hint_to}" -- index_size_build "${to}" "${list_sizes_to}"
 
 	mirror_plan true
 
@@ -750,21 +750,21 @@ then
 	then
 		frobulator.inf "Files to be renamed" "[ ${count_rename} ]"
 
-		display "${list_rename}"
+		list_display "${list_rename}"
 	fi
 
 	if [ "${count_copy}" -gt 0 ]
 	then
 		frobulator.add "Files to be copied" "[ ${count_copy} ]"
 
-		display "${list_copy}" "${color_added}"
+		list_display "${list_copy}" "${color_added}"
 	fi
 
 	if [ "${count_remove}" -gt 0 ]
 	then
 		frobulator.rem "Files to be removed" "[ ${count_remove} ]"
 
-		display "${list_remove}" "${color_removed}"
+		list_display "${list_remove}" "${color_removed}"
 	fi
 
 	if [ "${execute}" = false ]
@@ -802,7 +802,7 @@ then
 
 	# index again: renamed files now match
 
-	index_size "${to}" "${list_sizes_to}"
+	index_size_build "${to}" "${list_sizes_to}"
 
 	mirror_plan false
 
@@ -832,9 +832,9 @@ fi
 
 # index directories
 
-frobulator.background "${label_index}" "${hint_from}" -- index "${from}" "${list_from}"
+frobulator.background "${label_index}" "${hint_from}" -- index_build "${from}" "${list_from}"
 
-frobulator.background "${label_index}" "${hint_to}" -- index "${to}" "${list_to}"
+frobulator.background "${label_index}" "${hint_to}" -- index_build "${to}" "${list_to}"
 
 # determine changes
 
@@ -857,15 +857,15 @@ then
 	then
 		frobulator.add "Files to be added" "[ ${count_differential} ]"
 
-		display "${list_changes}" "${color_added}"
+		list_display "${list_changes}" "${color_added}"
 
 	elif [ "${operation}" = "${operation_remove}" ]
 	then
 		frobulator.rem "Files to be removed" "[ ${count_differential} ]"
 
-		display "${list_changes}" "${color_removed}"
+		list_display "${list_changes}" "${color_removed}"
 	else
-		display "${list_changes}"
+		list_display "${list_changes}"
 	fi
 else
 	if [ "${operation}" = "${operation_add}" ]

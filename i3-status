@@ -118,6 +118,7 @@ done
 label_prompt="STATUS BLOCKS"
 prompt="${label_prompt}${separator}"
 prefix_function_block="status_"
+suffix_function_block="_build"
 file_blocks_hidden="${directory_state}/status-hidden"
 marker_block_shown="${marker_circle_full}"
 marker_block_hidden="${marker_circle_empty}"
@@ -293,7 +294,7 @@ pattern_address_bluetooth="^([0-9A-F]{2}:){5}[0-9A-F]{2}$"
 pattern_connection_information="RSSI (-?[0-9]+)[[:space:]]+TX power (-?[0-9]+)[[:space:]]+maximum TX power (-?[0-9]+)"
 time_quality_bluetooth_read_seconds=""
 file_quality_bluetooth="${directory_runtime}/i3-status-bluetooth-quality"
-# one reused partial file, a reader ended before its move leaves at most this one behind (a name per process left dozens, 2026-12-20)
+# one reused partial file so a reader ended before its move leaves at most this one behind
 file_quality_bluetooth_partial="${file_quality_bluetooth}.partial"
 # process number of the running reader, shared by every bar in the runtime folder so their readers never overlap on the partial file
 file_quality_bluetooth_reader="${file_quality_bluetooth}.reader"
@@ -328,7 +329,7 @@ list_names_memory_node_available=(
 )
 
 # cpu package sensor labels picked per sensor device in this order, Package id N is the intel coretemp package and numbers the cpu
-# Tdie is the amd die reading and Tctl its fan control reading, offset on some models, devices with these labels are numbered in order
+# Tdie is the amd die reading and Tctl its fan control reading, offset on some models, devices with these labels numbered in order
 
 list_labels_sensor_cpu=(
 	"Package id"
@@ -525,7 +526,7 @@ memory_convert () {
 			(( index_step -- ))
 		done
 
-		# larger unit divides - smaller unit multiplies
+		# larger unit divides, smaller unit multiplies
 
 		if [ "${index_to}" -lt "${index_from}" ]
 		then
@@ -561,7 +562,7 @@ system_event_parse () {
 
 }
 
-status_date () {
+status_date_build () {
 
 	#date_current=$(date +"%F")
 	date_current=$(date +"${date_format}")
@@ -569,14 +570,14 @@ status_date () {
 	item_add "${date_current}"
 }
 
-status_time () {
+status_time_build () {
 
 	time_current=$(date +"${time_format}")
 
 	item_add "${time_current}"
 }
 
-status_host () {
+status_host_build () {
 
 	# use to show host and user, machine first
 
@@ -599,9 +600,9 @@ status_host () {
 
 }
 
-status_battery () {
+status_battery_build () {
 
-	# battery - system
+	# battery system values
 
 	# capacity_battery=$(system_event_parse capacity "${directory_battery}")
 	# battery_charge_counter=$(system_event_parse charge_counter /sys/class/power_supply/battery)
@@ -628,7 +629,7 @@ status_battery () {
 	# battery_voltage_average=$(system_event_parse voltage_avg /sys/class/power_supply/battery)
 	# battery_voltage_now=$(system_event_parse voltage_now /sys/class/power_supply/battery)
 
-	# battery - uevent
+	# battery uevent values
 
 	# battery_capacity_uevent=$(uevent_parse capacity /sys/class/power_supply/battery/uevent)
 	# battery_charge_counter_shadow_uevent=$(uevent_parse charge_counter_shadow /sys/class/power_supply/battery/uevent)
@@ -910,7 +911,7 @@ gpu_driver_read () {
 
 }
 
-status_temperature_gpu () {
+status_temperature_gpu_build () {
 
 	# use to show the temperature of every drm card in number order, from its hardware monitor or the adapter of its driver, cards without a reading left out
 
@@ -1091,7 +1092,7 @@ temperature_cpu_zones_list () {
 
 }
 
-status_temperature () {
+status_temperature_build () {
 
 	# use to show the package temperature of every cpu, with its cores when detailed, then every gpu card with a reading
 	# package sensors are found by label on every hardware monitor, without one the thermal zones whose type names the cpu stand in
@@ -1179,11 +1180,11 @@ status_temperature () {
 		fi
 	done
 
-	status_temperature_gpu
+	status_temperature_gpu_build
 
 }
 
-status_memory () {
+status_memory_build () {
 
 	# use to show system memory by numa node, then video memory by card
 	# nodes have no available figure, the system one is split by each node's free, file cache and reclaimable pages, one node keeps it whole
@@ -1380,7 +1381,7 @@ address_list () {
 
 }
 
-status_network () {
+status_network_build () {
 
 	# use to show the default route, then the joined wireless network
 
@@ -1504,7 +1505,7 @@ dots_percentage_format () {
 
 }
 
-status_devices () {
+status_devices_build () {
 
 	# use to show every peripheral battery the kernel reports with device scope, named by the first word of its model, capacity or level as dots
 
@@ -1578,7 +1579,7 @@ status_devices () {
 
 }
 
-status_volume () {
+status_volume_build () {
 
 	# use to show the output volume
 
@@ -1657,7 +1658,7 @@ network_wireless_format () {
 
 		if [ "${active}" = "${marker_active}" ]
 		then
-			bars_network="$(signal_bars "${signal}")"
+			bars_network="$(signal_bars_draw "${signal}")"
 
 			printf '%s' "${name_network} ${bars_network}"
 
@@ -1705,7 +1706,7 @@ window_title_split () {
 
 }
 
-status_window () {
+status_window_build () {
 
 	# use to show the focused window as its app and its title, nothing on an empty workspace
 
@@ -1782,7 +1783,7 @@ status_window () {
 
 }
 
-status_media () {
+status_media_build () {
 
 	# use to show the playing or paused track of the picked player
 
@@ -1907,7 +1908,7 @@ bluetooth_quality_refresh () {
 
 }
 
-bluetooth_quality_reader_running () {
+bluetooth_quality_reader_running_check () {
 
 	# use to tell whether the reader in the reader record still runs, started by this bar or another one in the runtime folder
 	# a process number taken over by another program or by this bar itself does not count
@@ -1952,7 +1953,7 @@ bluetooth_quality_reader_running () {
 
 }
 
-status_bluetooth () {
+status_bluetooth_build () {
 
 	# use to show connected devices with their link quality, read again in the background every interval_quality_bluetooth_seconds
 
@@ -1972,7 +1973,7 @@ status_bluetooth () {
 
 	if { [ -z "${time_quality_bluetooth_read_seconds}" ] ||
 	     (( SECONDS - time_quality_bluetooth_read_seconds >= interval_quality_bluetooth_seconds )); } &&
-	   ! bluetooth_quality_reader_running
+	   ! bluetooth_quality_reader_running_check
 	then
 		time_quality_bluetooth_read_seconds="${SECONDS}"
 
@@ -2004,7 +2005,7 @@ status_bluetooth () {
 
 			if [ -n "${percentage_quality}" ]
 			then
-				item_add "${name_device^^} $(signal_bars "${percentage_quality}")"
+				item_add "${name_device^^} $(signal_bars_draw "${percentage_quality}")"
 			else
 				item_add "${name_device^^}"
 			fi
@@ -2058,7 +2059,7 @@ block_draw () {
 
 	local text_block=""
 
-	"${prefix_function_block}${1}"
+	"${prefix_function_block}${1}${suffix_function_block}"
 
 	if [ -z "${text_block}" ]
 	then
@@ -2120,7 +2121,7 @@ block_toggle () {
 
 }
 
-block_known () {
+block_known_check () {
 
 	# use to test a block name against the registry
 
@@ -2273,7 +2274,7 @@ block_menu_show () {
 
 }
 
-status_feed () {
+status_feed_run () {
 
 	# use to print the status line
 
@@ -2334,7 +2335,7 @@ state_labels_shown=0
 # block and state check against the registry
 
 if [ "${option}" = "block" ] &&
-   { ! block_known "${name_block_requested}" ||
+   { ! block_known_check "${name_block_requested}" ||
      { [ "${state_block_requested}" != "${state_block_shown}" ] && [ "${state_block_requested}" != "${state_block_hidden}" ]; }; }
 then
 	echo
@@ -2366,5 +2367,5 @@ else
 	time_format_fallback="${time_format}"
 	date_format_fallback="${date_format}"
 
-	status_feed
+	status_feed_run
 fi

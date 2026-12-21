@@ -191,24 +191,24 @@ settings_write () {
 	# background and every frame one tone darker than the window background, low fades to the secondary colour and critical text turns red like urgent workspaces
 
 	printf "${format_section}" urgency_low
-	printf "${format_entry}"														\
-		background "$(printf "${format_text}" "${color_notification}")"				\
+	printf "${format_entry}"												\
+		background "$(printf "${format_text}" "${color_notification}")"		\
 		foreground "$(printf "${format_text}" "${color_secondary}")"		\
-		frame_color "$(printf "${format_text}" "${color_notification}")"		\
+		frame_color "$(printf "${format_text}" "${color_notification}")"	\
 		timeout "${seconds_low}"
 
 	printf "${format_section}" urgency_normal
-	printf "${format_entry}"														\
-		background "$(printf "${format_text}" "${color_notification}")"				\
-		foreground "$(printf "${format_text}" "${color_foreground}")"				\
-		frame_color "$(printf "${format_text}" "${color_notification}")"		\
+	printf "${format_entry}"												\
+		background "$(printf "${format_text}" "${color_notification}")"		\
+		foreground "$(printf "${format_text}" "${color_foreground}")"		\
+		frame_color "$(printf "${format_text}" "${color_notification}")"	\
 		timeout "${seconds_normal}"
 
 	printf "${format_section}" urgency_critical
-	printf "${format_entry}"											\
-		background "$(printf "${format_text}" "${color_notification}")"	\
-		foreground "$(printf "${format_text}" "${color_urgent}")"		\
-		frame_color "$(printf "${format_text}" "${color_notification}")"		\
+	printf "${format_entry}"												\
+		background "$(printf "${format_text}" "${color_notification}")"		\
+		foreground "$(printf "${format_text}" "${color_urgent}")"			\
+		frame_color "$(printf "${format_text}" "${color_notification}")"	\
 		timeout "${seconds_critical}"
 
 }
@@ -216,7 +216,7 @@ settings_write () {
 daemon_running_read () {
 
 	# use to print the id of the dunst of this user running with the i3 configuration, nothing otherwise
-	# found by its process and arguments, a kept id went stale once and every restart missed the running dunst (2026-12-20)
+	# found by process and arguments since a kept id once went stale and every restart missed the running dunst
 
 	local id_daemon
 	local arguments_daemon
@@ -254,7 +254,7 @@ daemon_running_end () {
 
 }
 
-history_rows () {
+history_rows_list () {
 
 	# use to list past notifications newest first
 
@@ -318,7 +318,7 @@ fi
 
 selection="$(
 	{
-		history_rows
+		history_rows_list
 		printf "${format_line}" "${label_last}" "${label_close}" "${label_actions}" "${label_toggle}"
 	} | menu_show
 )"

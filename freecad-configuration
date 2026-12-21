@@ -122,8 +122,8 @@ directory_printer="/media/internal/Printer/freecad"
 directory_configuration="${directory_printer}/configuration"
 directory_freecad="${HOME}/.config/FreeCAD"
 directory_macros="macros"
-file_conf_source="freecad.conf"
-file_conf_target="FreeCAD.conf"
+file_configuration_source="freecad.conf"
+file_configuration_target="FreeCAD.conf"
 
 directory_library=$(pip show "${name_package}" | grep "${keyword_location}" | cut --delimiter="${delimiter_field}" --fields="${field_location}")
 
@@ -162,7 +162,7 @@ then
 	do
 		frobulator.link "${directory_configuration}" "${directory_freecad}" "${configuration}"
 
-		frobulator.link "${directory_configuration}" "${directory_freecad}" "${file_conf_source}" "${file_conf_target}"
+		frobulator.link "${directory_configuration}" "${directory_freecad}" "${file_configuration_source}" "${file_configuration_target}"
 	done
 fi
 

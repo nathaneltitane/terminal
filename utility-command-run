@@ -106,6 +106,8 @@ intent_terminal_find () {
 	local directory_configuration="${XDG_CONFIG_HOME:-${HOME}/.config}"
 	local directory_data_default="${HOME}/.local/share"
 	local paths_data_default="/usr/local/share:/usr/share"
+	local directories_data="${XDG_DATA_DIRS:-${paths_data_default}}"
+	local directory_data="${XDG_DATA_HOME:-${directory_data_default}}"
 	local name_directory_applications="applications"
 	local file_kde="kdeglobals"
 	local file_xfce="xfce4/helpers.rc"
@@ -122,11 +124,11 @@ intent_terminal_find () {
 	local name_desktop_lxqt="LXQt"
 	local name_desktop_lxde="LXDE"
 	local pattern_categories="Categories=*TerminalEmulator*"
-	local prefix_exec="Exec="
+	local prefix_execute="Exec="
 	local pattern_desktop_file="*.desktop"
 	local depth_search="1"
 	local state_terminal
-	local directory_data
+	local directory_data_entry
 	local directory_applications
 	local file_desktop
 	local line_desktop
@@ -221,11 +223,11 @@ intent_terminal_find () {
 
 	# installed terminal entries
 
-	IFS="${separator_path}" read -r -a list_directories_data <<< "${XDG_DATA_DIRS:-${paths_data_default}}"
+	IFS="${separator_path}" read -r -a list_directories_data <<< "${directories_data}"
 
-	for directory_data in "${XDG_DATA_HOME:-${directory_data_default}}" "${list_directories_data[@]}"
+	for directory_data_entry in "${directory_data}" "${list_directories_data[@]}"
 	do
-		directory_applications="${directory_data}/${name_directory_applications}"
+		directory_applications="${directory_data_entry}/${name_directory_applications}"
 
 		if [ ! -d "${directory_applications}" ]
 		then
@@ -244,9 +246,9 @@ intent_terminal_find () {
 					state_terminal="true"
 				fi
 
-				if [ -z "${command_desktop}" ] && [[ "${line_desktop}" == ${prefix_exec}* ]]
+				if [ -z "${command_desktop}" ] && [[ "${line_desktop}" == ${prefix_execute}* ]]
 				then
-					command_desktop="${line_desktop#${prefix_exec}}"
+					command_desktop="${line_desktop#${prefix_execute}}"
 					command_desktop="${command_desktop%% *}"
 				fi
 			done < "${file_desktop}"
@@ -386,7 +388,7 @@ shift
 state_run_hold="true"
 state_run_interrupted="false"
 
-# Ctrl+C stops the function and keeps the window open - programs that handle it themselves carry on
+# Ctrl+C stops the function and keeps the window open, programs handling it themselves carry on
 
 trap ':' INT
 
@@ -401,7 +403,7 @@ then
 	status_function="${status_missing}"
 	state_function_found="false"
 else
-	# function in a subshell so Ctrl+C ends all of it - output to the terminal, its hold flag back through a spare descriptor
+	# function in a subshell so Ctrl+C ends all of it, output to the terminal, hold flag back through a spare descriptor
 
 	exec 4>&1
 
@@ -450,7 +452,7 @@ then
 
 	printf "${sequence_cursor_hide}"
 
-	# Ctrl+C closes like a key press, not as a crash
+	# Ctrl+C closes like a key press instead of a crash
 
 	trap 'printf "${sequence_cursor_show}"; exit "${status_closed}"' INT
 

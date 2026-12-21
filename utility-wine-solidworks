@@ -153,14 +153,20 @@ done
 
 # variables ────────────────────────────────────────────────────────────────────
 
-# everything solidworks lives under one folder - prefix / downloads / checkpoints
+# environment acquisition
 
-directory_solidworks="${HOME}/.local/share/solidworks"
+directory_home="${HOME}"
+name_user="${USER}"
+name_user_sudo="${SUDO_USER}"
+
+# solidworks prefix, downloads and checkpoints under one folder
+
+directory_solidworks="${directory_home}/.local/share/solidworks"
 directory_downloads="${directory_solidworks}/downloads"
 directory_checkpoints="${directory_solidworks}/checkpoints"
 
-file_winetricks="${HOME}/.local/bin/winetricks"
-directory_applications="${HOME}/.local/share/applications"
+file_winetricks="${directory_home}/.local/bin/winetricks"
+directory_applications="${directory_home}/.local/share/applications"
 
 file_desktop_entry="${directory_applications}/solidworks.desktop"
 
@@ -168,7 +174,7 @@ url_winetricks="${marker_hts}raw.githubusercontent.com/Winetricks/winetricks/mas
 url_wine_key="${marker_hts}dl.winehq.org/wine-builds/winehq.key"
 url_vba="${marker_hts}codeberg.org/cryinkfly/SolidWorks-on-Linux/raw/branch/main/files/builds/stable-branch/extensions/vba/vba7"
 
-# components from the cryinkfly SOLIDWORKS for Linux recipe - win10 set last
+# components from the cryinkfly SOLIDWORKS for Linux recipe with win10 set last
 
 list_verbs_winetricks=(
 	atmlib
@@ -228,12 +234,12 @@ fi
 
 # functions ────────────────────────────────────────────────────────────────────
 
-wine_user () {
+wine_user_run () {
 
-	# run a command as the desktop user - inside their session and the solidworks prefix
+	# command run as the desktop user inside their session and the solidworks prefix
 
 	local status=0
-	local name_user_wine="${SUDO_USER:-${USER}}"
+	local name_user_wine="${name_user_sudo:-${name_user}}"
 
 	local id_user_wine
 
@@ -261,6 +267,10 @@ system_detect () {
 
 	local status=0
 
+	local id_distribution
+	local list_ids_distribution_like
+	local name_distribution_pretty
+
 	if [ ! -f /etc/os-release ]
 	then
 		frobulator.err "Unsupported system - no os-release" "[ /etc/os-release ]"
@@ -270,41 +280,46 @@ system_detect () {
 
 	. /etc/os-release
 
+	# os-release fields into internal names
+
+	id_distribution="${ID}"
+	list_ids_distribution_like=" ${ID_LIKE} "
+	name_distribution_pretty="${PRETTY_NAME}"
 	codename_system="${UBUNTU_CODENAME:-${VERSION_CODENAME}}"
 
-	if [ "${ID}" = "ubuntu" ] || [[ " ${ID_LIKE} " = *" ubuntu "* ]]
+	if [ "${id_distribution}" = "ubuntu" ] || [[ "${list_ids_distribution_like}" = *" ubuntu "* ]]
 	then
 		family_system="ubuntu"
 
-	elif [ "${ID}" = "debian" ] || [[ " ${ID_LIKE} " = *" debian "* ]]
+	elif [ "${id_distribution}" = "debian" ] || [[ "${list_ids_distribution_like}" = *" debian "* ]]
 	then
 		family_system="debian"
 
-	elif [ "${ID}" = "fedora" ] || [[ " ${ID_LIKE} " = *" fedora "* ]]
+	elif [ "${id_distribution}" = "fedora" ] || [[ "${list_ids_distribution_like}" = *" fedora "* ]]
 	then
 		family_system="fedora"
 
-	elif [ "${ID}" = "arch" ] || [[ " ${ID_LIKE} " = *" arch "* ]]
+	elif [ "${id_distribution}" = "arch" ] || [[ "${list_ids_distribution_like}" = *" arch "* ]]
 	then
 		family_system="arch"
 
-	elif [[ "${ID}" = opensuse* ]] || [[ " ${ID_LIKE} " = *" suse "* ]]
+	elif [[ "${id_distribution}" = opensuse* ]] || [[ "${list_ids_distribution_like}" = *" suse "* ]]
 	then
 		family_system="opensuse"
 	else
-		frobulator.err "Unsupported system" "[ ${PRETTY_NAME} ]"
+		frobulator.err "Unsupported system" "[ ${name_distribution_pretty} ]"
 
 		return 1
 	fi
 
-	frobulator.inf "System" "[ ${PRETTY_NAME}${marker_spc}${marker_hnt}${marker_spc}${family_system} ]"
+	frobulator.inf "System" "[ ${name_distribution_pretty}${marker_spc}${marker_hnt}${marker_spc}${family_system} ]"
 
 	return "${status}"
 }
 
 system_wine_install () {
 
-	# wine and the tools winetricks needs - winehq staging on debian / ubuntu - distribution wine elsewhere
+	# wine and the tools winetricks needs, winehq staging on debian and ubuntu, distribution wine elsewhere
 
 	local status=0
 
@@ -315,7 +330,7 @@ system_wine_install () {
 
 	if [ "${family_system}" = "debian" ] || [ "${family_system}" = "ubuntu" ]
 	then
-		# winehq repository for this release - 200 if published
+		# winehq repository for this release, 200 when published
 
 		url_sources_wine="${marker_hts}dl.winehq.org/wine-builds/${family_system}/dists/${codename_system}/winehq-${codename_system}.sources"
 		status_sources_wine="$(curl --silent --location --output "${sink}" --write-out '%{http_code}' "${url_sources_wine}")"
@@ -377,7 +392,7 @@ system_wine_install () {
 
 winetricks_fetch () {
 
-	# latest winetricks - distribution versions lag behind
+	# latest winetricks since distribution versions lag behind
 
 	local status=0
 
@@ -392,7 +407,7 @@ winetricks_fetch () {
 
 prefix_create () {
 
-	# new 64-bit prefix - wine offers to install its matching mono and gecko
+	# new 64 bit prefix where wine offers its matching mono and gecko
 
 	local status=0
 
@@ -400,18 +415,18 @@ prefix_create () {
 
 	frobulator.fwd "Creating wine prefix" "[ ${prefix_wine} ]"
 
-	wine_user wineboot --init
+	wine_user_run wineboot --init
 
 	frobulator.fail "Unable to create the wine prefix" "[ ${prefix_wine} ]" || return
 
-	wine_user wineserver --wait
+	wine_user_run wineserver --wait
 
 	return "${status}"
 }
 
-prefix_components () {
+prefix_components_install () {
 
-	# windows components solidworks expects - one winetricks run each so a failure names its verb
+	# windows components solidworks expects, one winetricks run each so a failure names its verb
 
 	local status=0
 
@@ -421,19 +436,19 @@ prefix_components () {
 	do
 		frobulator.fwd "Installing component" "[ ${verb_winetricks} ]"
 
-		wine_user bash "${file_winetricks}" --unattended "${verb_winetricks}"
+		wine_user_run bash "${file_winetricks}" --unattended "${verb_winetricks}"
 
 		frobulator.fail "Component failure" "[ ${verb_winetricks} ]" || return
 	done
 
-	wine_user wineserver --wait
+	wine_user_run wineserver --wait
 
 	return "${status}"
 }
 
 vba_install () {
 
-	# visual basic for applications 7.1 - files copied into the prefix then patched
+	# visual basic for applications 7.1 files copied into the prefix then patched
 
 	local status=0
 	local directory_vba="${directory_downloads}/vba7.1"
@@ -448,28 +463,28 @@ vba_install () {
 
 	frobulator.ownership "${directory_solidworks}" > "${sink}"
 
-	wine_user unzip -q -o "${directory_downloads}/vba7.1.zip" -d "${directory_downloads}"
+	wine_user_run unzip -q -o "${directory_downloads}/vba7.1.zip" -d "${directory_downloads}"
 
 	frobulator.fail "Unable to extract VBA" "[ vba7.1.zip ]" || return
 
-	# program files / program files (x86) / windows folders go to drive c
+	# program files, program files x86 and windows folders go to drive c
 
-	wine_user cp -r "${directory_vba}"/Program*s "${directory_vba}"/Program*x86* "${directory_vba}"/windows "${prefix_wine}/drive_c/"
+	wine_user_run cp -r "${directory_vba}"/Program*s "${directory_vba}"/Program*x86* "${directory_vba}"/windows "${prefix_wine}/drive_c/"
 
 	frobulator.fail "Unable to copy VBA into the prefix" "[ drive_c ]" || return
 
-	wine_user wine msiexec /p "${directory_downloads}/vba71-kb2783832-x64.msp" REINSTALL=ALL REINSTALLMODE=omus /qn
+	wine_user_run wine msiexec /p "${directory_downloads}/vba71-kb2783832-x64.msp" REINSTALL=ALL REINSTALLMODE=omus /qn
 
 	frobulator.fail "Unable to apply the VBA patch" "[ kb2783832 ]" || return
 
-	wine_user wineserver --wait
+	wine_user_run wineserver --wait
 
 	return "${status}"
 }
 
 environment_setup () {
 
-	# each step recorded as a checkpoint - a rerun continues where it stopped
+	# each step recorded as a checkpoint so a rerun continues where it stopped
 
 	local status=0
 
@@ -479,7 +494,7 @@ environment_setup () {
 	frobulator.complete halt "${directory_checkpoints}" "system-wine" system_wine_install
 	frobulator.complete halt "${directory_checkpoints}" "winetricks" winetricks_fetch
 	frobulator.complete halt "${directory_checkpoints}" "prefix" prefix_create
-	frobulator.complete halt "${directory_checkpoints}" "components" prefix_components
+	frobulator.complete halt "${directory_checkpoints}" "components" prefix_components_install
 	frobulator.complete halt "${directory_checkpoints}" "vba" vba_install
 
 	return "${status}"
@@ -487,25 +502,25 @@ environment_setup () {
 
 solidworks_install () {
 
-	# the solidworks installation manager - follow its steps in the window
+	# solidworks installation manager steps followed in its window
 
 	local status=0
 
 	frobulator.inf "Launching SOLIDWORKS installer" "[ ${installer##*/} ]"
 	frobulator.nul "Keep the default installation folder so the launcher finds SOLIDWORKS."
 
-	wine_user wine "${installer}"
+	wine_user_run wine "${installer}"
 
 	frobulator.fail "SOLIDWORKS installer failure" "[ ${installer##*/} ]" || return
 
-	wine_user wineserver --wait
+	wine_user_run wineserver --wait
 
 	return "${status}"
 }
 
 launcher_create () {
 
-	# application menu entry - only once solidworks is installed
+	# application menu entry only once solidworks is installed
 
 	local status=0
 
@@ -550,14 +565,14 @@ solidworks_launch () {
 
 	frobulator.fwd "Launching" "[ SOLIDWORKS ]"
 
-	wine_user wine "${path_executable_solidworks_windows}" > "${sink}" 2>&1 &
+	wine_user_run wine "${path_executable_solidworks_windows}" > "${sink}" 2>&1 &
 
 	return "${status}"
 }
 
 prefix_reset () {
 
-	# prefix and checkpoints to the trash - downloads are kept
+	# prefix and checkpoints to the trash with downloads kept
 
 	local status=0
 
@@ -575,9 +590,9 @@ prefix_reset () {
 		return 0
 	fi
 
-	wine_user wineserver --kill > "${sink}" 2>&1
+	wine_user_run wineserver --kill > "${sink}" 2>&1
 
-	wine_user gio trash "${prefix_wine}" "${directory_checkpoints}"
+	wine_user_run gio trash "${prefix_wine}" "${directory_checkpoints}"
 
 	frobulator.fail "Unable to move the prefix to the trash" "[ ${prefix_wine} ]" || return
 

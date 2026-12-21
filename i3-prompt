@@ -242,8 +242,8 @@ input_open () {
 		terminal_prompt="${terminal}"
 	fi
 
-	title_options "${title_window}" "${terminal_prompt}"
-	execute_options "${terminal_prompt}"
+	options_title_set "${title_window}" "${terminal_prompt}"
+	options_execute_set "${terminal_prompt}"
 
 	# one private channel reused per user
 

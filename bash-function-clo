@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# loaded by "${HOME}"/.local/bin/bash-functions
+# loaded by bash-functions
 
 # clo ──────────────────────────────────────────────────────────────────────────
 
@@ -20,10 +20,10 @@ clo () {
 
 	local path_command
 	local name_command
-	local name_config
+	local name_configuration
 	local name_projects
-	local directory_config_default
-	local directory_config
+	local directory_configuration_default
+	local directory_configuration
 	local directory_projects
 
 	# command options
@@ -33,9 +33,10 @@ clo () {
 	local option_resume
 	local option_name
 
-	# remote control name - terminal type on this host
+	# remote control name from the terminal type on this host
 
 	local name_host
+	local connection_ssh
 	local type_ssh
 	local type_local
 	local type_terminal
@@ -70,11 +71,11 @@ clo () {
 	# values
 
 	name_command="claude"
-	name_config=".config"
+	name_configuration=".config"
 	name_projects="projects"
-	directory_config_default="${HOME}/${name_config}/${name_command}"
-	directory_config="${CLAUDE_CONFIG_DIR:-${directory_config_default}}"
-	directory_projects="${directory_config}/${name_projects}"
+	directory_configuration_default="${HOME}/${name_configuration}/${name_command}"
+	directory_configuration="${CLAUDE_CONFIG_DIR:-${directory_configuration_default}}"
+	directory_projects="${directory_configuration}/${name_projects}"
 
 	option_permissions="--dangerously-skip-permissions"
 	option_remote_control="--remote-control"
@@ -82,6 +83,7 @@ clo () {
 	option_name="--name"
 
 	name_host="${HOSTNAME}"
+	connection_ssh="${SSH_CONNECTION}"
 	type_ssh="ssh"
 	type_local="local"
 	type_terminal="${type_local}"
@@ -109,7 +111,7 @@ clo () {
 		"${format_search}"
 	)
 
-	export CLAUDE_CONFIG_DIR="${directory_config}"
+	export CLAUDE_CONFIG_DIR="${directory_configuration}"
 
 	# usage
 
@@ -135,7 +137,7 @@ clo () {
 
 	esac
 
-	# requirements - command installed and session history present
+	# command installed and session history present
 
 	path_command="$(command -v "${name_command}")"
 
@@ -171,16 +173,16 @@ clo () {
 
 	frobulator.scs "Session found."
 
-	# remote control name - ssh when reached over ssh, local otherwise
+	# remote control name ssh when reached over ssh, local otherwise
 
-	if [ -n "${SSH_CONNECTION}" ]
+	if [ -n "${connection_ssh}" ]
 	then
 		type_terminal="${type_ssh}"
 	fi
 
 	name_remote="${name_host} ${type_terminal}"
 
-	# running agents - interactive ones live in another terminal and only resume
+	# running agents, interactive ones live in another terminal and only resume
 
 	unset kind_agent
 	unset id_agent

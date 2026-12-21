@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# loaded by "${HOME}"/.local/bin/bash-functions
+# loaded by bash-functions
 
 # ada ──────────────────────────────────────────────────────────────────────────
 
@@ -84,7 +84,7 @@ function ada () {
 	then
 		clear
 
-		# interactive session ended - run closes its window without holding
+		# interactive session ended, run closes its window without holding
 
 		state_run_hold="false"
 	fi

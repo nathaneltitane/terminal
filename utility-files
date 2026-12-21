@@ -124,6 +124,10 @@ done
 
 # variables ────────────────────────────────────────────────────────────────────
 
+# environment acquisition
+
+directory_home="${HOME}"
+
 name_root="root"
 delimiter_passwd=":"
 field_passwd_home="6"
@@ -143,10 +147,10 @@ then
 
 	directory_home_root="$(getent passwd "${name_root}" | cut --delimiter="${delimiter_passwd}" --fields="${field_passwd_home}")"
 
-	list_homes=("${HOME}")
+	list_homes=("${directory_home}")
 
 	if [ -n "${directory_home_root}" ] &&
-	   [ "${directory_home_root}" != "${HOME}" ]
+	   [ "${directory_home_root}" != "${directory_home}" ]
 	then
 		list_homes+=("${directory_home_root}")
 	fi
@@ -162,13 +166,13 @@ then
 		.config/kuprc
 	)
 
-	for directory_home in "${list_homes[@]}"
+	for directory_home_entry in "${list_homes[@]}"
 	do
 		for name_link in "${list_links[@]}"
 		do
-			if [ -L "${directory_home}/${name_link}" ]
+			if [ -L "${directory_home_entry}/${name_link}" ]
 			then
-				frobulator.delete "${directory_home}" "${name_link}"
+				frobulator.delete "${directory_home_entry}" "${name_link}"
 			fi
 		done
 	done
@@ -216,13 +220,13 @@ do
 		do
 			if [ -e "${storage}"/"${item}" ]
 			then
-				frobulator.link "${storage}" "${HOME}" "${item}"
+				frobulator.link "${storage}" "${directory_home}" "${item}"
 			fi
 		done
 
 		# kde backup plans
 
-		frobulator.link "${storage}/${directory_git}/terminal" "${HOME}/.config" kde-backup-configuration kuprc
+		frobulator.link "${storage}/${directory_git}/terminal" "${directory_home}/.config" kde-backup-configuration kuprc
 	fi
 done
 

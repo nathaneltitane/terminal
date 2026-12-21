@@ -160,7 +160,7 @@ do
 		-k|--key)
 			option_key="true"
 
-			# optional key file - installed instead of typing the key
+			# optional key file installed instead of typing the key
 
 			if [ -n "${2}" ] && [[ "${2}" != "${prefix_option}"* ]]
 			then
@@ -273,6 +273,11 @@ done
 
 # variables ────────────────────────────────────────────────────────────────────
 
+# environment acquisition
+
+directory_home="${HOME}"
+type_terminal="${TERM}"
+
 url_api="https://api.openai.com/v1"
 
 name_application="chatty"
@@ -338,16 +343,16 @@ count_columns_default="80"
 package_curl="curl"
 package_jq="jq"
 
-directory_configuration="${HOME}/.config/${name_application}"
-directory_data="${HOME}/.local/share/${name_application}"
-directory_images="${HOME}/Pictures/${name_application}"
+directory_configuration="${directory_home}/.config/${name_application}"
+directory_data="${directory_home}/.local/share/${name_application}"
+directory_images="${directory_home}/Pictures/${name_application}"
 
 file_key="${directory_configuration}/${name_file_key}"
 file_history="${directory_data}/${name_file_history}"
 
 prompt_command="You are a command line expert. Answer with one working shell command for a Linux terminal and nothing else: no explanation, no code block, no quotes. Chain commands on one line when several are needed. The command must do the following:"
 
-# risky command fragments - a warning is shown before running a suggested command
+# risky command fragments warned about before a suggested command runs
 
 list_patterns_risky=(
 	"rm "
@@ -366,7 +371,7 @@ list_patterns_risky=(
 	":(){"
 )
 
-# settings - options first - environment - defaults last
+# settings from options first, then environment, defaults last
 
 model_chat="${model_chat:-${CHATTY_MODEL:-${model_chat_default}}}"
 model_image="${model_image:-${model_image_default}}"
@@ -375,7 +380,7 @@ count_tokens_maximum="${count_tokens_maximum:-${count_tokens_maximum_default}}"
 count_tokens_context="${count_tokens_context:-${count_tokens_context_default}}"
 option_multiline="${option_multiline:-false}"
 
-# conversation - json array of role and content messages - system prompt added per request
+# conversation as a json array of role and content messages, system prompt added per request
 
 json_messages="[]"
 
@@ -441,7 +446,7 @@ fi
 
 chatty_key_load () {
 
-	# api key - environment first - saved key file after
+	# api key from the environment first, saved key file after
 
 	key_api="${OPENAI_API_KEY:-${OPENAI_KEY}}"
 
@@ -453,8 +458,8 @@ chatty_key_load () {
 
 chatty_key_save () {
 
-	# api key installed from a file or typed masked - stored readable by the user only
-	# first line of the file - spaces and line endings removed
+	# api key installed from a file or typed masked, stored readable by the user only
+	# first file line with spaces and line endings removed
 
 	local text_key
 
@@ -493,19 +498,19 @@ chatty_key_save () {
 
 	chmod "${mode_key}" "${file_key}"
 
-	frobulator.scs "API key saved" "[ ${file_key/#${HOME}/${prefix_home}} ]"
+	frobulator.scs "API key saved" "[ ${file_key/#${directory_home}/${prefix_home}} ]"
 }
 
 chatty_request () {
 
-	# api call - method - endpoint - request body file or empty - response written to file_response
-	# ticker shown on an interactive terminal - silent in pipes
+	# api call with method, endpoint and request body file or empty, response written to file_response
+	# ticker on interactive terminals, silent in pipes
 
 	local method_request="${1}"
 	local endpoint_request="${2}"
 	local file_body="${3}"
 
-	# previous answer cleared - a failed transfer never reads a stale one
+	# previous answer cleared so a failed transfer never reads a stale one
 
 	: > "${file_response}"
 
@@ -531,12 +536,12 @@ chatty_request () {
 		"${command_request[@]}" 2> "${sink}"
 	fi
 
-	chatty_error
+	chatty_error_show
 }
 
-chatty_error () {
+chatty_error_show () {
 
-	# failed request - api error type and message shown - status 1
+	# api error type and message of a failed request shown with status 1
 
 	local type_error
 	local message_error
@@ -565,7 +570,7 @@ chatty_error () {
 
 chatty_message_add () {
 
-	# message appended to the conversation - role and content
+	# role and content message appended to the conversation
 
 	local role_message="${1}"
 	local text_message="${2}"
@@ -575,7 +580,7 @@ chatty_message_add () {
 
 chatty_context_trim () {
 
-	# oldest messages dropped while the conversation exceeds the context budget - about four characters per token
+	# oldest messages dropped while the conversation exceeds the context budget of about four characters per token
 
 	local count_characters
 	local count_tokens_estimated
@@ -596,9 +601,9 @@ chatty_context_trim () {
 	done
 }
 
-chatty_body_chat () {
+chatty_body_chat_build () {
 
-	# chat request body - system prompt first - optional settings only when given
+	# chat request body with the system prompt first and optional settings only when given
 
 	jq												\
 		--null-input								\
@@ -613,7 +618,7 @@ chatty_body_chat () {
 
 chatty_ask () {
 
-	# prompt sent with the conversation - answer kept in the conversation - text in text_answer
+	# prompt sent with the conversation, answer kept in it and in text_answer
 
 	local text_question="${1}"
 	local status_request
@@ -622,7 +627,7 @@ chatty_ask () {
 
 	chatty_context_trim
 
-	chatty_body_chat
+	chatty_body_chat_build
 
 	chatty_request "${method_post}" "${endpoint_chat}" "${file_body}"
 
@@ -655,7 +660,7 @@ chatty_ask () {
 
 chatty_print () {
 
-	# answer on the standard output - markdown rendered by glow on a terminal - wrapped to the terminal width otherwise
+	# answer on standard output rendered by glow on a terminal, wrapped to the terminal width otherwise
 
 	local text_print="${1}"
 
@@ -683,7 +688,7 @@ chatty_print () {
 
 chatty_history_write () {
 
-	# question and answer appended with a time stamp - readable by the user only
+	# question and answer appended with a time stamp readable by the user only
 
 	local text_question="${1}"
 	local text_answer="${2}"
@@ -697,9 +702,9 @@ chatty_history_write () {
 	( umask "${umask_private}" ; printf "${format_history}" "[ ${stamp_history}${marker_spc}${marker_hnt}${marker_spc}${model_chat} ]" "${prefix_question}${text_question}" "${text_answer}" >> "${file_history}" )
 }
 
-chatty_models () {
+chatty_models_list () {
 
-	# models available to the api key - one identifier per line - details of one model when given
+	# models available to the api key one per line, details of one model when given
 
 	local id_model="${1}"
 	local status_request
@@ -721,9 +726,9 @@ chatty_models () {
 	fi
 }
 
-chatty_image () {
+chatty_image_generate () {
 
-	# image generated from a description - saved as png - shown in kitty or opened on request
+	# image generated from a description, saved as png, shown in kitty or opened on request
 
 	local text_description="${1}"
 
@@ -758,7 +763,7 @@ chatty_image () {
 
 	file_image="${directory_images}/${name_application}-${stamp_image}${extension_image}"
 
-	# image models answer with base64 data - older ones with a link
+	# image models answer with base64 data, older ones with a link
 
 	data_image="$(jq --raw-output "${filter_image_data}" "${file_response}")"
 	url_image="$(jq --raw-output "${filter_image_url}" "${file_response}")"
@@ -776,13 +781,13 @@ chatty_image () {
 		return 1
 	fi
 
-	frobulator.scs "Image saved" "[ ${file_image/#${HOME}/${prefix_home}} ]"
+	frobulator.scs "Image saved" "[ ${file_image/#${directory_home}/${prefix_home}} ]"
 
 	printf "${format_line}" "${file_image}" >&3
 
 	path_kitty="$(command -v "${name_command_kitty}")"
 
-	if [ "${TERM}" = "${name_term_kitty}" ] && [ -n "${path_kitty}" ]
+	if [ "${type_terminal}" = "${name_term_kitty}" ] && [ -n "${path_kitty}" ]
 	then
 		"${path_kitty}" icat "${file_image}"
 
@@ -804,9 +809,9 @@ chatty_image () {
 	fi
 }
 
-chatty_command () {
+chatty_command_suggest () {
 
-	# shell command suggested for a task - shown - risky fragments flagged - run only once confirmed
+	# suggested shell command shown with risky fragments flagged, run only once confirmed
 
 	local text_task="${1}"
 
@@ -852,9 +857,9 @@ chatty_command () {
 	fi
 }
 
-chatty_input () {
+chatty_input_read () {
 
-	# next prompt from the terminal - one line - or several lines until ctrl + d in big prompt mode
+	# next terminal prompt as one line, or several lines until ctrl + d in big prompt mode
 
 	local status_read
 
@@ -910,7 +915,7 @@ then
 	exit 1
 fi
 
-# temporary files - request body and response - removed on exit
+# temporary request body and response files removed on exit
 
 file_body="$(mktemp)"
 file_response="$(mktemp)"
@@ -937,7 +942,7 @@ then
 	exit 1
 fi
 
-# system prompt - file content when a file is given
+# system prompt from file content when a file is given
 
 if [ -n "${text_system}" ] && [ -f "${text_system}" ]
 then
@@ -948,12 +953,12 @@ fi
 
 if [ "${option_list}" = "true" ]
 then
-	chatty_models
+	chatty_models_list
 
 	exit
 fi
 
-# prompt from option, file or pipe - one answer - no chat
+# prompt from option, file or pipe answered once without chat
 
 if [ -n "${file_prompt}" ]
 then
@@ -988,7 +993,7 @@ frobulator.msg "Type 'exit' or 'q' to quit - '${script} -h' lists the chat comma
 
 while true
 do
-	chatty_input
+	chatty_input_read
 
 	if [ -z "${text_input}" ]
 	then
@@ -1015,22 +1020,22 @@ do
 
 	elif [ "${text_input}" = "${keyword_models}" ]
 	then
-		chatty_models
+		chatty_models_list
 
 	elif [[ "${text_input}" == "${prefix_model}"* ]]
 	then
 		id_model="${text_input#"${prefix_model}"}"
 		id_model="${id_model//${pattern_space}/}"
 
-		chatty_models "${id_model}"
+		chatty_models_list "${id_model}"
 
 	elif [[ "${text_input}" == "${prefix_image}"* ]]
 	then
-		chatty_image "${text_input#"${prefix_image}"}"
+		chatty_image_generate "${text_input#"${prefix_image}"}"
 
 	elif [[ "${text_input}" == "${prefix_command}"* ]]
 	then
-		chatty_command "${text_input#"${prefix_command}"}"
+		chatty_command_suggest "${text_input#"${prefix_command}"}"
 
 	else
 		chatty_ask "${text_input}"

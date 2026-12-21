@@ -209,21 +209,27 @@ cat << 'MAIN' > "${file_writer}"
 
 # write conky #
 
+# environment acquisition
+
+directory_home="${directory_home}"
+name_user_login="${USER}"
+name_user_sudo="${SUDO_USER}"
+
 # user running the script
 
 name_user="$(id -u -n)"
 
 if [ "${name_user}" = "root" ]
 then
-	directory_home=/home/"${SUDO_USER:-$USER}"
+	directory_home_login=/home/"${name_user_sudo:-${name_user_login}}"
 else
-	directory_home=/home/"${USER}"
+	directory_home_login=/home/"${name_user_login}"
 fi
 
 text_unavailable="[ × ]"
 
-sed -i -e '/^TEXT$/q' "${HOME}"/.config/conky/conkyrc
-sed -i -e '$G' "${HOME}"/.config/conky/conkyrc
+sed -i -e '/^TEXT$/q' "${directory_home}"/.config/conky/conkyrc
+sed -i -e '$G' "${directory_home}"/.config/conky/conkyrc
 
 name_kernel=$(uname -s)
 name_machine=$(uname -m)
@@ -233,7 +239,7 @@ name_processor=$(uname -p)
 name_os=$(cat /etc/os-release | awk -F '=' '{if (NR==1) print $2}')
 version_os=$(cat /etc/os-release | awk -F '=' '{if (NR==4) print $2}')
 
-cat <<- FILE >> "${HOME}"/.config/conky/conkyrc
+cat <<- FILE >> "${directory_home}"/.config/conky/conkyrc
 SYSTEM\${alignr}[ $name_kernel ][ $name_host ]
 OS\${alignr}[ $name_os $version_os ][ $name_machine ]
 \${voffset -2}\${hr 1}
@@ -245,7 +251,7 @@ FILE
 
 for path_supply in /sys/class/power_supply/BAT[0-9]*
 do
-	cat <<- FILE >> "${HOME}"/.config/conky/conkyrc
+	cat <<- FILE >> "${directory_home}"/.config/conky/conkyrc
 	\${if_existing $path_supply/present 1}\\
 	BATTERY\${alignr}[ TECH ][ STATUS ][ % ]
 	\${voffset -2}\${hr 1}
@@ -256,7 +262,7 @@ do
 	FILE
 done
 
-cat <<- FILE >> "${HOME}"/.config/conky/conkyrc
+cat <<- FILE >> "${directory_home}"/.config/conky/conkyrc
 CPU\${alignr}[ CORE ][ FREQ ][ MODE ][ % ]
 \${voffset -2}\${hr 1}
 FILE
@@ -267,7 +273,7 @@ for (( index_core = 0 ; index_core < count_cpu ; index_core ++ ))
 do
 	number_core=$(( index_core + 1 ))
 
-	cat <<- FILE >> "${HOME}"/.config/conky/conkyrc
+	cat <<- FILE >> "${directory_home}"/.config/conky/conkyrc
 	CORE $index_core \${freq_g $number_core} \\
 	\${if_existing /sys/devices/system/cpu/cpu$index_core/cpufreq/scaling_governor powersave}◼◼◻◻◻◻◻◻◻◻\${endif}\\
 	\${if_existing /sys/devices/system/cpu/cpu$index_core/cpufreq/scaling_governor conservative}◼◼◼◼◻◻◻◻◻◻\${endif}\\
@@ -288,7 +294,7 @@ command_memory_free="free -h | awk 'NR==2{print \$4}'"
 command_memory_used="free -h | awk 'NR==2{print \$3}'"
 command_memory_total="free -h | awk 'NR==2{print \$2}'"
 
-cat <<- FILE >> "${HOME}"/.config/conky/conkyrc
+cat <<- FILE >> "${directory_home}"/.config/conky/conkyrc
 MEMORY\${alignr}[ % ]
 \${voffset -2}\${hr 1}
 CAPACITY\${alignr}\${memperc}
@@ -305,7 +311,7 @@ FILE
 
 for (( index_process = 1 ; index_process <= 4 ; index_process ++ ))
 do
-	cat <<- FILE >> "${HOME}"/.config/conky/conkyrc
+	cat <<- FILE >> "${directory_home}"/.config/conky/conkyrc
 	\${top name $index_process}\${goto 120}\${top cpu $index_process}\${alignr}\${top mem $index_process}
 	FILE
 done
@@ -314,7 +320,7 @@ list_files_sensor=(/sys/class/hwmon/hwmon[0-9]*/temp*)
 
 if [[ -e "$list_files_sensor" ]]
 then
-	cat <<- FILE >> "${HOME}"/.config/conky/conkyrc
+	cat <<- FILE >> "${directory_home}"/.config/conky/conkyrc
 	\${voffset -2}\${hr 1}
 	TEMPERATURE\${alignr}[ T° ][ MAX ][ °C ]
 	\${voffset -2}\${hr 1}
@@ -342,23 +348,23 @@ then
 
 		if [[ -e ${path_input%_input}_max ]]
 		then
-			path_max="${path_input%_input}_max"
+			path_maximum="${path_input%_input}_max"
 		elif [[ -e ${path_input%_input}_crit ]]
 		then
-			path_max="${path_input%_input}_crit"
+			path_maximum="${path_input%_input}_crit"
 		else
-			path_max="$text_unavailable"
+			path_maximum="$text_unavailable"
 		fi
 
 		name_label="${path_label##*/}"
-		name_max="${path_max##*/}"
+		name_maximum="${path_maximum##*/}"
 
 		name_hwmon_display=$(echo "$name_hwmon" | sed 's/.$/ &/')
 		name_probe_display=$(echo "$name_probe" | sed 's/_.*//' | sed 's/.$/ &/')
 
-		cat <<- FILE >> "${HOME}"/.config/conky/conkyrc
+		cat <<- FILE >> "${directory_home}"/.config/conky/conkyrc
 		\${if_existing ${path_hwmon}}\\
-		\${if_existing $path_probe}\${exec cat $path_label | sed 's/[^_-]*/\U&/g;s/_/ /g'}\${else}\${endif}\${goto 140}\${$name_hwmon_display $name_probe_display}\${alignr}\${if_existing $path_max}\${exec cat $path_max | sed 's/...$//'}\${else}$text_unavailable\${endif}\${endif}
+		\${if_existing $path_probe}\${exec cat $path_label | sed 's/[^_-]*/\U&/g;s/_/ /g'}\${else}\${endif}\${goto 140}\${$name_hwmon_display $name_probe_display}\${alignr}\${if_existing $path_maximum}\${exec cat $path_maximum | sed 's/...$//'}\${else}$text_unavailable\${endif}\${endif}
 		FILE
 	done
 fi
@@ -367,7 +373,7 @@ list_files_sensor=(/sys/class/hwmon/hwmon[0-9]*/fan*)
 
 if [[ -e "$list_files_sensor" ]]
 then
-	cat <<- FILE >> "${HOME}"/.config/conky/conkyrc
+	cat <<- FILE >> "${directory_home}"/.config/conky/conkyrc
 	\${voffset -2}\${hr 1}
 	FAN\${alignr}[ RPM ]
 	\${voffset -2}\${hr 1}
@@ -398,14 +404,14 @@ then
 		name_hwmon_display=$(echo "$name_hwmon" | sed 's/.$/ &/')
 		name_probe_display=$(echo "$name_probe" | sed 's/_.*//' | sed 's/.$/ &/')
 
-		cat <<- FILE >> "${HOME}"/.config/conky/conkyrc
+		cat <<- FILE >> "${directory_home}"/.config/conky/conkyrc
 		\${if_existing ${path_hwmon}}\\
 		\${if_existing $path_probe}\${exec cat $path_label | sed 's/[^_-]*/\U&/g;s/_/ /g'}\${else}\${endif}\${alignr}\${$name_hwmon_display $name_probe_display}\${alignr}\${else}$text_unavailable\${endif}
 		FILE
 	done
 fi
 
-cat <<- FILE >> "${HOME}"/.config/conky/conkyrc
+cat <<- FILE >> "${directory_home}"/.config/conky/conkyrc
 \${voffset -2}\${hr 1}
 DRIVES\${alignr}[ USED ][ TOTAL ][ G ]
 \${voffset -2}\${hr 1}
@@ -426,7 +432,7 @@ do
 	then
 		: # pass
 	else
-		cat <<- FILE >> "${HOME}"/.config/conky/conkyrc
+		cat <<- FILE >> "${directory_home}"/.config/conky/conkyrc
 		\${if_mounted $path_mount}\\
 		[ $name_block ] $label_device\${goto 135}\${exec $command_used}\${alignr}\${exec $command_size}
 		\${fs_bar 2 $path_mount}\${endif}
@@ -462,7 +468,7 @@ else
 	interface_ethernet="$interface_virtual"
 fi
 
-cat <<- FILE >> "${HOME}"/.config/conky/conkyrc
+cat <<- FILE >> "${directory_home}"/.config/conky/conkyrc
 NETWORK\${alignr}[ IP ][ IFACE ]\\
 \${if_up $interface_wireless}\\
 \${alignr}[ $interface_wireless ]\${endif}\\

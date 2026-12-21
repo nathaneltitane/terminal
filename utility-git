@@ -124,6 +124,11 @@ done
 
 # variables ────────────────────────────────────────────────────────────────────
 
+# environment acquisition
+
+directory_home="${HOME}"
+name_user="${USER}"
+
 name_root="root"
 delimiter_passwd=":"
 field_passwd_home="6"
@@ -144,10 +149,10 @@ then
 
 	directory_home_root="$(getent passwd "${name_root}" | cut --delimiter="${delimiter_passwd}" --fields="${field_passwd_home}")"
 
-	list_homes=("${HOME}")
+	list_homes=("${directory_home}")
 
 	if [ -n "${directory_home_root}" ] &&
-	   [ "${directory_home_root}" != "${HOME}" ]
+	   [ "${directory_home_root}" != "${directory_home}" ]
 	then
 		list_homes+=("${directory_home_root}")
 	fi
@@ -159,13 +164,13 @@ then
 		.git-credentials
 	)
 
-	for directory_home in "${list_homes[@]}"
+	for directory_home_entry in "${list_homes[@]}"
 	do
 		for name_link in "${list_links[@]}"
 		do
-			if [ -L "${directory_home}/${name_link}" ]
+			if [ -L "${directory_home_entry}/${name_link}" ]
 			then
-				frobulator.delete "${directory_home}" "${name_link}"
+				frobulator.delete "${directory_home_entry}" "${name_link}"
 			fi
 		done
 	done
@@ -204,12 +209,12 @@ for storage in ${list_storage[@]}
 do
 	if [ -d "${storage}" ]
 	then
-		frobulator.link "${storage}/${directory_git}" "${HOME}" git-configuration .gitconfig
+		frobulator.link "${storage}/${directory_git}" "${directory_home}" git-configuration .gitconfig
 
-		chown "${USER}":"${USER}" "${storage}/${directory_git}/git-configuration"
+		chown "${name_user}":"${name_user}" "${storage}/${directory_git}/git-configuration"
 
-		frobulator.link "${storage}/${directory_git}" "${HOME}" git-credentials   .git-credentials
+		frobulator.link "${storage}/${directory_git}" "${directory_home}" git-credentials   .git-credentials
 
-		chown "${USER}":"${USER}" "${storage}/${directory_git}/git-credentials"
+		chown "${name_user}":"${name_user}" "${storage}/${directory_git}/git-credentials"
 	fi
 done

@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# loaded by "${HOME}"/.local/bin/bash-functions
+# loaded by bash-functions
 
 # adb-set-environment ──────────────────────────────────────────────────────────
 
@@ -15,7 +15,7 @@ adb_set_environment () {
 	local file_socket="${directory_adb}/adb_server_socket"
 	local command_adb
 
-	# 'adb' path - empty if not installed
+	# adb path, empty when not installed
 
 	command_adb="$(command -v "${name_command}")"
 

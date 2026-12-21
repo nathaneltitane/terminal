@@ -268,7 +268,7 @@ name_normalize () {
 	echo "${name_target}"
 }
 
-path_unique () {
+path_unique_find () {
 
 	local path_source="${1}"
 	local path_target="${2}"
@@ -323,7 +323,7 @@ list=()
 
 # configuration ────────────────────────────────────────────────────────────────
 
-# current locale character encoding - e.g. UTF-8
+# current locale character encoding such as UTF-8
 
 name_charmap_locale="$(locale charmap 2> "${sink}")"
 
@@ -353,7 +353,7 @@ do
 		continue
 	fi
 
-	path_target="$(path_unique "${path_source}" "${path_target}")"
+	path_target="$(path_unique_find "${path_source}" "${path_target}")"
 
 	frobulator.inf "Renaming" "[ ${name_source} ]"
 	frobulator.inf "To" "[ ${path_target##*/} ]"

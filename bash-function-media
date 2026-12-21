@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# loaded by "${HOME}"/.local/bin/bash-functions
+# loaded by bash-functions
 
 # media ────────────────────────────────────────────────────────────────────────
 
@@ -9,7 +9,10 @@ media () {
 	local type_media="${1}"
 	local source_media="${2}"
 	local directory_output="${3}"
-	local directory_binary="${HOME}/.local/bin"
+	local directory_home="${HOME}"
+	local display_x11="${DISPLAY}"
+	local display_wayland="${WAYLAND_DISPLAY}"
+	local directory_binary="${directory_home}/.local/bin"
 	local directory_origin="${PWD}"
 
 	local type_audio="audio"
@@ -187,7 +190,7 @@ media () {
 
 	if [ ! -f "${file_solver}" ]
 	then
-		# deno build matching this processor - x86_64 or aarch64
+		# deno build matching this processor, x86_64 or aarch64
 
 		architecture_machine="$(uname -m)"
 
@@ -225,8 +228,8 @@ media () {
 		list_options_type+=( --audio-format "${extension_media}" )
 		list_options_type+=( --audio-quality "${quality_audio}" )
 
-		# cover art - video thumbnail embedded in the file - converted to jpg for mp3 tags
-		# cropped to a centred square - the shorter side kept - album art without the 16:9 bars
+		# video thumbnail embedded as cover art, converted to jpg for mp3 tags
+		# cropped to a centred square on the shorter side for album art without the 16:9 bars
 
 		list_options_type+=( --embed-thumbnail )
 		list_options_type+=( --convert-thumbnails "${format_thumbnail}" )
@@ -247,8 +250,8 @@ media () {
 		list_options_url+=( --batch-file )
 	fi
 
-	# browser cookies - not for soundcloud
-	# desktop default browser - else the first browser profile on disk - else none
+	# browser cookies except for soundcloud
+	# desktop default browser, else the first browser profile on disk, else none
 
 	if [ "${source_media#*"${host_excluded}"}" = "${source_media}" ]
 	then
@@ -291,7 +294,7 @@ media () {
 			name_browser=""
 		fi
 
-		# no desktop session - browser profiles on disk
+		# browser profiles on disk without a desktop session
 
 		if [ -z "${name_browser}" ]
 		then
@@ -311,14 +314,14 @@ media () {
 			done
 		fi
 
-		# chromium based browsers - cookie key kept in the desktop keyring - kde wallet or secret service
-		# keyring found over the session bus - named for yt-dlp - works over ssh where the desktop is not detected
-		# kde wallet 6 then 5 - then the secret service - gnome keyring, keepassxc and others
-		# a locked keyring is opened at desktop login - not from a terminal - nothing found: yt-dlp detects on its own
+		# chromium based browsers keep the cookie key in the desktop keyring, kde wallet or secret service
+		# keyring found over the session bus and named for yt-dlp, works over ssh where the desktop is not detected
+		# kde wallet 6 then 5, then the secret service of gnome keyring, keepassxc and others
+		# locked keyrings open at desktop login and not from a terminal, yt-dlp detects on its own when none is found
 
 		if [[ "${name_browser}" =~ ${pattern_chromium_based} ]]
 		then
-			# exported for this function only - the shell keeps its own values
+			# exported for this function only while the shell keeps its own values
 
 			id_user="$(id -u)"
 
@@ -337,7 +340,7 @@ media () {
 
 					if [ -n "${output_keyring}" ]
 					then
-						# reply line: string "kdewallet"
+						# reply line string kdewallet
 
 						name_wallet="${output_keyring##*"${prefix_reply_string}"}"
 						name_wallet="${name_wallet%"${character_quote}"*}"
@@ -375,9 +378,9 @@ media () {
 			then
 				name_browser="${name_browser}${separator_keyring}${name_keyring}"
 
-				# kwallet-query is a qt program - it aborts without a display - ssh sessions have none
+				# kwallet-query is a qt program aborting without a display, which ssh sessions lack
 
-				if [[ "${name_keyring}" == ${pattern_kwallet} ]] && [ -z "${DISPLAY}" ] && [ -z "${WAYLAND_DISPLAY}" ]
+				if [[ "${name_keyring}" == ${pattern_kwallet} ]] && [ -z "${display_x11}" ] && [ -z "${display_wayland}" ]
 				then
 					local -x QT_QPA_PLATFORM="${platform_offscreen}"
 				fi
@@ -402,25 +405,25 @@ media () {
 
 	duration_sleep=$(( RANDOM % count_sleep_range + count_sleep_minimum ))
 
-	# download in the background - no job notices - progress ticker until it ends
-	# warnings hidden - cookie decryption and the like - the ticker stays on one line
+	# download in the background without job notices, progress ticker until it ends
+	# warnings such as cookie decryption hidden so the ticker stays on one line
 
-	frobulator.background download --								\
-		"${file_downloader}"										\
-			--remote-components		"${remote_components}"			\
+	frobulator.background download --									\
+		"${file_downloader}"											\
+			--remote-components		"${remote_components}"				\
 			--js-runtimes			"${runtime_prefix}${file_solver}"	\
-			--ffmpeg-location		"${file_ffmpeg}"				\
-			--quiet													\
-			--no-warnings											\
-			--no-update												\
-			--ignore-errors											\
-			--no-overwrites											\
-			--sleep-requests		"${duration_sleep}"				\
-			--yes-playlist											\
-			--format				"${format_download}"			\
-			"${list_options_site[@]}"								\
-			"${list_options_type[@]}"								\
-			"${list_options_url[@]}"								\
+			--ffmpeg-location		"${file_ffmpeg}"					\
+			--quiet														\
+			--no-warnings												\
+			--no-update													\
+			--ignore-errors												\
+			--no-overwrites												\
+			--sleep-requests		"${duration_sleep}"					\
+			--yes-playlist												\
+			--format				"${format_download}"				\
+			"${list_options_site[@]}"									\
+			"${list_options_type[@]}"									\
+			"${list_options_url[@]}"									\
 			"${source_media}"
 
 	# downloaded files in output folder only

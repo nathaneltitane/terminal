@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# loaded by "${HOME}"/.local/bin/bash-functions
+# loaded by bash-functions
 
 # list ─────────────────────────────────────────────────────────────────────────
 
@@ -43,7 +43,7 @@ list () {
 		--group-directories-first	\
 						"${directory}"
 
-	# whole tree in one pass - one letter per entry - listed directory itself excluded
+	# whole tree in one pass with one letter per entry, listed directory itself excluded
 
 	text_types="$(find "${directory}" -mindepth 1 \( -type d -printf "${letter_directory}" \) -o \( -type f -printf "${letter_file}" \))"
 

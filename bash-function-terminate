@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# loaded by "${HOME}"/.local/bin/bash-functions
+# loaded by bash-functions
 
 # terminate ────────────────────────────────────────────────────────────────────
 
@@ -13,7 +13,7 @@ terminate () {
 
 	name_process="${1}"
 
-	# 'pgrep' and 'pkill' paths - empty if not installed
+	# pgrep and pkill paths, empty when not installed
 
 	command_pgrep="$(command -v pgrep)"
 	command_pkill="$(command -v pkill)"
@@ -21,7 +21,7 @@ terminate () {
 	if [ -n "${command_pgrep}" ] &&
 	   [ -n "${command_pkill}" ]
 	then
-		# process ids still matching the name - empty once all are gone
+		# process ids still matching the name, empty once all are gone
 
 		ids_process="$(pgrep -f "${name_process}")"
 

@@ -236,8 +236,7 @@ fi
 
 # inotify watch limit
 
-# raises the per-user watch limit so recursive monitoring of large trees
-# does not silently fail past the default (typically far too low)
+# per user watch limit raised for recursive monitoring of large trees above the low default
 
 count_watches_current=$(cat "${file_watches_current}")
 
@@ -254,7 +253,7 @@ fi
 
 # mirror
 
-synchronize () {
+directories_synchronize () {
 
 	local status_lock
 
@@ -292,14 +291,14 @@ synchronize () {
 
 # initial mirror, then event-driven for source changes, periodic as a fallback
 
-synchronize
+directories_synchronize
 
 (
 	while [ "${state_running}" = "true" ]
 	do
 		sleep "${interval_periodic}"
 
-		synchronize
+		directories_synchronize
 	done
 ) &
 
@@ -324,5 +323,5 @@ do
 		fi
 	done
 
-	synchronize
+	directories_synchronize
 done

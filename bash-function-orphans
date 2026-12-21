@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# loaded by "${HOME}"/.local/bin/bash-functions
+# loaded by bash-functions
 
 # orphans ──────────────────────────────────────────────────────────────────────
 
@@ -9,7 +9,7 @@ orphans () {
 	local directory_processes
 	local directory_cgroups
 	local directory_sessions
-	local name_stat
+	local name_statistics
 	local name_comm
 	local name_task
 	local name_children
@@ -45,7 +45,7 @@ orphans () {
 	local format_header
 	local format_line
 	local format_age
-	local label_pid
+	local label_id_process
 	local label_age
 	local label_load
 	local label_reason
@@ -58,9 +58,9 @@ orphans () {
 	local line_uptime
 	local path_process
 	local id_process
-	local line_stat
+	local line_statistics
 	local name_process
-	local list_stat
+	local list_statistics
 	local list_command
 	local id_parent
 	local ticks_used
@@ -91,7 +91,7 @@ orphans () {
 	directory_processes="/proc"
 	directory_cgroups="/sys/fs/cgroup"
 	directory_sessions="/run/systemd/sessions"
-	name_stat="stat"
+	name_statistics="stat"
 	name_comm="comm"
 	name_task="task"
 	name_children="children"
@@ -127,7 +127,7 @@ orphans () {
 	format_header='%-9s%-12s%-7s%-17s%s\n'
 	format_line='%-9s%-12s%-7s%-17s%s\n'
 	format_age='%d-%02d:%02d'
-	label_pid="PID"
+	label_id_process="PID"
 	label_age="AGE"
 	label_load="CPU"
 	label_reason="REASON"
@@ -167,7 +167,7 @@ orphans () {
 
 	esac
 
-	# current user and its user manager - orphans are adopted by one of them or by init
+	# current user and its user manager, orphans are adopted by one of them or by init
 
 	id_user="${UID}"
 
@@ -196,13 +196,13 @@ orphans () {
 
 	echo
 
-	printf "${format_header}" "${label_pid}" "${label_age}" "${label_load}" "${label_reason}" "${label_command}"
+	printf "${format_header}" "${label_id_process}" "${label_age}" "${label_load}" "${label_reason}" "${label_command}"
 
 	for path_process in "${directory_processes}"/[0-9]*
 	do
 		id_process="${path_process##*/}"
 
-		# owner - only this user's processes
+		# only processes owned by this user
 
 		unset -v id_owner
 
@@ -222,15 +222,15 @@ orphans () {
 			continue
 		fi
 
-		# parent and times - fields after the command name in brackets
+		# parent and times from the fields after the bracketed command name
 
-		read -r line_stat 2> "${sink}" < "${path_process}/${name_stat}"
+		read -r line_statistics 2> "${sink}" < "${path_process}/${name_statistics}"
 
-		read -r -a list_stat <<< "${line_stat##*) }"
+		read -r -a list_statistics <<< "${line_statistics##*) }"
 
-		id_parent="${list_stat[1]}"
-		ticks_used=$(( list_stat[11] + list_stat[12] ))
-		ticks_started="${list_stat[19]}"
+		id_parent="${list_statistics[1]}"
+		ticks_used=$(( list_statistics[11] + list_statistics[12] ))
+		ticks_started="${list_statistics[19]}"
 
 		if [ "${id_parent}" != "1" ] &&
 		   [ "${id_parent}" != "${id_manager}" ]
@@ -238,7 +238,7 @@ orphans () {
 			continue
 		fi
 
-		# scope - services are managed and never orphans
+		# services are managed by their scope and never orphans
 
 		read -r line_cgroup 2> "${sink}" < "${path_process}/${name_cgroup}"
 
@@ -252,7 +252,7 @@ orphans () {
 
 		unset -v reason
 
-		# terminal gone - descriptors left on a deleted terminal
+		# terminal gone with descriptors left on a deleted terminal
 
 		for path_descriptor in "${path_process}/${name_descriptors}"/*
 		do
@@ -268,7 +268,7 @@ orphans () {
 
 		done
 
-		# session closing - its login ended and only this process holds it
+		# session closing with its login ended and only this process holding it
 
 		if [ -z "${reason}" ] &&
 		   [[ "${name_scope}" =~ ${pattern_session} ]]
@@ -289,7 +289,7 @@ orphans () {
 
 		fi
 
-		# window closed - no konsole left in its konsole scope
+		# window closed with no konsole left in its konsole scope
 
 		if [ -z "${reason}" ] &&
 		   [[ "${name_scope}" == "${prefix_konsole}"* ]]
@@ -346,7 +346,7 @@ orphans () {
 
 		if [ "${state_kill}" = "1" ]
 		then
-			# children first, then the orphan - by process number
+			# children first, then the orphan, by process number
 
 			mapfile -t list_children 2> "${sink}" < "${path_process}/${name_task}/${id_process}/${name_children}"
 

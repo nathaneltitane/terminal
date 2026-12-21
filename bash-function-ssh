@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# loaded by "${HOME}"/.local/bin/bash-functions
+# loaded by bash-functions
 
 # ssh ──────────────────────────────────────────────────────────────────────────
 
@@ -26,7 +26,7 @@ ssh () {
 	local count_position="0"
 	local count_remaining="0"
 
-	# destination - first argument that is neither an option nor an option value
+	# destination as the first argument that is neither an option nor an option value
 
 	for argument_ssh in "${@}"
 	do
@@ -42,7 +42,7 @@ ssh () {
 		argument_previous="${argument_ssh}"
 	done
 
-	# no destination - options only - plain ssh
+	# plain ssh with options only and no destination
 
 	if [ -z "${host_destination}" ]
 	then
@@ -51,13 +51,13 @@ ssh () {
 		return "${?}"
 	fi
 
-	# arguments after the destination - a remote command - no interactive session
+	# arguments after the destination form a remote command without interactive session
 
 	count_remaining=$(( ${#} - count_position ))
 
-	# key host - an identity file ssh would offer exists - key login - no prompt
+	# key host when an identity file ssh would offer exists, key login without prompt
 
-	# session started after the loop - inside it stdin would be the ssh -G output
+	# session started after the loop since inside it stdin would be the ssh -G output
 
 	while read -r name_option file_identity
 	do
@@ -82,7 +82,7 @@ ssh () {
 		return "${status_ssh}"
 	fi
 
-	# password prompt colors: destination in yellow - then back to normal
+	# password prompt with the destination in yellow, then back to normal
 
 	color_destination="$(tput setaf "${color_index_destination}")"
 	color_reset="$(tput sgr "${color_index_reset}")"
@@ -93,7 +93,7 @@ ssh () {
 
 	echo
 
-	# empty password - plain ssh - key login and its own prompts
+	# empty password falls back to plain ssh with key login and its own prompts
 
 	if [ -z "${password_ssh}" ]
 	then
@@ -106,8 +106,8 @@ ssh () {
 		return "${status_ssh}"
 	fi
 
-	# password passed through the environment - not shown in the process list
-	# new host keys accepted - changed host keys still refused
+	# password passed through the environment and hidden from the process list
+	# new host keys accepted, changed host keys still refused
 
 	SSHPASS="${password_ssh}"			\
 		sshpass -e						\
@@ -119,7 +119,7 @@ ssh () {
 
 	unset password_ssh
 
-	# sshpass and ssh failures reported - other codes belong to the remote command
+	# sshpass and ssh failures reported, other codes belong to the remote command
 
 	if [ "${status_ssh}" -eq 5 ]
 	then

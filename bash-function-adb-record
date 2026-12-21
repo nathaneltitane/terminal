@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# loaded by "${HOME}"/.local/bin/bash-functions
+# loaded by bash-functions
 
 # adb-record ───────────────────────────────────────────────────────────────────
 
@@ -29,13 +29,13 @@ adb_record () {
 
 	adb_set_environment
 
-	# recording file - timestamped - recorded on the device then pulled here
+	# timestamped recording file recorded on the device then pulled here
 
 	date_recording="$(date "${format_date}")"
 
 	file_recording="${prefix_recording}${date_recording}${extension_recording}"
 
-	# recording started in the background - no job notices - stopped on enter
+	# recording started in the background without job notices, stopped on enter
 
 	frobulator.background -- adb shell screenrecord "${directory_device}/${file_recording}"
 

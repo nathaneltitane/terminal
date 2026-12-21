@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# loaded by "${HOME}"/.local/bin/bash-functions
+# loaded by bash-functions
 
 # icons ────────────────────────────────────────────────────────────────────────
 
@@ -8,6 +8,7 @@ icons_process_stop () {
 
 	# use to stop processes until none are left
 
+	local name_user="${USER}"
 	local option_match
 	local pattern_process
 	local ids_process
@@ -15,7 +16,7 @@ icons_process_stop () {
 	option_match="${1}"
 	pattern_process="${2}"
 
-	ids_process="$(pgrep "${option_match}" -u "${USER}" "${pattern_process}")"
+	ids_process="$(pgrep "${option_match}" -u "${name_user}" "${pattern_process}")"
 
 	if [ -n "${ids_process}" ]
 	then
@@ -24,9 +25,9 @@ icons_process_stop () {
 
 	while [ -n "${ids_process}" ]
 	do
-		pkill "${option_match}" -u "${USER}" "${pattern_process}"
+		pkill "${option_match}" -u "${name_user}" "${pattern_process}"
 
-		ids_process="$(pgrep "${option_match}" -u "${USER}" "${pattern_process}")"
+		ids_process="$(pgrep "${option_match}" -u "${name_user}" "${pattern_process}")"
 	done
 
 }
@@ -35,6 +36,9 @@ icons () {
 
 	# use to reset icon and thumbnail caches
 
+	local directory_home="${HOME}"
+	local directory_prefix="${PREFIX}"
+	local name_user="${USER}"
 	local file_index
 	local directory_cache
 	local directory_thumbnails
@@ -67,7 +71,7 @@ icons () {
 	local -a list_caches
 
 	file_index="index.theme"
-	directory_cache="${XDG_CACHE_HOME:-${HOME}/.cache}"
+	directory_cache="${XDG_CACHE_HOME:-${directory_home}/.cache}"
 	directory_thumbnails="${directory_cache}/thumbnails"
 	pattern_icons="icon-cache.kcache"
 	pattern_services="ksycoca*"
@@ -80,9 +84,9 @@ icons () {
 	option_full_line="-f"
 
 	list_directories_icons=(
-		"${HOME}/.icons"
-		"${HOME}/.local/share/icons"
-		"${PREFIX}/share/icons"
+		"${directory_home}/.icons"
+		"${directory_home}/.local/share/icons"
+		"${directory_prefix}/share/icons"
 		"/usr/share/icons"
 	)
 
@@ -216,7 +220,7 @@ icons () {
 
 	# restart plasma shell when running
 
-	id_shell="$(pgrep -x -u "${USER}" "${name_shell}")"
+	id_shell="$(pgrep -x -u "${name_user}" "${name_shell}")"
 
 	if [ -n "${id_shell}" ] &&
 	   [ -n "${command_quit}" ] &&

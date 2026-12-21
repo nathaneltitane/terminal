@@ -1,11 +1,14 @@
 #!/bin/bash
 
-# loaded by "${HOME}"/.local/bin/bash-functions
+# loaded by bash-functions
 
 # record ───────────────────────────────────────────────────────────────────────
 
 record () {
 
+	local directory_home="${HOME}"
+	local display_x11="${DISPLAY}"
+	local display_wayland="${WAYLAND_DISPLAY}"
 	local directory_output
 	local date_recording
 	local id_window
@@ -31,9 +34,9 @@ record () {
 
 	echo
 
-	# window recording - needs a desktop session - not available over ssh or a console
+	# window recording needs a desktop session, unavailable over ssh or a console
 
-	if [ -z "${DISPLAY}" ] && [ -z "${WAYLAND_DISPLAY}" ]
+	if [ -z "${display_x11}" ] && [ -z "${display_wayland}" ]
 	then
 		frobulator.err "Screen recording needs a desktop session" "[ no display ]"
 
@@ -49,11 +52,11 @@ record () {
 
 	list=()
 
-	if [ -d "${HOME}"/"${name_folder}" ]
+	if [ -d "${directory_home}"/"${name_folder}" ]
 	then
-		directory_output="${HOME}"/"${name_folder}"
+		directory_output="${directory_home}"/"${name_folder}"
 	else
-		directory_output="${HOME}"
+		directory_output="${directory_home}"
 	fi
 
 	date_recording="$(date "${format_date}")"

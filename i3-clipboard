@@ -203,7 +203,7 @@ clipboard_watch () {
 
 }
 
-history_menu () {
+history_menu_show () {
 
 	# use to copy an entry back
 
@@ -268,5 +268,5 @@ then
 	: > "${file_history}"
 
 else
-	history_menu
+	history_menu_show
 fi

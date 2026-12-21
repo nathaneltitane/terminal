@@ -168,21 +168,26 @@ done
 
 # variables ────────────────────────────────────────────────────────────────────
 
-# user ssh directory - keys kept in its .keys directory
+# environment acquisition
 
-directory_ssh="${HOME}"/.ssh
+directory_home="${HOME}"
+name_user="${USER}"
+
+# user ssh directory with keys kept in its .keys directory
+
+directory_ssh="${directory_home}"/.ssh
 
 # server configuration and brute force protection rule
 
-file_ssh_config=/etc/ssh/ssh_config
-file_sshd_config=/etc/ssh/sshd_config
+file_ssh_configuration=/etc/ssh/ssh_config
+file_sshd_configuration=/etc/ssh/sshd_config
 file_fail2ban_sshd=/etc/fail2ban/jail.d/sshd.local
 
-# dolphin places - sftp entries for computers - android devices placed by utility-kde-connect-devices
+# dolphin sftp places for computers, android devices placed by utility-kde-connect-devices
 
-file_places="${HOME}/.local/share/user-places.xbel"
+file_places="${directory_home}/.local/share/user-places.xbel"
 
-# computers - one ssh config host each - announced as .local - this computer skipped
+# computers as one ssh config host each announced as .local, this computer skipped
 
 list_devices=(
 	desktop
@@ -190,7 +195,7 @@ list_devices=(
 	pi
 )
 
-# android devices - same as kde connect - router name - shared storage as the place root
+# android devices named as in kde connect with the router name and shared storage as the place root
 
 list_hosts_android=(
 	note
@@ -201,11 +206,11 @@ list_hosts_android=(
 
 list_devices+=("${list_hosts_android[@]}")
 
-# devices that get a key pair - every device unless one is specified
+# devices receiving a key pair, all unless one is specified
 
 list_devices_key=("${list_devices[@]}")
 
-# this computer - left out of generated hosts and places
+# this computer left out of generated hosts and places
 
 name_computer="$(hostname)"
 
@@ -214,7 +219,7 @@ name_computer="$(hostname)"
 name_keys=".keys"
 name_known_hosts="known_hosts"
 name_authorized_keys="authorized_keys"
-name_config="config"
+name_configuration="config"
 name_rule_fail2ban="fail2ban-sshd.local"
 type_key="ed25519"
 passphrase_key=""
@@ -226,7 +231,7 @@ directory_store_default="/media/internal/.ssh"
 mode_private="600"
 mode_public="644"
 mode_directory="700"
-owner_user="${USER}:${USER}"
+owner_user="${name_user}:${name_user}"
 pattern_key_public="*.pub"
 pattern_host='^Host[[:space:]]'
 pattern_wildcard='*[*?]*'
@@ -257,11 +262,11 @@ then
 	exit 1
 fi
 
-# store - private - never a public repository - linked on restore when specified
+# private store kept out of public repositories, linked on restore when specified
 
 directory_store="${option_directory:-${directory_store_default}}"
 
-# single device - must be one of the listed devices
+# single device among the listed devices
 
 if [ "${option}" = "${name_operation_generate}" ] &&
    [ -n "${option_device}" ] &&
@@ -279,9 +284,9 @@ fi
 
 # functions ────────────────────────────────────────────────────────────────────
 
-ssh_frame () {
+ssh_frame_print () {
 
-	# section header - name and frame line - 80 columns as the script section headers
+	# section header with name and frame line at 80 columns like the script section headers
 
 	local name_section="${1}"
 	local width_frame="80"
@@ -300,7 +305,7 @@ ssh_frame () {
 
 ssh_backup () {
 
-	# keys - known hosts - authorized keys - fail2ban rule - configs are generated
+	# keys, known hosts, authorized keys and fail2ban rule, configurations generated
 
 	local status=0
 	local file_ssh
@@ -331,7 +336,7 @@ ssh_backup () {
 		frobulator.track
 	fi
 
-	# store owned by the user - not root after escalation
+	# store owned by the user instead of root after escalation
 
 	chown --recursive "${owner_user}" "${directory_store}"
 
@@ -342,7 +347,7 @@ ssh_backup () {
 
 ssh_generate () {
 
-	# key pair per device into the store - no passphrase - names match the config identity files
+	# passphrase-free key pair per device in the store named after the configuration identity files
 
 	local status=0
 
@@ -366,11 +371,11 @@ ssh_generate () {
 			-t "${type_key}"							\
 			-f "${file_key_private}"					\
 			-N "${passphrase_key}"						\
-			-C "${USER}${separator_comment}${name_device}"
+			-C "${name_user}${separator_comment}${name_device}"
 
 		frobulator.track
 
-		# owned by the user - not root after escalation - private key readable by its owner only
+		# owned by the user instead of root after escalation, private key readable by its owner only
 
 		chown "${owner_user}" "${file_key_private}" "${file_key_public}"
 
@@ -383,11 +388,11 @@ ssh_generate () {
 	return "${status}"
 }
 
-ssh_restore_user () {
+ssh_user_restore () {
 
-	# user directory - real directory sshd accepts
-	# specified store: keys and known hosts linked - copied otherwise
-	# authorized keys always copied - sshd refuses world writable parents
+	# real user directory as sshd requires
+	# keys and known hosts linked from a specified store, copied otherwise
+	# authorized keys always copied since sshd refuses world writable parents
 
 	local status=0
 
@@ -404,7 +409,7 @@ ssh_restore_user () {
 
 	frobulator.directory "${directory_parent}" "${name_directory}"
 
-	# private keys readable by their owner only - also in the store when linked
+	# private keys readable by their owner only, in a linked store too
 
 	find "${directory_store}/${name_keys}" -type f ! -name "${pattern_key_public}" -exec chmod "${mode_private}" {} + 2> "${sink}"
 	find "${directory_store}/${name_keys}" -type f -name "${pattern_key_public}" -exec chmod "${mode_public}" {} + 2> "${sink}"
@@ -439,7 +444,7 @@ ssh_restore_user () {
 		chmod "${mode_directory}" "${directory_ssh}/${name_keys}"
 	fi
 
-	# authorized keys - public keys of devices logging in - created empty when missing
+	# authorized public keys of devices logging in, created empty when missing
 
 	if [ -f "${directory_store}/${name_authorized_keys}" ]
 	then
@@ -458,12 +463,12 @@ ssh_restore_user () {
 	return "${status}"
 }
 
-ssh_restore_config () {
+ssh_configuration_restore () {
 
-	# user config generated - one framed host block per device - this computer skipped
+	# user configuration with one framed host block per device, this computer skipped
 
 	local status=0
-	local file_config="${directory_ssh}/${name_config}"
+	local file_configuration="${directory_ssh}/${name_configuration}"
 	local name_device
 	local name_host
 
@@ -475,7 +480,7 @@ ssh_restore_config () {
 				continue
 			fi
 
-			# android devices - router name - others announce themselves as .local
+			# android devices by router name, others announced as .local
 
 			name_host="${name_device}${suffix_local}"
 
@@ -484,41 +489,41 @@ ssh_restore_config () {
 				name_host="${name_device}"
 			fi
 
-			ssh_frame "${name_device}"
+			ssh_frame_print "${name_device}"
 
 			printf 'Host %s\n' "${name_device}"
 			printf '\tHostName %s\n' "${name_host}"
-			printf '\tUser %s\n' "${USER}"
+			printf '\tUser %s\n' "${name_user}"
 			printf '\tIdentityFile ~/.ssh/.keys/%s.key\n' "${name_device}"
 			printf '\tIdentitiesOnly yes\n'
 			printf '\tDynamicForward 1337\n'
 			printf '\tPort 22\n\n'
 		done
-	} > "${file_config}"
+	} > "${file_configuration}"
 
 	frobulator.track
 
-	chown "${owner_user}" "${file_config}"
+	chown "${owner_user}" "${file_configuration}"
 
-	chmod "${mode_private}" "${file_config}"
+	chmod "${mode_private}" "${file_configuration}"
 
 	return "${status}"
 }
 
-ssh_restore_client () {
+ssh_client_restore () {
 
-	# system client config generated - host keys checked - new hosts accepted - changed ones refused
+	# system client configuration checks host keys, accepts new hosts and refuses changed ones
 
 	local status=0
 
 	{
-		ssh_frame "ssh configuration"
+		ssh_frame_print "ssh configuration"
 
-		ssh_frame "include"
+		ssh_frame_print "include"
 
 		printf 'Include /etc/ssh/ssh_config.d/*.conf\n\n'
 
-		ssh_frame "hosts"
+		ssh_frame_print "hosts"
 
 		printf 'Host *\n'
 		printf '\tPort 22\n'
@@ -526,32 +531,32 @@ ssh_restore_client () {
 		printf '\tStrictHostKeyChecking accept-new\n'
 		printf '\tHashKnownHosts yes\n\n'
 
-		ssh_frame "forwarding"
+		ssh_frame_print "forwarding"
 
 		printf '\tForwardAgent yes\n'
 		printf '\tForwardX11 yes\n'
 		printf '\tForwardX11Trusted yes\n\n'
 
-		ssh_frame "authentication"
+		ssh_frame_print "authentication"
 
 		printf '\tGSSAPIAuthentication yes\n'
 		printf '\tGSSAPIDelegateCredentials no\n\n'
 
-		ssh_frame "environment"
+		ssh_frame_print "environment"
 
 		printf '\tSendEnv LANG LC_*\n'
-	} > "${file_ssh_config}"
+	} > "${file_ssh_configuration}"
 
 	frobulator.track
 
-	chmod "${mode_public}" "${file_ssh_config}"
+	chmod "${mode_public}" "${file_ssh_configuration}"
 
 	return "${status}"
 }
 
-ssh_restore_server () {
+ssh_server_restore () {
 
-	# server config generated - checked before install - service enabled and reloaded
+	# server configuration checked before install, service enabled and reloaded
 
 	local status=0
 	local file_sshd_check
@@ -560,28 +565,28 @@ ssh_restore_server () {
 	file_sshd_check="$(mktemp)"
 
 	{
-		ssh_frame "ssh daemon configuration"
+		ssh_frame_print "ssh daemon configuration"
 
-		ssh_frame "include"
+		ssh_frame_print "include"
 
 		printf 'Include /etc/ssh/sshd_config.d/*.conf\n\n'
 
-		ssh_frame "network"
+		ssh_frame_print "network"
 
 		printf 'Port 22\n\n'
 
-		ssh_frame "host keys"
+		ssh_frame_print "host keys"
 
 		printf 'HostKey /etc/ssh/ssh_host_ed25519_key\n'
 		printf 'HostKey /etc/ssh/ssh_host_ecdsa_key\n'
 		printf 'HostKey /etc/ssh/ssh_host_rsa_key\n\n'
 
-		ssh_frame "logging"
+		ssh_frame_print "logging"
 
 		printf 'SyslogFacility AUTH\n'
 		printf 'LogLevel INFO\n\n'
 
-		ssh_frame "authentication"
+		ssh_frame_print "authentication"
 
 		printf 'LoginGraceTime 120\n'
 		printf 'PermitRootLogin prohibit-password\n'
@@ -594,19 +599,19 @@ ssh_restore_server () {
 		printf 'IgnoreRhosts yes\n'
 		printf 'UsePAM yes\n\n'
 
-		ssh_frame "forwarding"
+		ssh_frame_print "forwarding"
 
 		printf 'X11Forwarding yes\n'
 		printf 'X11DisplayOffset 10\n\n'
 
-		ssh_frame "session"
+		ssh_frame_print "session"
 
 		printf 'PrintMotd no\n'
 		printf 'PrintLastLog no\n'
 		printf 'TCPKeepAlive yes\n'
 		printf 'AcceptEnv LANG LC_*\n\n'
 
-		ssh_frame "subsystems"
+		ssh_frame_print "subsystems"
 
 		printf 'Subsystem sftp internal-sftp -d /\n'
 	} > "${file_sshd_check}"
@@ -623,13 +628,13 @@ ssh_restore_server () {
 		return "${status}"
 	fi
 
-	install --mode="${mode_public}" "${file_sshd_check}" "${file_sshd_config}"
+	install --mode="${mode_public}" "${file_sshd_check}" "${file_sshd_configuration}"
 
 	frobulator.track
 
 	rm --force "${file_sshd_check}"
 
-	# service enabled at boot - cycled to apply the new configuration
+	# service enabled at boot and cycled to apply the new configuration
 
 	systemctl enable "${service_ssh}" > "${sink}" 2>&1
 
@@ -642,9 +647,9 @@ ssh_restore_server () {
 	return "${status}"
 }
 
-ssh_restore_fail2ban () {
+ssh_fail2ban_restore () {
 
-	# brute force protection - stored rule or default - journal read as debian keeps no auth log
+	# brute force protection from the stored rule or default, journal read as debian keeps no auth log
 
 	local status=0
 
@@ -676,10 +681,10 @@ ssh_restore_fail2ban () {
 	return "${status}"
 }
 
-ssh_restore_places () {
+ssh_places_restore () {
 
 	# add a dolphin place for every ssh config host that has none
-	# computers only - android devices are kde connect places from utility-kde-connect-devices
+	# computers only, android devices are kde connect places from utility-kde-connect-devices
 
 	local status=0
 	local index_places=0
@@ -704,7 +709,7 @@ ssh_restore_places () {
 		return 0
 	fi
 
-	# hosts named in the ssh config - wildcard entries and this computer skipped
+	# hosts named in the ssh configuration, wildcard entries and this computer skipped
 
 	while read -r _ name_host
 	do
@@ -712,9 +717,9 @@ ssh_restore_places () {
 		then
 			list_hosts+=("${name_host}")
 		fi
-	done < <(grep --extended-regexp "${pattern_host}" "${directory_ssh}/${name_config}" 2> "${sink}")
+	done < <(grep --extended-regexp "${pattern_host}" "${directory_ssh}/${name_configuration}" 2> "${sink}")
 
-	# earlier sftp places of android devices removed - they need a server app on the device
+	# earlier android sftp places removed as they need a server app on the device
 
 	for name_host in "${list_hosts_android[@]}"
 	do
@@ -735,14 +740,14 @@ ssh_restore_places () {
 
 	for name_host in "${list_hosts[@]}"
 	do
-		# android devices - left to utility-kde-connect-devices
+		# android devices left to utility-kde-connect-devices
 
 		if [[ " ${list_hosts_android[*]} " == *" ${name_host} "* ]]
 		then
 			continue
 		fi
 
-		# computers - sftp at the file system root
+		# computers with sftp at the file system root
 
 		href_host="${protocol_sftp}://${name_host}/"
 
@@ -852,37 +857,37 @@ then
 
 	frobulator.inf "Restoring user files" "[ ${directory_ssh} ]"
 
-	ssh_restore_user
+	ssh_user_restore
 
 	frobulator.complete
 
-	frobulator.inf "Generating user config" "[ ${directory_ssh}/${name_config} ]"
+	frobulator.inf "Generating user config" "[ ${directory_ssh}/${name_configuration} ]"
 
-	ssh_restore_config
-
-	frobulator.complete
-
-	frobulator.inf "Generating client config" "[ ${file_ssh_config} ]"
-
-	ssh_restore_client
+	ssh_configuration_restore
 
 	frobulator.complete
 
-	frobulator.inf "Generating server config" "[ ${file_sshd_config} ]"
+	frobulator.inf "Generating client config" "[ ${file_ssh_configuration} ]"
 
-	ssh_restore_server
+	ssh_client_restore
+
+	frobulator.complete
+
+	frobulator.inf "Generating server config" "[ ${file_sshd_configuration} ]"
+
+	ssh_server_restore
 
 	frobulator.complete
 
 	frobulator.inf "Restoring brute force protection" "[ fail2ban ]"
 
-	ssh_restore_fail2ban
+	ssh_fail2ban_restore
 
 	frobulator.complete
 
 	frobulator.inf "Restoring places" "[ dolphin${marker_spc}${marker_hnt}${marker_spc}network ]"
 
-	ssh_restore_places
+	ssh_places_restore
 
 	frobulator.complete
 fi

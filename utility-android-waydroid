@@ -92,7 +92,7 @@ do
 		-k|--keyboard)
 			option_keyboard="true"
 
-			# layout optional - taken from the desktop keyboard when the next argument is another option
+			# optional layout, taken from the desktop keyboard when the next argument is another option
 
 			if [ -n "${2}" ] && [[ "${2}" != -* ]]
 			then
@@ -105,7 +105,7 @@ do
 		-s|--share)
 			option_share="true"
 
-			# directory optional - default used when the next argument is another option
+			# optional directory, default used when the next argument is another option
 
 			if [ -n "${2}" ] && [[ "${2}" != -* ]]
 			then
@@ -180,16 +180,21 @@ done
 
 # variables ────────────────────────────────────────────────────────────────────
 
+# environment acquisition
+
+directory_home="${HOME}"
+name_user="${USER}"
+
 directory_share="${directory_share:-/media/internal}"
 directory_share="${directory_share%/}"
 
-id_user="$(id -u "${USER}")"
+id_user="$(id -u "${name_user}")"
 
 directory_runtime="/run/user/${id_user}"
-directory_data_waydroid="${HOME}/.local/share/waydroid"
+directory_data_waydroid="${directory_home}/.local/share/waydroid"
 directory_storage_android="${directory_data_waydroid}/data/media/0"
 directory_system_android="${directory_data_waydroid}/data/system"
-directory_applications="${HOME}/.local/share/applications"
+directory_applications="${directory_home}/.local/share/applications"
 directory_systemd="/etc/systemd/system"
 directory_modprobe="/etc/modprobe.d"
 directory_modules="/etc/modules-load.d"
@@ -198,9 +203,9 @@ directory_images="${directory_state_waydroid}/images"
 directory_keyrings="/usr/share/keyrings"
 directory_repository="/etc/apt/sources.list.d"
 directory_dropin="${directory_systemd}/waydroid-container.service.d"
-directory_configuration="${HOME}/.config"
+directory_configuration="${directory_home}/.config"
 
-# android storage user - media_rw - files seen by android apps as their own
+# android storage user media_rw owning files android apps see as their own
 
 id_media_rw=1023
 
@@ -220,7 +225,7 @@ file_dropin="docker-forward.conf"
 file_keyboard="input-manager-state.xml"
 file_database_services="/data/data/com.google.android.gsf/databases/gservices.db"
 
-# local copy of the android images - system.img and vendor.img - used instead of downloading
+# local system.img and vendor.img copies used instead of downloading
 
 directory_images_local=/media/internal/Linux/Waydroid
 
@@ -272,7 +277,7 @@ pattern_share_unit="${prefix_unit_share}*${suffix_unit}"
 socket_weston="waydroid-0"
 pattern_weston_process="weston .*--socket=${socket_weston}"
 
-# weston settings for the android window - no top panel
+# weston settings for the android window without top panel
 
 file_weston="${directory_configuration}/weston-waydroid.ini"
 
@@ -288,9 +293,9 @@ list_packages_waydroid=(
 
 user_run () {
 
-	# command run as the desktop user - display and session bus kept
+	# command run as the desktop user keeping display and session bus
 
-	runuser -u "${USER}" --													\
+	runuser -u "${name_user}" --											\
 		env																	\
 			HOME="${HOME}"													\
 			DISPLAY="${DISPLAY:-:0}"										\
@@ -324,7 +329,7 @@ then
 
 	list=()
 
-	# waydroid repository - signing key and source list - distribution codename
+	# waydroid repository signing key and source list for the distribution codename
 
 	frobulator.inf "Adding repository" "[ ${host_repository} ]"
 
@@ -356,7 +361,7 @@ then
 
 	list=()
 
-	# android ipc - three binder devices - the debian kernel has no binderfs
+	# three binder devices for android ipc as the debian kernel has no binderfs
 
 	frobulator.inf "Configuring android ipc" "[ binder${marker_spc}${marker_hnt}${marker_spc}hwbinder${marker_spc}${marker_hnt}${marker_spc}vndbinder ]"
 
@@ -372,7 +377,7 @@ then
 
 	frobulator.complete
 
-	# android image with google apps - downloaded once
+	# android image with google apps downloaded once
 
 	list_images=("${directory_images}"/${pattern_image})
 
@@ -394,7 +399,7 @@ then
 
 		frobulator.complete
 
-		# kept for the next install - no download then
+		# kept for the next install to skip the download
 
 		frobulator.directory "${directory_images_local}"
 
@@ -403,8 +408,8 @@ then
 		frobulator.complete
 	fi
 
-	# docker drops forwarded traffic by default - android would have no internet
-	# waydroid allowed through the docker user chain - before every container start
+	# docker drops forwarded traffic by default, leaving android offline
+	# waydroid allowed through the docker user chain before every container start
 
 	path_docker="$(command -v docker)"
 
@@ -416,7 +421,7 @@ then
 		rule_return="iptables -C ${name_chain_docker} -o ${name_interface_waydroid} -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT 2> /dev/null || iptables -I ${name_chain_docker} -o ${name_interface_waydroid} -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT"
 
 		content_dropin=$(cat <<- FILE
-		# waydroid network through docker - docker drops forwarded traffic by default
+		# waydroid network through docker, which drops forwarded traffic by default
 		[Unit]
 		After=docker.service
 
@@ -443,18 +448,18 @@ fi
 
 if [ "${option_ui}" = "true" ]
 then
-	# x11 session - waydroid needs wayland - weston window as the wayland display
+	# weston window as the wayland display in x11 sessions since waydroid needs wayland
 
-	type_session="$(loginctl show-user "${USER}" -p "${name_property_display}" --value 2> "${sink}")"
+	type_session="$(loginctl show-user "${name_user}" -p "${name_property_display}" --value 2> "${sink}")"
 	type_session="$(loginctl show-session "${type_session}" -p "${name_property_type}" --value 2> "${sink}")"
 
 	display_wayland="${WAYLAND_DISPLAY}"
 
 	if [ "${type_session}" = "${name_session_x11}" ] || [ -z "${display_wayland}" ]
 	then
-		# weston already open - reused - a new one would leave android on the old display
+		# open weston reused since a new one would leave android on the old display
 
-		list_weston="$(pgrep -u "${USER}" -f "${pattern_weston_process}")"
+		list_weston="$(pgrep -u "${name_user}" -f "${pattern_weston_process}")"
 
 		if [ -n "${list_weston}" ]
 		then
@@ -466,7 +471,7 @@ then
 
 	if [ "${type_session}" = "${name_session_x11}" ] && [ -z "${list_weston}" ] || [ -z "${display_wayland}" ]
 	then
-		# android session tied to a closed window - stopped so it starts on the new one
+		# android session tied to a closed window stopped to start on the new one
 
 		user_run waydroid session stop > "${sink}" 2>&1
 
@@ -500,9 +505,9 @@ fi
 
 if [ "${option_register}" = "true" ]
 then
-	# google services id - read from the running android
+	# google services id read from the running android
 
-	# created by google services on its first check-in - needs android online - up to two minutes
+	# created by google services on first check-in, needs android online for up to two minutes
 
 	query_register="select value from main where name = 'android_id';"
 
@@ -549,7 +554,7 @@ then
 		exit 1
 	fi
 
-	# folder name inside android storage - service named after it
+	# folder name inside android storage naming its service
 
 	name_share="$(basename -- "${directory_share}")"
 	name_share="${name_share^}"
@@ -557,7 +562,7 @@ then
 	directory_target="${directory_storage_android}/${name_share}"
 	name_service="${prefix_unit_share}${name_share,,}${suffix_unit}"
 
-	# bindfs - android sees media_rw as owner - files created from android belong to the desktop user
+	# bindfs shows media_rw as owner to android while files created there belong to the desktop user
 
 	content_service=$(cat <<- FILE
 	[Unit]
@@ -596,7 +601,7 @@ fi
 
 if [ "${option_keyboard}" = "true" ]
 then
-	# desktop keyboard layout - first one listed by the x keyboard settings
+	# first desktop keyboard layout listed by the x keyboard settings
 
 	if [ -z "${name_layout}" ]
 	then
@@ -639,13 +644,13 @@ then
 
 	frobulator.inf "Setting android keyboard layout" "[ ${name_layout}${marker_spc}${marker_hnt}${marker_spc}${name_layout_android} ]"
 
-	# android stopped - its input settings are read at start - written back on change only
+	# android stopped since its input settings are read at start, written back only on change
 
 	user_run waydroid session stop > "${sink}" 2>&1
 
 	frobulator.complete
 
-	# waydroid keyboard - device vendor 1 product 1 - plain xml read as well as binary xml
+	# waydroid keyboard device vendor 1 product 1, plain and binary xml both read
 
 	content_keyboard=$(cat <<- FILE
 	<?xml version='1.0' encoding='UTF-8' standalone='yes' ?>
@@ -670,7 +675,7 @@ then
 
 	frobulator.complete
 
-	# android started again in the open window - on-screen keyboard hidden while a physical keyboard types
+	# android restarted in the open window with the on-screen keyboard hidden for physical keyboards
 
 	user_run env WAYLAND_DISPLAY="${socket_weston}" waydroid show-full-ui > "${sink}" 2>&1 &
 
@@ -698,11 +703,11 @@ fi
 
 if [ "${option_uninstall}" = "true" ]
 then
-	# stopped first - window, android session, container and shares
+	# window, android session, container and shares stopped first
 
 	frobulator.inf "Stopping waydroid"
 
-	pkill -u "${USER}" -f "${pattern_weston_process}" > "${sink}" 2>&1
+	pkill -u "${name_user}" -f "${pattern_weston_process}" > "${sink}" 2>&1
 
 	user_run waydroid session stop > "${sink}" 2>&1
 
@@ -720,7 +725,7 @@ then
 
 	frobulator.complete
 
-	# shared folders - must be unmounted - anything removed below would otherwise reach the real folders
+	# shared folders unmounted first so removals below never reach the real folders
 
 	list_mounts_share="$(findmnt --raw --noheadings --output TARGET | grep --fixed-strings "${directory_storage_android}/")"
 
@@ -738,7 +743,7 @@ then
 		exit 1
 	fi
 
-	# configuration - share units - docker drop-in - android ipc - repository
+	# configuration of share units, docker drop-in, android ipc and repository
 
 	frobulator.inf "Removing configuration"
 
@@ -768,11 +773,11 @@ then
 	iptables -D "${name_chain_docker}" -i "${name_interface_waydroid}" -j ACCEPT > "${sink}" 2>&1
 	iptables -D "${name_chain_docker}" -o "${name_interface_waydroid}" -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT > "${sink}" 2>&1
 
-	# android ipc driver - unloaded now when free - at next reboot otherwise
+	# android ipc driver unloaded now when free, at next reboot otherwise
 
 	modprobe -r "${name_module_binder}" > "${sink}" 2>&1
 
-	# packages - those installed together with waydroid - read from the apt history - nothing installed before it
+	# packages installed together with waydroid from the apt history, earlier ones untouched
 
 	frobulator.inf "Removing packages"
 
@@ -802,8 +807,8 @@ then
 		frobulator.complete
 	fi
 
-	# data - android system and user data - app launchers - weston settings
-	# moved to the trash - recoverable until emptied
+	# android system and user data, app launchers and weston settings
+	# moved to the trash and recoverable until emptied
 
 	frobulator.inf "Removing waydroid data"
 

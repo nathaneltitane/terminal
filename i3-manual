@@ -87,7 +87,7 @@ section_manual="${section_manual%"${character_section_close}"}"
 if [ -n "${name_manual}" ] &&
    [ -n "${section_manual}" ]
 then
-	"${list_command_tab[@]}"					\
+	"${list_command_tab[@]}"			\
 	"${terminal}"						\
 		"${list_terminal_execute[@]}"	\
 		"${command_manual}"				\

@@ -1,12 +1,12 @@
 #!/bin/bash
 
-# loaded by "${HOME}"/.local/bin/bash-functions
+# loaded by bash-functions
 
 # music mirror ─────────────────────────────────────────────────────────────────
 
-music_mirror_match () {
+music_mirror_match_find () {
 
-	# renamed folder on the external drive - new name of a device folder - empty when none
+	# new name of a device folder renamed on the external drive, empty when none
 	# 1 - CD NN and DISC NN alike - same number
 	# 2 - parent folder name in front of the old name
 	# 3 - a single folder whose name starts or ends with the old name
@@ -70,10 +70,10 @@ music_mirror_match () {
 
 music_mirror_rename () {
 
-	# device folders renamed to their external drive names - top down - every depth
-	# executing: renamed on the device - files kept - only differences copied by the mirror afterwards
-	# dry run: renames listed - deeper folders checked under their future name
-	# runs from music-mirror - uses its option_execute and list_paths_renamed
+	# device folders renamed to their external drive names top down at every depth
+	# executing renames on the device keeping files, the mirror copies only differences afterwards
+	# dry run lists renames and checks deeper folders under their future name
+	# runs from music-mirror using its option_execute and list_paths_renamed
 
 	local directory_external="${1}"
 	local directory_device="${2}"
@@ -105,7 +105,7 @@ music_mirror_rename () {
 			continue
 		fi
 
-		name_renamed="$(music_mirror_match "${directory_external}" "${name_folder}" "${name_parent}")"
+		name_renamed="$(music_mirror_match_find "${directory_external}" "${name_folder}" "${name_parent}")"
 
 		if [ -z "${name_renamed}" ]
 		then
@@ -131,13 +131,13 @@ music_mirror_rename () {
 
 music-mirror () {
 
-	# mirror external drive music to every reachable kde connect device - priority devices first, then the others
-	# folders renamed on the external drive are renamed on the device first - every depth - see music_mirror_match
-	# internal and sd card music folders used as one library - internal storage first, then sd cards
-	# folder by folder - for the folders each device keeps - mirrored where they are:
-	# a folder's subfolders on the device are each mirrored - or the folder itself if it has none
+	# external drive music mirrored to every reachable kde connect device, priority devices first
+	# folders renamed on the external drive renamed on the device first at every depth, see music_mirror_match_find
+	# internal and sd card music folders used as one library, internal storage first
+	# folder by folder for the folders each device keeps, mirrored where they are
+	# each subfolder of a device folder mirrored, or the folder itself when it has none
 	# usage: music-mirror [-r] [utility-add-remove options: -e execute / -y skip confirmation]
-	# -r: full resync - each top folder on the device mirrored whole - subfolders it lacks added too
+	# -r full resync mirrors each top device folder whole and adds subfolders it lacks
 	# without options every folder is a dry run
 
 	local directory_media="/media"
@@ -248,7 +248,7 @@ music-mirror () {
 		path_utility="${directory_utility}/${name_utility}"
 	fi
 
-	# reachable devices - 'id name' per line
+	# reachable devices as id and name per line
 
 	mapfile -t list_devices < <("${path_kdeconnect}" --list-available --id-name-only 2> "${sink}")
 
@@ -259,7 +259,7 @@ music-mirror () {
 		return 1
 	fi
 
-	# order: priority device names first - then the others as listed
+	# priority device names first, then the others as listed
 
 	for name_priority in "${list_names_priority[@]}"
 	do
@@ -286,9 +286,9 @@ music-mirror () {
 
 	path_qdbus="$(command -v qdbus)"
 
-	# dry run unless utility-add-remove is told to execute - folder renames on devices follow the same rule
+	# dry run unless utility-add-remove is told to execute, device folder renames follow the same rule
 
-	# -r kept here - every other option passed on to utility-add-remove
+	# -r kept here, every other option passed on to utility-add-remove
 
 	for option in "${@}"
 	do
@@ -324,7 +324,7 @@ music-mirror () {
 
 		frobulator.fwd "Device" "[ ${name_device} ]"
 
-		# storage mounted through kde connect - mounted here when not yet
+		# storage mounted through kde connect, mounted here when not yet
 
 		directory_mount_default="${directory_runtime}/${id_user}/${id_device}"
 		directory_mount="${directory_mount_default}"
@@ -339,8 +339,8 @@ music-mirror () {
 			directory_mount="${directory_mount:-${directory_mount_default}}"
 		fi
 
-		# storage places reported by kde connect - 'path: name' per line - internal storage and sd cards
-		# the storage folder itself cannot be listed on the device - places taken from kde connect instead
+		# storage places reported by kde connect as path and name per line, internal storage and sd cards
+		# places taken from kde connect since the storage folder itself cannot be listed on the device
 
 		list_directories_device=()
 
@@ -357,7 +357,7 @@ music-mirror () {
 			list_directories_device=("${directory_mount}${path_storage_default}")
 		fi
 
-		# internal storage first - sd cards after
+		# internal storage first, sd cards after
 
 		list_directories_ordered=()
 
@@ -371,7 +371,7 @@ music-mirror () {
 			fi
 		done
 
-		# every music folder holding anything is used - internal storage first, then sd cards
+		# every music folder holding anything used, internal storage first, then sd cards
 		# one library across them: each folder is mirrored where it already is on the device
 
 		list_directories_music_device=()
@@ -400,7 +400,7 @@ music-mirror () {
 		do
 			frobulator.inf "Music folder" "[ ${directory_music_device#"${directory_mount}"/} ]"
 
-			# renames first - the mirror then finds the device folders under their new names
+			# renames first so the mirror finds device folders under their new names
 
 			list_paths_renamed=()
 
@@ -409,8 +409,8 @@ music-mirror () {
 			text_paths_renamed+="$(printf "${format_path_marker}" "${list_paths_renamed[@]}")"
 
 			# folder list: subfolders kept on the device or the folder itself when it has none
-			# a folder already found in an earlier music folder is left out - the earlier copy is mirrored
-			# a top folder may be split across music folders - each part mirrored where it is
+			# folders already found in an earlier music folder left out, the earlier copy mirrored
+			# top folders may be split across music folders, each part mirrored where it is
 
 			list_paths_candidate=()
 
@@ -460,7 +460,7 @@ music-mirror () {
 			done
 		done
 
-		# each folder mirrored on its own from the external drive - into the music folder holding it
+		# each folder mirrored on its own from the external drive into the music folder holding it
 
 		for index_path in "${!list_paths_relative[@]}"
 		do
@@ -469,7 +469,7 @@ music-mirror () {
 
 			if [ ! -d "${directory_music_external}/${path_relative}" ]
 			then
-				# dry run - renamed folders mirrored once the renames are executed
+				# dry run mirrors renamed folders once the renames are executed
 
 				if [[ "${text_paths_renamed}" == *"${separator_path_start}${path_relative}${separator_path_end}"* ]] ||
 				   [[ "${text_paths_renamed}" == *"${separator_path_start}${path_relative%/*}${separator_path_end}"* ]]

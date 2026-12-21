@@ -644,7 +644,7 @@ list_groups=()
 
 # functions
 
-setting_known () {
+setting_known_check () {
 
 	# use to test a setting name against the registry
 
@@ -672,7 +672,7 @@ setting_choices_list () {
 
 }
 
-setting_value_valid () {
+setting_value_valid_check () {
 
 	# use to test a value against the choices and the typed value pattern of a setting
 
@@ -727,9 +727,9 @@ settings_saved_read () {
 		name_setting="${line_saved%%"${separator_saved}"*}"
 		value_setting="${line_saved#*"${separator_saved}"}"
 
-		if setting_known "${name_setting}" &&
+		if setting_known_check "${name_setting}" &&
 		   [ -z "${stores_setting[${name_setting}]}" ] &&
-		   setting_value_valid "${name_setting}" "${value_setting}"
+		   setting_value_valid_check "${name_setting}" "${value_setting}"
 		then
 			values_setting[${name_setting}]="${value_setting}"
 		fi
@@ -1145,7 +1145,7 @@ blocks_store_read () {
 
 	while read -r name_block state_block
 	do
-		if setting_known "${prefix_setting_block}${name_block}"
+		if setting_known_check "${prefix_setting_block}${name_block}"
 		then
 			values_setting[${prefix_setting_block}${name_block}]="${state_block}"
 		fi
@@ -1426,7 +1426,7 @@ value_menu_show () {
 		fi
 	done
 
-	if setting_value_valid "${name_setting}" "${value_selection}"
+	if setting_value_valid_check "${name_setting}" "${value_selection}"
 	then
 		setting_set "${name_setting}" "${value_selection}"
 	fi
@@ -1490,7 +1490,7 @@ value_colors_menu_show () {
 		return
 	fi
 
-	if setting_value_valid "${name_setting}" "${value_selection}"
+	if setting_value_valid_check "${name_setting}" "${value_selection}"
 	then
 		setting_set "${name_setting}" "${value_selection}"
 	fi
@@ -1618,7 +1618,7 @@ then
 fi
 
 if [ "${option}" = "set" ] &&
-   ! setting_known "${name_setting_requested}"
+   ! setting_known_check "${name_setting_requested}"
 then
 	echo
 	echo -e "Usage: ./${script} -s [${list_settings[*]}] [Value]"
@@ -1631,7 +1631,7 @@ then
 fi
 
 if [ "${option}" = "set" ] &&
-   ! setting_value_valid "${name_setting_requested}" "${value_setting_requested}"
+   ! setting_value_valid_check "${name_setting_requested}" "${value_setting_requested}"
 then
 	setting_choices_list "${name_setting_requested}"
 

@@ -208,7 +208,7 @@ browser_open () {
 
 }
 
-address_menu () {
+address_menu_show () {
 
 	# use to pick a recent address, type a new one or run an option
 
@@ -240,7 +240,7 @@ address_menu () {
 	then
 		tab_choose
 
-		address_menu
+		address_menu_show
 
 	elif [ "${selection}" = "${label_clear}" ]
 	then
@@ -268,5 +268,5 @@ then
 	browser_open "${address_option}"
 
 else
-	address_menu
+	address_menu_show
 fi

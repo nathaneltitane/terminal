@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# loaded by "${HOME}"/.local/bin/bash-functions
+# loaded by bash-functions
 
 # audio ────────────────────────────────────────────────────────────────────────
 
@@ -29,7 +29,7 @@ audio () {
 
 	# default conversion command
 
-	convert_command () {
+	file_convert () {
 
 		ffmpeg								\
 			-y								\
@@ -45,7 +45,7 @@ audio () {
 	then
 		# override for flac files with bitrate
 
-		convert_command () {
+		file_convert () {
 
 			ffmpeg								\
 				-y								\
@@ -67,7 +67,7 @@ audio () {
 		then
 			state_found="true"
 
-			convert_command
+			file_convert
 
 			rm				\
 				--recursive	\

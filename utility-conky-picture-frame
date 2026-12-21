@@ -114,6 +114,10 @@ done
 
 # variables ────────────────────────────────────────────────────────────────────
 
+# environment acquisition
+
+directory_home="${HOME}"
+
 format_stamp="+%m-%d-%Y-%H-%M-%S"
 
 stamp=$(date "${format_stamp}")
@@ -149,7 +153,7 @@ gap_y="10"
 size_x="512"
 size_y="512"
 width="$size_x"
-directory_configuration="${HOME}/.config/conky-picture-frame"
+directory_configuration="${directory_home}/.config/conky-picture-frame"
 file_configuration="${directory_configuration}/conky-picture-framerc"
 file_launcher="/usr/share/applications/conky-picture-frame.desktop"
 mode_permissions="777"

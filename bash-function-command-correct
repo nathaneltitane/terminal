@@ -1,13 +1,13 @@
 #!/bin/bash
 
-# loaded by "${HOME}"/.local/bin/bash-functions
+# loaded by bash-functions
 
 # command correct ──────────────────────────────────────────────────────────────
 
-command_correct_distance () {
+command_correct_distance_calculate () {
 
-	# letter changes between two words - upper and lower case alike - two swapped letters count once
-	# result in count_distance - limit plus one once over the limit
+	# letter changes between two words ignoring case, two swapped letters counted once
+	# result in count_distance, limit plus one once over the limit
 
 	local word_first="${1,,}"
 	local word_second="${2,,}"
@@ -109,10 +109,10 @@ command_correct_distance () {
 	count_distance="${list_row_last[length_second]}"
 }
 
-command_correct_match () {
+command_correct_match_find () {
 
-	# closest candidate to a word - one change allowed up to four letters, two above
-	# result in word_match - empty when the word is valid or nothing is close
+	# closest candidate to a word with one change allowed up to four letters and two above
+	# result in word_match, empty when the word is valid or nothing is close
 
 	local word="${1}"
 
@@ -148,7 +148,7 @@ command_correct_match () {
 
 	count_best=$(( count_limit + 1 ))
 
-	# long lists - first letters kept close
+	# long lists keep first letters close
 
 	if [ "${#list_candidates[@]}" -gt "${count_candidates_filter}" ]
 	then
@@ -176,9 +176,9 @@ command_correct_match () {
 			continue
 		fi
 
-		command_correct_distance "${word}" "${item}" "${count_limit}"
+		command_correct_distance_calculate "${word}" "${item}" "${count_limit}"
 
-		# closer wins - same length breaks a tie
+		# closer wins, same length breaks a tie
 
 		if (( count_distance < count_best )) || { (( count_distance == count_best )) && [ "${#item}" -eq "${#word}" ] && [ "${#word_match}" -ne "${#word}" ]; }
 		then
@@ -194,9 +194,9 @@ command_correct_match () {
 	fi
 }
 
-command_correct_candidates () {
+command_correct_candidates_list () {
 
-	# words the completion offers at one position of a command - starting with the given text
+	# words the completion offers at one command position starting with the given text
 	# result in list_completion
 
 	local text_current="${1}"
@@ -213,6 +213,7 @@ command_correct_candidates () {
 	local status_loader
 	local file_completion
 	local directory_system
+	local directory_prefix
 	local pattern_function
 	local pattern_command
 	local prefix_complete
@@ -223,6 +224,7 @@ command_correct_candidates () {
 	name_loader="_completion_loader"
 	file_completion="share/bash-completion/bash_completion"
 	directory_system="/usr"
+	directory_prefix="${PREFIX}"
 	pattern_function=' -F ([^ ]+)'
 	pattern_command=' -C '
 	prefix_complete="complete "
@@ -246,9 +248,9 @@ command_correct_candidates () {
 
 	if [ "${status_loader}" -ne 0 ]
 	then
-		if [ -f "${PREFIX}"/"${file_completion}" ]
+		if [ -f "${directory_prefix}"/"${file_completion}" ]
 		then
-			. "${PREFIX}"/"${file_completion}"
+			. "${directory_prefix}"/"${file_completion}"
 		elif [ -f "${directory_system}"/"${file_completion}" ]
 		then
 			. "${directory_system}"/"${file_completion}"
@@ -303,7 +305,7 @@ command_correct_candidates () {
 	list_completion=("${list_completion[@]%${suffix_equal}}")
 }
 
-command_correct_member () {
+command_correct_member_check () {
 
 	# word found in a list
 	# result in status_member
@@ -329,7 +331,7 @@ command_correct_member () {
 
 command-correct () {
 
-	# bound to alt enter: misspelled commands and words fixed on the line - enter runs it
+	# bound to alt enter, fixes misspelled commands and words on the line, enter runs it
 	# runs as typed: unchanged line, or second alt enter on a line put back as typed
 
 	local text_line="${READLINE_LINE}"
@@ -478,7 +480,7 @@ command-correct () {
 
 		# control operators start a new command
 
-		command_correct_member "${word}" "${list_control[@]}"
+		command_correct_member_check "${word}" "${list_control[@]}"
 
 		if [ "${status_member}" = "true" ]
 		then
@@ -486,7 +488,7 @@ command-correct () {
 
 			list_segment=()
 
-		# redirections - next word is a file
+		# redirection followed by a file word
 
 		elif [[ "${word}" =~ ${pattern_redirection} ]]
 		then
@@ -507,7 +509,7 @@ command-correct () {
 						mapfile -t list_commands < <(compgen -c | sort -u)
 					fi
 
-					command_correct_match "${word}" "${list_commands[@]}"
+					command_correct_match_find "${word}" "${list_commands[@]}"
 
 					if [ -n "${word_match}" ]
 					then
@@ -516,23 +518,23 @@ command-correct () {
 				fi
 			elif [ "${#list_segment[@]}" -gt 0 ]
 			then
-				# word offered or started - full list otherwise
+				# word offered or started, full list otherwise
 
-				command_correct_candidates "${word}" "${#list_segment[@]}" "${list_segment[@]}"
+				command_correct_candidates_list "${word}" "${#list_segment[@]}" "${list_segment[@]}"
 
 				if [ "${#list_completion[@]}" -gt 0 ]
 				then
 					list_completion=()
 				elif [[ "${word}" == ${prefix_option_long}* ]]
 				then
-					command_correct_candidates "${prefix_option_long}" "${#list_segment[@]}" "${list_segment[@]}"
+					command_correct_candidates_list "${prefix_option_long}" "${#list_segment[@]}" "${list_segment[@]}"
 				else
-					command_correct_candidates "" "${#list_segment[@]}" "${list_segment[@]}"
+					command_correct_candidates_list "" "${#list_segment[@]}" "${list_segment[@]}"
 				fi
 
 				if [ "${#list_completion[@]}" -gt 0 ]
 				then
-					command_correct_match "${word}" "${list_completion[@]}"
+					command_correct_match_find "${word}" "${list_completion[@]}"
 
 					if [ -n "${word_match}" ]
 					then
@@ -546,15 +548,15 @@ command-correct () {
 
 		if [ "${status_command}" = "true" ]
 		then
-			command_correct_member "${word}" "${list_control[@]}"
+			command_correct_member_check "${word}" "${list_control[@]}"
 
 			status_control="${status_member}"
 
-			command_correct_member "${word}" "${list_wrappers[@]}"
+			command_correct_member_check "${word}" "${list_wrappers[@]}"
 
 			status_wrapper="${status_member}"
 
-			command_correct_member "${word}" "${list_openers[@]}"
+			command_correct_member_check "${word}" "${list_openers[@]}"
 
 			status_opener="${status_member}"
 
@@ -612,7 +614,7 @@ command-correct () {
 
 	text_corrected+="${text_rest}"
 
-	# fix shown and colored - enter runs it
+	# fix shown and colored, enter runs it
 
 	if [ "${text_corrected}" != "${text_line}" ]
 	then

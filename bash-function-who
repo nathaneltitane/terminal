@@ -1,14 +1,16 @@
 #!/bin/bash
 
-# loaded by "${HOME}"/.local/bin/bash-functions
+# loaded by bash-functions
 
 # who ──────────────────────────────────────────────────────────────────────────
 
 who () {
 
+	local name_user="${USER}"
+
 	echo
 
-	echo "Current user: ${USER}"
+	echo "Current user: ${name_user}"
 
 	echo
 

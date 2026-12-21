@@ -25,8 +25,13 @@ version="2026-12-10"
 
 # variables ────────────────────────────────────────────────────────────────────
 
-directory_install="${HOME}/.local/bin"
-directory_dextop="${HOME}/.dextop"
+# environment acquisition
+
+directory_home="${HOME}"
+version_termux="${TERMUX_VERSION}"
+
+directory_install="${directory_home}/.local/bin"
+directory_dextop="${directory_home}/.dextop"
 file_release="/etc/os-release"
 file_pulse_client="/etc/pulse/client.conf"
 file_environment="dextop-environment"
@@ -124,7 +129,7 @@ then
 
 	if [ "${option}" = "${mode_install}" ]
 	then
-		# blank line - output separated from the shell prompt
+		# blank line separating output from the shell prompt
 
 		echo
 
@@ -149,18 +154,18 @@ fi
 
 # login ────────────────────────────────────────────────────────────────────────
 
-if [ -n "${TERMUX_VERSION}" ]
+if [ -n "${version_termux}" ]
 then
 	frobulator.fwd "Logging in..."
 fi
 
 # dextop ───────────────────────────────────────────────────────────────────────
 
-if [ -n "${TERMUX_VERSION}" ]
+if [ -n "${version_termux}" ]
 then
 	# session
 
-	# desktop environment chosen at setup: console / i3 / xfce - empty if not set up
+	# desktop environment chosen at setup: console / i3 / xfce, empty when not set up
 
 	name_environment="$(cat "${directory_dextop}/${file_environment}")"
 
@@ -170,7 +175,7 @@ then
 
 		interface_session="${name_environment}"
 
-		# format session interface information:
+		# session interface information format
 		# capitalize
 
 		interface_session=${interface_session^^}
@@ -201,7 +206,7 @@ then
 
 	# update
 
-	# proot container processes - empty outside a container
+	# proot container processes, empty outside a container
 
 	id_process_proot="$(pgrep -f "${name_process_proot}")"
 
@@ -253,13 +258,13 @@ then
 
 		if [ "${content_audio_dextop}" = "${value_audio}" ]
 		then
-			# 'pulseaudio' path - empty if not installed
+			# pulseaudio path, empty when not installed
 
 			command_pulseaudio="$(command -v pulseaudio)"
 
 			if [ -n "${command_pulseaudio}" ]
 			then
-				# running pulseaudio process ids - empty if stopped
+				# running pulseaudio process ids, empty when stopped
 
 				id_process_pulseaudio="$(pgrep -f "${name_process_pulseaudio}")"
 
@@ -319,3 +324,14 @@ unset value_anonymous
 unset setting_pulse_server
 unset setting_pulse_localhost
 unset setting_pulse_spawn
+
+# startup environment names cleared once the outermost startup file ends, sourced files keep them for their caller
+
+if [ "${#BASH_SOURCE[@]}" -eq 1 ]
+then
+	unset directory_home
+	unset directory_prefix
+	unset version_termux
+	unset name_user
+	unset display_x11
+fi

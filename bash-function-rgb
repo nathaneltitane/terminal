@@ -1,30 +1,30 @@
 #!/bin/bash
 
-# loaded by "${HOME}"/.local/bin/bash-functions
+# loaded by bash-functions
 
 # rgb ──────────────────────────────────────────────────────────────────────────
 
 rgb () {
 
-	local code_hex
+	local code_hexadecimal
 	local value_red
 	local value_green
 	local value_blue
-	local prefix_hex
+	local prefix_hexadecimal
 	local prefix_base
 	local format_color
 	local length_prefix
-	local length_hex
+	local length_hexadecimal
 	local length_channel
 	local offset_red
 	local offset_green
 	local offset_blue
 
-	prefix_hex="#"
+	prefix_hexadecimal="#"
 	prefix_base="16#"
 	format_color='%03d %03d %03d\n'
 	length_prefix="1"
-	length_hex="6"
+	length_hexadecimal="6"
 	length_channel="2"
 	offset_red="0"
 	offset_green="2"
@@ -32,16 +32,16 @@ rgb () {
 
 	frobulator.require printf
 
-	read code_hex <<< "${1}"
+	read code_hexadecimal <<< "${1}"
 
-	if [ "${code_hex:0:length_prefix}" = "${prefix_hex}" ]
+	if [ "${code_hexadecimal:0:length_prefix}" = "${prefix_hexadecimal}" ]
 	then
-		code_hex="${code_hex:length_prefix:length_hex}"
+		code_hexadecimal="${code_hexadecimal:length_prefix:length_hexadecimal}"
 	fi
 
-	value_red=$(( ${prefix_base}${code_hex:offset_red:length_channel} ))
-	value_green=$(( ${prefix_base}${code_hex:offset_green:length_channel} ))
-	value_blue=$(( ${prefix_base}${code_hex:offset_blue:length_channel} ))
+	value_red=$(( ${prefix_base}${code_hexadecimal:offset_red:length_channel} ))
+	value_green=$(( ${prefix_base}${code_hexadecimal:offset_green:length_channel} ))
+	value_blue=$(( ${prefix_base}${code_hexadecimal:offset_blue:length_channel} ))
 
 	printf "${format_color}" ${value_red} ${value_green} ${value_blue}
 }

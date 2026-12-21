@@ -140,7 +140,7 @@ expression_evaluate () {
 	do
 		item_name="${BASH_REMATCH[0]}"
 
-		if ! name_known "${item_name}"
+		if ! name_known_check "${item_name}"
 		then
 			return 1
 		fi
@@ -172,7 +172,7 @@ expression_evaluate () {
 
 }
 
-name_known () {
+name_known_check () {
 
 	# use to accept listed names only
 
@@ -225,7 +225,7 @@ result_format () {
 
 }
 
-calculator_menu () {
+calculator_menu_show () {
 
 	# use to evaluate until a result is picked or the menu closes
 
@@ -294,5 +294,5 @@ then
 	fi
 
 else
-	calculator_menu
+	calculator_menu_show
 fi

@@ -240,20 +240,20 @@ fi
 
 image_fetch () {
 
-	# image from the web as base64 - curl status, not base64
+	# web image as base64 returning the curl status
 
 	curl --fail --silent --location "${1}" | base64 --wrap=0
 
 	return "${PIPESTATUS[0]}"
 }
 
-image_osc () {
+sequence_open_print () {
 
-	# osc - opening sequence characters
+	# opening sequence characters
 	# verify terminal multiplexer instance and type
 
-	if [[ "${TERM}" == ${pattern_screen} ]] ||
-		[[ "${TERM}" == ${pattern_tmux} ]]
+	if [[ "${type_terminal}" == ${pattern_screen} ]] ||
+		[[ "${type_terminal}" == ${pattern_tmux} ]]
 	then
 		printf "${sequence_open_multiplexer}"
 	else
@@ -261,12 +261,12 @@ image_osc () {
 	fi
 }
 
-image_tsc () {
+sequence_close_print () {
 
-	# tsc - termination secquence characters
+	# termination sequence characters
 	# verify terminal multiplexer instance and type
 
-	if [[ "${TERM}" == ${pattern_screen} || "${TERM}" == ${pattern_tmux} ]]
+	if [[ "${type_terminal}" == ${pattern_screen} || "${type_terminal}" == ${pattern_tmux} ]]
 	then
 		printf "${sequence_close_multiplexer}"
 	else
@@ -274,11 +274,11 @@ image_tsc () {
 	fi
 }
 
-image_unit () {
+image_unit_verify () {
 
 	size_requested="${1}"
 
-	# verify image sizing unit format:
+	# image size unit format check
 	# [n] / [n]px / [n]% / auto
 
 	if [[ ! "${1}" =~ ${pattern_size} ]]
@@ -339,9 +339,9 @@ image_parse () {
 
 	echo
 
-	# open sequence - begin transfer
+	# open sequence starts the transfer
 
-	image_osc
+	sequence_open_print
 
 	printf "${prefix_protocol}"
 
@@ -389,11 +389,11 @@ image_parse () {
 	then
 		printf "${format_block}" "${content_base64}"
 
-		image_tsc
+		sequence_close_print
 	else
-		image_tsc
+		sequence_close_print
 
-		# split into 512-byte parts:
+		# split into 512 byte parts
 		# optimizes parsing through terminal multiplexer
 
 		mapfile -t list_parts < <(printf "%s" "${content_base64}" | fold --width="${count_bytes_part}")
@@ -402,20 +402,20 @@ image_parse () {
 
 		for part in "${list_parts[@]}"
 		do
-			image_osc
+			sequence_open_print
 
 			printf "${format_part}" "${part}"
 
-			image_tsc
+			sequence_close_print
 		done
 
 		# terminate sequence
 
-		image_osc
+		sequence_open_print
 
 		printf "${text_end}"
 
-		image_tsc
+		sequence_close_print
 	fi
 
 	echo
@@ -441,6 +441,10 @@ image_print () {
 }
 
 # defaults ─────────────────────────────────────────────────────────────────────
+
+# environment acquisition
+
+type_terminal="${TERM}"
 
 prefix_protocol="1337;"
 name_type_block="File"
@@ -478,7 +482,7 @@ state_ratio="${state_ratio:-1}"
 
 if [ -z "${state_block}" ]
 then
-	if [[ "${TERM}" == ${pattern_screen} ]] || [[ "${TERM}" == ${pattern_tmux} ]]
+	if [[ "${type_terminal}" == ${pattern_screen} ]] || [[ "${type_terminal}" == ${pattern_tmux} ]]
 	then
 		state_block="0"
 	else
@@ -542,12 +546,12 @@ fi
 
 if [ -n "${height_image}" ]
 then
-	image_unit "${height_image}"
+	image_unit_verify "${height_image}"
 fi
 
 if [ -n "${width_image}" ]
 then
-	image_unit "${width_image}"
+	image_unit_verify "${width_image}"
 fi
 
 image_print

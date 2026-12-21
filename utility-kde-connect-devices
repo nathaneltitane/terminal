@@ -153,13 +153,18 @@ done
 
 # variables ────────────────────────────────────────────────────────────────────
 
-directory_kde_connect="${HOME}/.config/kdeconnect"
+# environment acquisition
+
+directory_home="${HOME}"
+name_user="${USER}"
+
+directory_kde_connect="${directory_home}/.config/kdeconnect"
 
 file_trusted_devices="${directory_kde_connect}/trusted_devices"
 
 # dolphin places: one kdeconnect bookmark per device
 
-file_places="${HOME}/.local/share/user-places.xbel"
+file_places="${directory_home}/.local/share/user-places.xbel"
 
 # this computer's identity: private key kept out of the repository
 
@@ -167,7 +172,7 @@ file_identity_key_default="/media/internal/.kde-connect-key"
 
 # plugin configuration for devices restored without one
 
-list_config_default=(
+list_configuration_default=(
 	"[Plugins]"
 	"kdeconnect_notificationsEnabled=false"
 	"kdeconnect_telephonyEnabled=false"
@@ -202,13 +207,13 @@ extension_archive="tar.gz"
 
 name_private_key="privateKey.pem"
 name_certificate="certificate.pem"
-name_config="config"
+name_configuration="config"
 name_run_command="kdeconnect_runcommand"
 
 mode_permissions="private"
 
 format_index='%s%s%s\t%s\n'
-format_run_config='[General]\ncommands="@ByteArray(%s)"\n'
+format_run_configuration='[General]\ncommands="@ByteArray(%s)"\n'
 format_places='%s%s</xbel>\n'
 format_stamp_places="+%s"
 
@@ -263,7 +268,7 @@ directory="${directory%/}"
 
 file_device_index="${directory}/kde-connect-devices-list"
 
-# run commands offered to every paired device: name and command - tab separated
+# run commands offered to every paired device as tab separated name and command
 
 file_commands_list="${directory}/kde-connect-commands-list"
 
@@ -274,9 +279,9 @@ file_identity_key="${file_identity_key:-${file_identity_key_default}}"
 
 # functions ────────────────────────────────────────────────────────────────────
 
-device_file_name () {
+device_file_name_format () {
 
-	# device name as file name part: lowercase - spaces as '-' - safe characters only
+	# device name as file name part in lowercase with spaces as dashes and safe characters only
 
 	local name_device="${1,,}"
 
@@ -319,7 +324,7 @@ devices_read () {
 
 		elif [[ "${line_device}" = ${prefix_certificate}* ]]
 		then
-			# stored on one line: quoted if padded - newlines escaped as '\n'
+			# stored on one line, quoted when padded, newlines escaped as \n
 
 			certificate_device="${line_device#${prefix_certificate}}"
 			certificate_device="${certificate_device#\"}"
@@ -330,9 +335,9 @@ devices_read () {
 	done < "${file_trusted_devices}"
 }
 
-index_tabs () {
+tabs_column_count () {
 
-	# tabs from a text position to a column - tab width 4
+	# tabs from a text position to a column at tab width 4
 
 	local position_index="${1}"
 	local column_index="${2}"
@@ -369,14 +374,14 @@ devices_backup () {
 		return "${status_read}"
 	fi
 
-	# index columns aligned on tab stops (tab width 4):
+	# index columns on tab stops at tab width 4
 	# label column one tab wider than the longest label: label / id / type
 
 	width_label_index=0
 
 	for id_device in "${list_order_device[@]}"
 	do
-		name_device="$(device_file_name "${list_names_device[${id_device}]}")"
+		name_device="$(device_file_name_format "${list_names_device[${id_device}]}")"
 
 		if [ "${#name_device}" -gt "${width_label_index}" ]
 		then
@@ -390,7 +395,7 @@ devices_backup () {
 
 	for id_device in "${list_order_device[@]}"
 	do
-		name_device="$(device_file_name "${list_names_device[${id_device}]}")"
+		name_device="$(device_file_name_format "${list_names_device[${id_device}]}")"
 
 		name_certificate_device="${prefix_certificate_device}${name_device}${suffix_certificate_device}"
 
@@ -428,7 +433,7 @@ devices_backup () {
 			fi
 		fi
 
-		printf "${format_index}" "${name_device}" "$(index_tabs "${#name_device}" "${column_label_index}")" "${id_device}" "${list_types_device[${id_device}]}" >> "${file_device_index}"
+		printf "${format_index}" "${name_device}" "$(tabs_column_count "${#name_device}" "${column_label_index}")" "${id_device}" "${list_types_device[${id_device}]}" >> "${file_device_index}"
 
 		frobulator.scs "Backup success - device" "[ '${list_names_device[${id_device}]}'${marker_spc}${marker_hnt}${marker_spc}${id_device:0:8} ]"
 	done
@@ -438,7 +443,7 @@ devices_backup () {
 
 identity_backup () {
 
-	# certificate and name into the directory - private key to its private file
+	# certificate and name into the directory, private key into its private file
 
 	local directory_identity_key
 	local status_copy
@@ -460,7 +465,7 @@ identity_backup () {
 
 	if [ "${status_copy}" -eq 0 ]
 	then
-		cp --force "${directory_kde_connect}/${name_config}" "${file_identity_configuration}"
+		cp --force "${directory_kde_connect}/${name_configuration}" "${file_identity_configuration}"
 
 		status_copy="${?}"
 	fi
@@ -479,17 +484,17 @@ identity_backup () {
 
 service_stop () {
 
-	# this user's kde connect service process id - empty if not running
+	# kde connect service process id of this user, empty when not running
 
 	local id_process_service
 
-	id_process_service="$(pgrep --exact --euid "${USER}" "${name_service}")"
+	id_process_service="$(pgrep --exact --euid "${name_user}" "${name_service}")"
 
 	if [ -n "${id_process_service}" ]
 	then
 		frobulator.stp "Stopping" "[ ${name_service} ]"
 
-		pkill --exact --euid "${USER}" "${name_service}"
+		pkill --exact --euid "${name_user}" "${name_service}"
 
 		sleep "${delay_stop}"
 	fi
@@ -525,7 +530,7 @@ devices_restore () {
 		return 1
 	fi
 
-	# keep devices already paired on this computer - replace those being restored
+	# devices already paired on this computer kept, those being restored replaced
 
 	if [ -f "${file_trusted_devices}" ]
 	then
@@ -576,11 +581,11 @@ devices_restore () {
 
 		# default plugin configuration when the device has none
 
-		if [ ! -f "${directory_kde_connect}/${id_device}/${name_config}" ]
+		if [ ! -f "${directory_kde_connect}/${id_device}/${name_configuration}" ]
 		then
 			mkdir --parents "${directory_kde_connect}/${id_device}"
 
-			printf '%s\n' "${list_config_default[@]}" > "${directory_kde_connect}/${id_device}/${name_config}"
+			printf '%s\n' "${list_configuration_default[@]}" > "${directory_kde_connect}/${id_device}/${name_configuration}"
 		fi
 
 		frobulator.scs "Restore success - device" "[ '${list_names_device[${id_device}]}'${marker_spc}${marker_hnt}${marker_spc}${id_device:0:8} ]"
@@ -634,7 +639,7 @@ identity_restore () {
 
 	if [ -f "${file_identity_configuration}" ]
 	then
-		cp --force "${file_identity_configuration}" "${directory_kde_connect}/${name_config}"
+		cp --force "${file_identity_configuration}" "${directory_kde_connect}/${name_configuration}"
 	fi
 
 	frobulator.permissions "${mode_permissions}" "${directory_kde_connect}/${name_private_key}" "${directory_kde_connect}/${name_certificate}" > "${sink}"
@@ -721,8 +726,8 @@ places_update () {
 
 commands_apply () {
 
-	# same run commands on every paired device - written as kde connect stores them:
-	# json object of '_uuid_' keys inside @ByteArray - keys derived from the command name
+	# same run commands on every paired device written as kde connect stores them
+	# json object of _uuid_ keys inside @ByteArray with keys derived from the command name
 
 	local status=0
 
@@ -751,7 +756,7 @@ commands_apply () {
 			continue
 		fi
 
-		# stable key from the name - unchanged commands keep their key
+		# stable key from the name so unchanged commands keep their key
 
 		hash_command="$(printf '%s' "${name_command}" | md5sum)"
 		key_command="_${hash_command:0:8}_${hash_command:8:4}_${hash_command:12:4}_${hash_command:16:4}_${hash_command:20:12}_"
@@ -773,7 +778,7 @@ commands_apply () {
 
 	json_commands+="${json_close}"
 
-	# kde config value: quoted - backslashes and quotes escaped again
+	# kde configuration value quoted with backslashes and quotes escaped again
 
 	value_commands="${json_commands//\\/\\\\}"
 	value_commands="${value_commands//\"/\\\"}"
@@ -784,7 +789,7 @@ commands_apply () {
 
 		mkdir --parents "${directory_run_command}"
 
-		printf "${format_run_config}" "${value_commands}" > "${directory_run_command}/${name_config}"
+		printf "${format_run_configuration}" "${value_commands}" > "${directory_run_command}/${name_configuration}"
 
 		frobulator.track || continue
 
@@ -812,7 +817,7 @@ list=()
 
 # configuration ────────────────────────────────────────────────────────────────
 
-# kde connect command line client - empty if not installed
+# kde connect command line client, empty when not installed
 
 command_kde_connect="$(command -v kdeconnect-cli)"
 

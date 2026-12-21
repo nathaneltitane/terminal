@@ -25,8 +25,14 @@ version="2026-12-10"
 
 # variables ────────────────────────────────────────────────────────────────────
 
+# environment acquisition
+
+directory_home="${HOME}"
+name_user="${USER}"
+version_termux="${TERMUX_VERSION}"
+
 option_install="install"
-directory_install="${HOME}"/.local/bin
+directory_install="${directory_home}"/.local/bin
 prefix_sudo="sudo "
 code_color_user="3"
 
@@ -102,7 +108,7 @@ then
 
 	if [ "${option}" = "${option_install}" ]
 	then
-		# blank line - output separated from the shell prompt
+		# blank line separating output from the shell prompt
 
 		echo
 
@@ -127,39 +133,39 @@ fi
 
 # bash ─────────────────────────────────────────────────────────────────────────
 
-if [ -f "${HOME}"/.bash_aliases ]
+if [ -f "${directory_home}"/.bash_aliases ]
 then
 	alias 'sa'='. "${HOME}"/.bash_aliases'
 fi
 
-if [ -f "${HOME}"/.bash_funtions ]
+if [ -f "${directory_home}"/.bash_functions ]
 then
 	alias 'sf'='. "${HOME}"/.bash_functions'
 fi
 
-if [ -f "${HOME}"/.bashrc ]
+if [ -f "${directory_home}"/.bashrc ]
 then
 	alias 'sc'='. "${HOME}"/.bashrc'
 fi
 
-if [ -f "${HOME}"/.bash_login ]
+if [ -f "${directory_home}"/.bash_login ]
 then
 	alias 'si'='. "${HOME}"/.bash_login'
 fi
 
-if [ -f "${HOME}"/.bash_logout ]
+if [ -f "${directory_home}"/.bash_logout ]
 then
 	alias 'so'='. "${HOME}"/.bash_logout'
 fi
 
-if [ -f "${HOME}"/.bash_profile ]
+if [ -f "${directory_home}"/.bash_profile ]
 then
 	alias 'sp'='. "${HOME}"/.bash_profile'
 fi
 
 # directories ──────────────────────────────────────────────────────────────────
 
-# 'cd' path - empty if not installed
+# cd path, empty when not installed
 
 command_cd="$(command -v cd)"
 
@@ -170,20 +176,20 @@ fi
 
 unset command_cd
 
-# folders present on this system - empty if absent
+# folders present on this system, empty when absent
 
-directory_home="$(ls -d "${HOME}" 2> "${sink}")"
+directory_home_present="$(ls -d "${directory_home}" 2> "${sink}")"
 directory_media="$(ls -d /media 2> "${sink}")"
 directory_external="$(ls -d /media/[eE]xternal 2> "${sink}")"
 directory_internal="$(ls -d /media/[iI]nternal 2> "${sink}")"
 directory_files="$(ls -d /media/[fF]iles 2> "${sink}")"
 
-if [ -n "${directory_home}" ]
+if [ -n "${directory_home_present}" ]
 then
 	alias 'home'='cd "${HOME}"'
 fi
 
-unset directory_home
+unset directory_home_present
 
 if [ -n "${directory_media}" ]
 then
@@ -215,7 +221,7 @@ unset directory_files
 
 # git  ─────────────────────────────────────────────────────────────────────────
 
-# 'git' path - empty if not installed
+# git path, empty when not installed
 
 command_git="$(command -v git)"
 
@@ -233,9 +239,9 @@ fi
 
 unset command_git
 
-# git folders - first one found is used - empty if absent
+# git folders, the first one found used, empty when absent
 
-directory_git_home="$(ls -d "${HOME}"/[gG]it 2> "${sink}")"
+directory_git_home="$(ls -d "${directory_home}"/[gG]it 2> "${sink}")"
 directory_git_external="$(ls -d "${PREFIX}"/media/[eE]xternal/[gG]it 2> "${sink}")"
 directory_git_internal="$(ls -d "${PREFIX}"/media/[iI]nternal/[gG]it 2> "${sink}")"
 
@@ -258,13 +264,13 @@ unset directory_git_internal
 
 # packages ─────────────────────────────────────────────────────────────────────
 
-# 'apt-get' path - empty if not installed
+# apt-get path, empty when not installed
 
 command_apt_get="$(command -v apt-get)"
 
 if [ -n "${command_apt_get}" ]
 then
-	# 'sudo' path - empty if not installed
+	# sudo path, empty when not installed
 
 	command_sudo="$(command -v sudo)"
 
@@ -293,13 +299,13 @@ fi
 
 unset command_apt_get
 
-# 'apt-cache' path - empty if not installed
+# apt-cache path, empty when not installed
 
 command_apt_cache="$(command -v apt-cache)"
 
 if [ -n "${command_apt_cache}" ]
 then
-	# 'sudo' path - empty if not installed
+	# sudo path, empty when not installed
 
 	command_sudo="$(command -v sudo)"
 
@@ -320,7 +326,7 @@ unset command_apt_cache
 
 # system ───────────────────────────────────────────────────────────────────────
 
-# 'sudo' and 'systemctl' paths - empty if not installed
+# sudo and systemctl paths, empty when not installed
 
 command_sudo="$(command -v sudo)"
 command_systemctl="$(command -v systemctl)"
@@ -338,13 +344,13 @@ unset command_systemctl
 
 # filters ──────────────────────────────────────────────────────────────────────
 
-# 'grep' path - empty if not installed
+# grep path, empty when not installed
 
 command_grep="$(command -v grep)"
 
 if [ -n "${command_grep}" ]
 then
-	# 'env' path - empty if not installed
+	# env path, empty when not installed
 
 	command_env="$(command -v env)"
 
@@ -353,7 +359,7 @@ then
 		alias 'environment'='env | grep -i'
 	fi
 
-	# 'ls' path - empty if not installed
+	# ls path, empty when not installed
 
 	command_ls="$(command -v ls)"
 
@@ -362,7 +368,7 @@ then
 		alias 'files'='ls -a | grep -i'
 	fi
 
-	# 'ps' path - empty if not installed
+	# ps path, empty when not installed
 
 	command_ps="$(command -v ps)"
 
@@ -377,7 +383,7 @@ unset command_grep
 
 # session ──────────────────────────────────────────────────────────────────────
 
-# 'exit' path - empty if not installed
+# exit path, empty when not installed
 
 command_exit="$(command -v exit)"
 
@@ -388,7 +394,7 @@ fi
 
 unset command_exit
 
-# 'logout' path - empty if not installed
+# logout path, empty when not installed
 
 command_logout="$(command -v logout)"
 
@@ -401,7 +407,7 @@ unset command_logout
 
 # commands ─────────────────────────────────────────────────────────────────────
 
-# 'chgrp' path - empty if not installed
+# chgrp path, empty when not installed
 
 command_chgrp="$(command -v chgrp)"
 
@@ -412,7 +418,7 @@ fi
 
 unset command_chgrp
 
-# 'chmod' path - empty if not installed
+# chmod path, empty when not installed
 
 command_chmod="$(command -v chmod)"
 
@@ -423,7 +429,7 @@ fi
 
 unset command_chmod
 
-# 'chown' path - empty if not installed
+# chown path, empty when not installed
 
 command_chown="$(command -v chown)"
 
@@ -434,7 +440,7 @@ fi
 
 unset command_chown
 
-# 'command' path - empty if not installed
+# command path, empty when not installed
 
 command_command="$(command -v command)"
 
@@ -445,7 +451,7 @@ fi
 
 unset command_command
 
-# 'curl' path - empty if not installed
+# curl path, empty when not installed
 
 command_curl="$(command -v curl)"
 
@@ -454,7 +460,7 @@ then
 	alias 'header'='curl -I'
 fi
 
-# 'df' path - empty if not installed
+# df path, empty when not installed
 
 command_df="$(command -v df)"
 
@@ -465,7 +471,7 @@ fi
 
 unset command_df
 
-# 'du' path - empty if not installed
+# du path, empty when not installed
 
 command_du="$(command -v du)"
 
@@ -477,7 +483,7 @@ fi
 
 unset command_du
 
-# 'htop' path - empty if not installed
+# htop path, empty when not installed
 
 command_htop="$(command -v htop)"
 
@@ -489,7 +495,7 @@ fi
 
 unset command_htop
 
-# 'ls' path - empty if not installed
+# ls path, empty when not installed
 
 command_ls="$(command -v ls)"
 
@@ -498,7 +504,7 @@ then
 	alias 'latest'='echo ; ls -a -h -l -t | head -11 ; echo'
 	fi
 
-# 'mount' and 'column' paths - empty if not installed
+# mount and column paths, empty when not installed
 
 command_mount="$(command -v mount)"
 command_column="$(command -v column)"
@@ -512,7 +518,7 @@ unset command_column
 unset command_ls
 unset command_mount
 
-# 'nano' path - empty if not installed
+# nano path, empty when not installed
 
 command_nano="$(command -v nano)"
 
@@ -523,7 +529,7 @@ fi
 
 unset command_nano
 
-# 'ss' path - empty if not installed
+# ss path, empty when not installed
 
 command_ss="$(command -v ss)"
 
@@ -534,7 +540,7 @@ fi
 
 unset command_ss
 
-# 'pgrep' path - empty if not installed
+# pgrep path, empty when not installed
 
 command_pgrep="$(command -v pgrep)"
 
@@ -545,7 +551,7 @@ fi
 
 unset command_pgrep
 
-# 'pstree' path - empty if not installed
+# pstree path, empty when not installed
 
 command_pstree="$(command -v pstree)"
 
@@ -556,7 +562,7 @@ fi
 
 unset command_pstree
 
-# 'ping' path - empty if not installed
+# ping path, empty when not installed
 
 command_ping="$(command -v ping)"
 
@@ -567,7 +573,7 @@ fi
 
 unset command_ping
 
-# 'ps' path - empty if not installed
+# ps path, empty when not installed
 
 command_ps="$(command -v ps)"
 
@@ -579,7 +585,7 @@ fi
 
 unset command_ps
 
-# 'rm' path - empty if not installed
+# rm path, empty when not installed
 
 command_rm="$(command -v rm)"
 
@@ -590,7 +596,7 @@ fi
 
 unset command_rm
 
-# 'rsync' path - empty if not installed
+# rsync path, empty when not installed
 
 command_rsync="$(command -v rsync)"
 
@@ -601,7 +607,7 @@ fi
 
 unset command_rsync
 
-# 'cp' path - empty if not installed
+# cp path, empty when not installed
 
 command_cp="$(command -v cp)"
 
@@ -612,7 +618,7 @@ fi
 
 unset command_cp
 
-# 'shutdown' path - empty if not installed
+# shutdown path, empty when not installed
 
 command_shutdown="$(command -v shutdown)"
 
@@ -623,21 +629,21 @@ fi
 
 unset command_shutdown
 
-# 'sudo' and 'tput' paths - empty if not installed
+# sudo and tput paths, empty when not installed
 
 command_sudo="$(command -v sudo)"
 command_tput="$(command -v tput)"
 
 if [ -n "${command_sudo}" ] && [ -n "${command_tput}" ]
 then
-	# password prompt colors: user name in yellow - then back to normal
+	# password prompt with the user name in yellow, then back to normal
 
 	color_user="$(tput setaf "${code_color_user}")"
 	color_reset="$(tput sgr 0)"
 
 	# expand aliases after sudo
 
-	alias 'sudo'="sudo -p \"[ ${color_user}${USER}${color_reset} ] >_ ? \" "
+	alias 'sudo'="sudo -p \"[ ${color_user}${name_user}${color_reset} ] >_ ? \" "
 fi
 
 unset color_user
@@ -645,7 +651,7 @@ unset color_reset
 unset command_sudo
 unset command_tput
 
-# 'wget' path - empty if not installed
+# wget path, empty when not installed
 
 command_wget="$(command -v wget)"
 
@@ -656,7 +662,7 @@ fi
 
 unset command_wget
 
-# 'tree' path - empty if not installed
+# tree path, empty when not installed
 
 command_tree="$(command -v tree)"
 
@@ -668,7 +674,7 @@ fi
 
 unset command_tree
 
-# 'journalctl' path - empty if not installed
+# journalctl path, empty when not installed
 
 command_journalctl="$(command -v journalctl)"
 
@@ -679,7 +685,7 @@ fi
 
 unset command_journalctl
 
-# 'ip' path - empty if not installed
+# ip path, empty when not installed
 
 command_ip="$(command -v ip)"
 
@@ -690,7 +696,7 @@ fi
 
 unset command_ip
 
-# 'curl' path - empty if not installed
+# curl path, empty when not installed
 
 command_curl="$(command -v curl)"
 
@@ -701,7 +707,7 @@ fi
 
 unset command_curl
 
-# 'free' path - empty if not installed
+# free path, empty when not installed
 
 command_free="$(command -v free)"
 
@@ -712,7 +718,7 @@ fi
 
 unset command_free
 
-# 'lsblk' path - empty if not installed
+# lsblk path, empty when not installed
 
 command_lsblk="$(command -v lsblk)"
 
@@ -725,7 +731,7 @@ unset command_lsblk
 
 # models ───────────────────────────────────────────────────────────────────────
 
-# 'ollama' path - empty if not installed
+# ollama path, empty when not installed
 
 command_ollama="$(command -v ollama)"
 
@@ -738,9 +744,9 @@ unset command_ollama
 
 # dextop ───────────────────────────────────────────────────────────────────────
 
-if [ -n "${TERMUX_VERSION}" ]
+if [ -n "${version_termux}" ]
 then
-	# 'dextop' path - empty if not installed
+	# dextop path, empty when not installed
 
 	command_dextop="$(command -v dextop)"
 
@@ -763,7 +769,7 @@ then
 		alias 'dua'='bash dextop -u utility all'
 	fi
 
-	# 'am' path - empty if not installed
+	# am path, empty when not installed
 
 	command_am="$(command -v am)"
 
@@ -781,3 +787,14 @@ fi
 
 unset command_am
 unset command_dextop
+
+# startup environment names cleared once the outermost startup file ends, sourced files keep them for their caller
+
+if [ "${#BASH_SOURCE[@]}" -eq 1 ]
+then
+	unset directory_home
+	unset directory_prefix
+	unset version_termux
+	unset name_user
+	unset display_x11
+fi

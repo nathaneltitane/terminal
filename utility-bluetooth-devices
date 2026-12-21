@@ -147,15 +147,15 @@ done
 
 # variables ────────────────────────────────────────────────────────────────────
 
-# bluez device store: pairing keys / names / aliases / trust - root only
+# root only bluez device store of pairing keys, names, aliases and trust
 
 directory_bluetooth="/var/lib/bluetooth"
 
-# audio settings per device as plain text - applied through pulseaudio on restore
+# plain text audio settings per device applied through pulseaudio on restore
 
 file_bluetooth_keys_default="/media/internal/.bluetooth-keys"
 
-# paired devices and list column - shared by the device and audio backups
+# paired devices and list column shared by the device and audio backups
 
 list_labels_device=()
 list_addresses_device=()
@@ -174,7 +174,7 @@ key_alias="Alias"
 key_name="Name"
 value_default="default"
 name_service_bluetooth="bluetooth"
-name_file_info="info"
+name_file_information="info"
 name_file_settings="settings"
 name_directory_archive="bluetooth"
 name_keys_archive="bluetooth-keys"
@@ -224,9 +224,9 @@ file_bluetooth_keys="${file_bluetooth_keys:-${file_bluetooth_keys_default}}"
 
 # functions ────────────────────────────────────────────────────────────────────
 
-adapter_address () {
+adapter_address_find () {
 
-	# default bluetooth adapter address - or the only one already stored
+	# default bluetooth adapter address or the only one already stored
 
 	local label_controller="Controller "
 	local pattern_controller='^Controller'
@@ -268,7 +268,7 @@ adapter_address () {
 
 device_label () {
 
-	# device name as label: lowercase - spaces as '-' - safe characters only
+	# device name as label in lowercase with spaces as dashes and safe characters only
 
 	local character_dash="-"
 	local pattern_unsafe='[^a-z0-9_-]'
@@ -282,7 +282,7 @@ device_label () {
 	echo "${name_device:-${name_device_default}}"
 }
 
-info_value () {
+information_value_read () {
 
 	# value of a key in the [General] section of a bluez info file
 
@@ -290,30 +290,30 @@ info_value () {
 	local name_section_general="General"
 	local separator_key="="
 
-	local file_info="${1}"
-	local key_info="${2}"
+	local file_information="${1}"
+	local key_information="${2}"
 
-	local line_info
-	local section_info
+	local line_information
+	local section_information
 
-	while IFS= read -r line_info
+	while IFS= read -r line_information
 	do
-		if [[ "${line_info}" =~ ${pattern_section} ]]
+		if [[ "${line_information}" =~ ${pattern_section} ]]
 		then
-			section_info="${BASH_REMATCH[1]}"
+			section_information="${BASH_REMATCH[1]}"
 
-		elif [ "${section_info}" = "${name_section_general}" ] && [[ "${line_info}" = "${key_info}${separator_key}"* ]]
+		elif [ "${section_information}" = "${name_section_general}" ] && [[ "${line_information}" = "${key_information}${separator_key}"* ]]
 		then
-			echo "${line_info#*"${separator_key}"}"
+			echo "${line_information#*"${separator_key}"}"
 
 			return 0
 		fi
-	done < "${file_info}"
+	done < "${file_information}"
 }
 
-index_tabs () {
+tabs_column_count () {
 
-	# tabs from a text position to a column - tab width 4
+	# tabs from a text position to a column at tab width 4
 
 	local position_index="${1}"
 	local column_index="${2}"
@@ -345,7 +345,7 @@ devices_backup () {
 	local index_device
 	local file_keys_archive
 
-	adapter="$(adapter_address)"
+	adapter="$(adapter_address_find)"
 
 	if [ -z "${adapter}" ] || [ ! -d "${directory_bluetooth}/${adapter}" ]
 	then
@@ -358,17 +358,17 @@ devices_backup () {
 
 	for directory_device in "${directory_bluetooth}/${adapter}"/${pattern_address}
 	do
-		if [ ! -f "${directory_device}/${name_file_info}" ]
+		if [ ! -f "${directory_device}/${name_file_information}" ]
 		then
 			continue
 		fi
 
 		address_device="${directory_device##*/}"
 
-		# alias set on this computer - otherwise the name the device reports
+		# alias set on this computer or the name the device reports
 
-		alias_device="$(info_value "${directory_device}/${name_file_info}" "${key_alias}")"
-		name_device_reported="$(info_value "${directory_device}/${name_file_info}" "${key_name}")"
+		alias_device="$(information_value_read "${directory_device}/${name_file_information}" "${key_alias}")"
+		name_device_reported="$(information_value_read "${directory_device}/${name_file_information}" "${key_name}")"
 
 		name_device="${alias_device:-${name_device_reported}}"
 
@@ -387,7 +387,7 @@ devices_backup () {
 		fi
 	done
 
-	# columns aligned on tab stops (tab width 4): label column one tab wider than the longest label
+	# columns on tab stops at tab width 4 with the label column one tab wider than the longest label
 
 	column_label_index=$(( ( width_label_index / width_tab + 2 ) * width_tab ))
 
@@ -395,10 +395,10 @@ devices_backup () {
 
 	for index_device in "${!list_labels_device[@]}"
 	do
-		printf "${format_device_line}"															\
-			"${list_labels_device[${index_device}]}"											\
-			"$(index_tabs "${#list_labels_device[${index_device}]}" "${column_label_index}")"	\
-			"${list_addresses_device[${index_device}]}"											\
+		printf "${format_device_line}"																	\
+			"${list_labels_device[${index_device}]}"													\
+			"$(tabs_column_count "${#list_labels_device[${index_device}]}" "${column_label_index}")"	\
+			"${list_addresses_device[${index_device}]}"													\
 			"${list_names_device[${index_device}]}"												>> "${file_device_index}"
 
 		frobulator.scs "Backup success - device" "[ '${list_labels_device[${index_device}]}'${marker_spc}${marker_hnt}${marker_spc}${list_addresses_device[${index_device}]} ]"
@@ -431,9 +431,9 @@ devices_backup () {
 	return "${status}"
 }
 
-audio_user () {
+user_command_run () {
 
-	# run a command as the desktop user - inside their session
+	# command run as the desktop user inside their session
 
 	local directory_runtime_user="/run/user"
 	local name_variable_runtime="XDG_RUNTIME_DIR"
@@ -447,9 +447,9 @@ audio_user () {
 	sudo --user="${name_user_audio}" "${name_variable_runtime}=${directory_runtime_user}/${id_user_audio}" "${@}"
 }
 
-audio_sink_name () {
+audio_sink_name_find () {
 
-	# bluetooth device pulseaudio sink - whatever its profile
+	# pulseaudio sink of a bluetooth device whatever its profile
 
 	local prefix_sink_bluez="bluez_sink."
 
@@ -466,12 +466,12 @@ audio_sink_name () {
 
 			return 0
 		fi
-	done < <(audio_user pactl list short sinks 2> "${sink}")
+	done < <(user_command_run pactl list short sinks 2> "${sink}")
 
 	return 1
 }
 
-audio_card_profile () {
+audio_card_profile_read () {
 
 	# active profile of a bluetooth device's pulseaudio card
 
@@ -500,14 +500,14 @@ audio_card_profile () {
 
 			return 0
 		fi
-	done < <(audio_user pactl list cards 2> "${sink}")
+	done < <(user_command_run pactl list cards 2> "${sink}")
 
 	return 1
 }
 
 audio_backup () {
 
-	# profile / volume / mute / default output of each connected device - as plain text
+	# profile, volume, mute and default output of each connected device as plain text
 
 	local separator_volume="/ "
 	local character_percent="%"
@@ -529,9 +529,9 @@ audio_backup () {
 
 	local -A list_lines_saved_audio=()
 
-	name_sink_default="$(audio_user pactl get-default-sink 2> "${sink}")"
+	name_sink_default="$(user_command_run pactl get-default-sink 2> "${sink}")"
 
-	# previous settings - kept for devices not connected now
+	# previous settings kept for devices not connected now
 
 	if [ -f "${file_audio_settings}" ]
 	then
@@ -547,7 +547,7 @@ audio_backup () {
 
 	for index_audio in "${!list_addresses_device[@]}"
 	do
-		name_sink="$(audio_sink_name "${list_addresses_device[${index_audio}]}")"
+		name_sink="$(audio_sink_name_find "${list_addresses_device[${index_audio}]}")"
 
 		if [ -z "${name_sink}" ]
 		then
@@ -567,14 +567,14 @@ audio_backup () {
 			continue
 		fi
 
-		profile_audio="$(audio_card_profile "${list_addresses_device[${index_audio}]}")"
+		profile_audio="$(audio_card_profile_read "${list_addresses_device[${index_audio}]}")"
 
-		volume_audio="$(audio_user pactl get-sink-volume "${name_sink}" 2> "${sink}")"
+		volume_audio="$(user_command_run pactl get-sink-volume "${name_sink}" 2> "${sink}")"
 		volume_audio="${volume_audio#*"${separator_volume}"}"
 		volume_audio="${volume_audio%%"${character_percent}"*}${character_percent}"
 		volume_audio="${volume_audio//"${character_space}"/}"
 
-		state_mute="$(audio_user pactl get-sink-mute "${name_sink}" 2> "${sink}")"
+		state_mute="$(user_command_run pactl get-sink-mute "${name_sink}" 2> "${sink}")"
 		state_mute="${state_mute#"${label_mute}"}"
 
 		unset label_default
@@ -584,13 +584,13 @@ audio_backup () {
 			label_default="${value_default}"
 		fi
 
-		printf "${format_audio_line}"															\
-			"${list_labels_device[${index_audio}]}"												\
-			"$(index_tabs "${#list_labels_device[${index_audio}]}" "${column_label_index}")"	\
-			"${list_addresses_device[${index_audio}]}"											\
-			"${profile_audio}"																	\
-			"${volume_audio}"																	\
-			"${state_mute}"																		\
+		printf "${format_audio_line}"																	\
+			"${list_labels_device[${index_audio}]}"														\
+			"$(tabs_column_count "${#list_labels_device[${index_audio}]}" "${column_label_index}")"		\
+			"${list_addresses_device[${index_audio}]}"													\
+			"${profile_audio}"																			\
+			"${volume_audio}"																			\
+			"${state_mute}"																				\
 			"${label_default:+${character_tab}${label_default}}"								>> "${file_audio_settings}"
 
 		count_lines_audio=$(( count_lines_audio + 1 ))
@@ -622,7 +622,7 @@ devices_restore () {
 		return 1
 	fi
 
-	adapter="$(adapter_address)"
+	adapter="$(adapter_address_find)"
 
 	if [ -z "${adapter}" ]
 	then
@@ -649,7 +649,7 @@ devices_restore () {
 
 	systemctl stop "${name_service_bluetooth}"
 
-	# devices go under the current adapter - even if it changed
+	# devices placed under the current adapter even when it changed
 
 	mkdir --parents "${directory_bluetooth}/${adapter}"
 
@@ -657,7 +657,7 @@ devices_restore () {
 	do
 		for directory_device in "${directory_adapter_archived}"/${pattern_address}
 		do
-			if [ ! -f "${directory_device}/${name_file_info}" ]
+			if [ ! -f "${directory_device}/${name_file_information}" ]
 			then
 				continue
 			fi
@@ -668,10 +668,10 @@ devices_restore () {
 
 			frobulator.track
 
-			# alias set on this computer - otherwise the name the device reports
+			# alias set on this computer or the name the device reports
 
-			alias_device="$(info_value "${directory_device}/${name_file_info}" "${key_alias}")"
-			name_device_reported="$(info_value "${directory_device}/${name_file_info}" "${key_name}")"
+			alias_device="$(information_value_read "${directory_device}/${name_file_information}" "${key_alias}")"
+			name_device_reported="$(information_value_read "${directory_device}/${name_file_information}" "${key_name}")"
 
 			name_device="${alias_device:-${name_device_reported}}"
 
@@ -680,7 +680,7 @@ devices_restore () {
 			frobulator.scs "Restore success - device" "[ '${label_list_device}'${marker_spc}${marker_hnt}${marker_spc}${address_device} ]"
 		done
 
-		# adapter settings (name / discoverable) only for the same adapter
+		# adapter name and discoverable setting only for the same adapter
 
 		if [ "${directory_adapter_archived##*/}" = "${adapter}" ] && [ -f "${directory_adapter_archived}/${name_file_settings}" ]
 		then
@@ -701,7 +701,7 @@ devices_restore () {
 
 audio_restore () {
 
-	# connect each device - then apply its saved profile / volume / mute / default output
+	# each device connected, then its saved profile, volume, mute and default output applied
 
 	local text_connected="Connected: yes"
 	local count_attempts_connect="6"
@@ -736,7 +736,7 @@ audio_restore () {
 
 		for (( index_attempt_audio = 1 ; index_attempt_audio <= count_attempts_connect ; index_attempt_audio ++ ))
 		do
-			# bluez device details - including its 'Connected: yes / no' line
+			# bluez device details including the Connected line
 
 			information_device_audio="$(bluetoothctl info "${address_audio}" 2> "${sink}")"
 
@@ -754,7 +754,7 @@ audio_restore () {
 
 		for (( index_second_audio = 1 ; index_second_audio <= count_attempts_sink ; index_second_audio ++ ))
 		do
-			name_sink="$(audio_sink_name "${address_audio}")"
+			name_sink="$(audio_sink_name_find "${address_audio}")"
 
 			if [ -n "${name_sink}" ]
 			then
@@ -775,7 +775,7 @@ audio_restore () {
 
 		if [ -n "${profile_audio}" ]
 		then
-			audio_user pactl set-card-profile "${prefix_card_bluez}${address_audio//"${character_colon}"/"${character_underscore}"}" "${profile_audio}" 2> "${sink}"
+			user_command_run pactl set-card-profile "${prefix_card_bluez}${address_audio//"${character_colon}"/"${character_underscore}"}" "${profile_audio}" 2> "${sink}"
 
 			frobulator.track
 
@@ -783,20 +783,20 @@ audio_restore () {
 
 			sleep "${delay_profile}"
 
-			name_sink="$(audio_sink_name "${address_audio}")"
+			name_sink="$(audio_sink_name_find "${address_audio}")"
 		fi
 
-		audio_user pactl set-sink-volume "${name_sink}" "${volume_audio}"
+		user_command_run pactl set-sink-volume "${name_sink}" "${volume_audio}"
 
 		frobulator.track
 
-		audio_user pactl set-sink-mute "${name_sink}" "${state_mute}"
+		user_command_run pactl set-sink-mute "${name_sink}" "${state_mute}"
 
 		frobulator.track
 
 		if [ "${label_default}" = "${value_default}" ]
 		then
-			audio_user pactl set-default-sink "${name_sink}"
+			user_command_run pactl set-default-sink "${name_sink}"
 
 			frobulator.track
 		fi
@@ -825,7 +825,7 @@ list=()
 
 # configuration ────────────────────────────────────────────────────────────────
 
-# bluez command line client - empty if not installed
+# bluez command line client, empty when not installed
 
 command_bluetooth="$(command -v bluetoothctl)"
 

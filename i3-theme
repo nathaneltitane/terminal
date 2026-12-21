@@ -2,7 +2,7 @@
 
 # shared look of the i3 menus
 
-# session properties read once from the environment, the scripts use these names (directives 145-151)
+# session properties read once from the environment into the names the scripts use
 
 directory_home="${HOME}"
 directory_cache="${XDG_CACHE_HOME:-${directory_home}/.cache}"
@@ -11,6 +11,7 @@ directory_runtime="${XDG_RUNTIME_DIR:-/tmp}"
 directory_state="${directory_home}/.local/state/i3"
 directory_session_configuration="${directory_state}/configuration"
 name_user="${USER}"
+name_color_scheme_session="${I3_COLOR_SCHEME}"
 
 # configuration of the user, also inside the session, which points XDG_CONFIG_HOME at its own folder
 
@@ -796,7 +797,7 @@ tab_reset () {
 
 }
 
-color_scheme_known () {
+color_scheme_known_check () {
 
 	# use to test a scheme name against the registry
 
@@ -823,7 +824,7 @@ colors_scheme_apply () {
 
 	color_scheme="${1}"
 
-	if ! color_scheme_known "${color_scheme}"
+	if ! color_scheme_known_check "${color_scheme}"
 	then
 		color_scheme="${list_color_schemes[0]}"
 	fi
@@ -850,7 +851,7 @@ colors_scheme_apply () {
 
 }
 
-color_highlight_known () {
+color_highlight_known_check () {
 
 	# use to test a highlight name against the registry or a #rrggbb code
 
@@ -1081,7 +1082,7 @@ colors_terminal_find () {
 
 }
 
-color_terminal_known () {
+color_terminal_known_check () {
 
 	# use to test a terminal colour choice against the registry
 
@@ -1112,7 +1113,7 @@ color_terminal_saved_read () {
 
 	read -r name_terminal_saved < "${file_color_terminal}"
 
-	if color_terminal_known "${name_terminal_saved}"
+	if color_terminal_known_check "${name_terminal_saved}"
 	then
 		printf '%s' "${name_terminal_saved}"
 	fi
@@ -1140,7 +1141,7 @@ color_highlight_apply () {
 
 	if [ -z "${color_highlight}" ] ||
 	   [ "${color_highlight}" = "${list_color_highlights[0]}" ] ||
-	   ! color_highlight_known "${color_highlight}"
+	   ! color_highlight_known_check "${color_highlight}"
 	then
 		return
 	fi
@@ -1165,7 +1166,7 @@ color_highlight_saved_read () {
 
 	read -r name_highlight_saved < "${file_color_highlight}"
 
-	if color_highlight_known "${name_highlight_saved}"
+	if color_highlight_known_check "${name_highlight_saved}"
 	then
 		printf '%s' "${name_highlight_saved}"
 	fi
@@ -1195,7 +1196,7 @@ color_scheme_saved_read () {
 
 	read -r name_scheme_saved < "${file_color_scheme}"
 
-	if color_scheme_known "${name_scheme_saved}"
+	if color_scheme_known_check "${name_scheme_saved}"
 	then
 		printf '%s' "${name_scheme_saved}"
 	fi
@@ -1295,11 +1296,11 @@ terminal_find () {
 		terminal="$(terminal-default)"
 	fi
 
-	execute_options "${terminal}"
+	options_execute_set "${terminal}"
 
 }
 
-execute_options () {
+options_execute_set () {
 
 	# use to set the run option per terminal
 
@@ -1320,7 +1321,7 @@ execute_options () {
 
 }
 
-title_options () {
+options_title_set () {
 
 	# use to set a window title per terminal
 
@@ -1522,13 +1523,13 @@ menu_colors_show () {
 	while IFS= read -r line_row
 	do
 		printf '<span line_height="%s">%s</span>\n' "${factor_height_row}" "${line_row}"
-	done | "${name_menu_colors}"			\
-		-dmenu								\
-		-markup-rows						\
-		-i									\
-		-l "${lines}"						\
-		-p "${prompt}"						\
-		-m "${monitor_menu_colors}"			\
+	done | "${name_menu_colors}"				\
+		-dmenu									\
+		-markup-rows							\
+		-i										\
+		-l "${lines}"							\
+		-p "${prompt}"							\
+		-m "${monitor_menu_colors}"				\
 		-format "${format_output_menu_colors}"	\
 		-theme "${file_theme_menu_colors}"
 
@@ -1652,7 +1653,7 @@ text_length_cut () {
 
 }
 
-signal_bars () {
+signal_bars_draw () {
 
 	# use to draw signal strength
 
@@ -1743,7 +1744,7 @@ color_highlight="$(color_highlight_saved_read)"
 color_terminal="$(color_terminal_saved_read)"
 color_terminal="${color_terminal:-${list_color_terminals[0]}}"
 
-colors_scheme_apply "${name_color_scheme_saved:-${I3_COLOR_SCHEME}}"
+colors_scheme_apply "${name_color_scheme_saved:-${name_color_scheme_session}}"
 
 # interface font and size kept by the settings
 

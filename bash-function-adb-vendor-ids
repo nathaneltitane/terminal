@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# loaded by "${HOME}"/.local/bin/bash-functions
+# loaded by bash-functions
 
 # adb-vendor-ids ───────────────────────────────────────────────────────────────
 
@@ -33,7 +33,7 @@ adb_vendor_ids () {
 
 	chmod --recursive "${mode_settings}" "${directory_settings}"
 
-	# udev package listing - empty if not installed
+	# udev package listing, empty when not installed
 
 	status_package_udev="$(dpkg -l "${name_package_udev}")"
 

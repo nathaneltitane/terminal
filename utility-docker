@@ -139,7 +139,7 @@ done
 
 # variables ────────────────────────────────────────────────────────────────────
 
-# setup names and docker settings - shared by the setups
+# setup names and docker settings shared by the setups
 
 name_setup_update="auto-update"
 prefix_function_setup="setup_"
@@ -168,7 +168,7 @@ format_run_command='docker run'
 format_run_argument=' \\\n\t%q'
 format_run_end='\n'
 
-# setups - one setup_<name> function each - dashes become underscores
+# setups with one <name>_setup function each, dashes as underscores
 
 list_setups=(
 	"${name_setup_update}"
@@ -179,15 +179,15 @@ list_setups=(
 	tailscale
 )
 
-# containers - one data directory each
+# containers with one data directory each
 
 directory_docker=/var/docker
 
-# timezone of this computer - handed to the containers
+# timezone of this computer handed to the containers
 
 zone_time="$(timedatectl show --property "${property_timezone}" --value 2> "${sink}")"
 
-# lan address of this computer - web interface links
+# lan address of this computer for web interface links
 
 text_addresses="$(hostname -I)"
 
@@ -233,7 +233,7 @@ hint_logs="docker logs ${name_container}"
 
 container_prepare () {
 
-	# previous container removed - data directory kept - created when missing
+	# previous container removed, data directory kept or created
 
 	local status=0
 	local filter_container="name=^${name_container}$"
@@ -262,9 +262,9 @@ container_prepare () {
 	return "${status}"
 }
 
-container_log_line () {
+container_log_line_wait () {
 
-	# first log line holding a text - waited for up to 30 seconds
+	# first log line holding a text, waited for up to 30 seconds
 
 	local text_search="${1}"
 	local seconds=0
@@ -288,7 +288,7 @@ container_log_line () {
 
 container_run () {
 
-	# run file kept beside the data - reused by the automatic updates
+	# run file kept beside the data for the automatic updates
 
 	local status=0
 	local file_run="${directory_container}/${name_file_run}"
@@ -317,9 +317,9 @@ container_run () {
 	return "${status}"
 }
 
-setup_auto_update () {
+auto_update_setup () {
 
-	# daily image updates - containers with a newer image recreated from their run file - data kept
+	# daily image updates recreating containers with a newer image from their run file, data kept
 
 	local status=0
 	local file_update_script="/usr/local/bin/docker-auto-update"
@@ -331,7 +331,7 @@ setup_auto_update () {
 	cat << 'UPDATE' > "${file_update_script}"
 #!/bin/bash
 
-# docker auto update - images pulled - containers with a newer image recreated from their run file
+# images pulled and containers with a newer image recreated from their run file
 
 directory_docker=/var/docker
 
@@ -413,15 +413,15 @@ TIMER
 	return "${status}"
 }
 
-setup_home_assistant () {
+home_assistant_setup () {
 
-	# home automation - host network for device discovery - dbus read only for bluetooth
+	# home automation on the host network for device discovery with dbus read only for bluetooth
 
 	local status=0
 	local port_web="8123"
 	local path_dbus="/run/dbus"
-	local path_config="/config"
-	local name_directory_config="config"
+	local path_configuration="/config"
+	local name_directory_configuration="config"
 	local mode_read_only="ro"
 	local image_container="ghcr.io/home-assistant/home-assistant:stable"
 
@@ -430,7 +430,7 @@ setup_home_assistant () {
 		--name "${name_container}"															\
 		--restart="${policy_restart}"														\
 		--network="${network_host}"															\
-		-v "${directory_container}/${name_directory_config}:${path_config}"					\
+		-v "${directory_container}/${name_directory_configuration}:${path_configuration}"	\
 		-v "${path_dbus}:${path_dbus}:${mode_read_only}"									\
 		-e "${name_environment_timezone}=${zone_time}"										\
 																							"${image_container}"
@@ -442,9 +442,9 @@ setup_home_assistant () {
 	return "${status}"
 }
 
-setup_nextcloud () {
+nextcloud_setup () {
 
-	# file hosting - port 8080 - port 80 kept for pi-hole - admin created in the web interface
+	# file hosting on port 8080 leaving port 80 to pi-hole, admin created in the web interface
 
 	local status=0
 	local port_web="8080"
@@ -469,17 +469,17 @@ setup_nextcloud () {
 	return "${status}"
 }
 
-setup_pi_hole () {
+pi_hole_setup () {
 
-	# network wide ad blocking - random admin password read from the logs
+	# network wide ad blocking with a random admin password read from the logs
 
 	local status=0
 	local port_dns="53"
 	local port_web="80"
 	local address_dns_local="127.0.0.1"
 	local address_dns_upstream="1.1.1.1"
-	local path_config="/etc/pihole"
-	local name_directory_config="etc-pihole"
+	local path_configuration="/etc/pihole"
+	local name_directory_configuration="etc-pihole"
 	local name_environment_listening="FTLCONF_dns_listeningMode"
 	local value_listening="ALL"
 	local text_search_password="password:"
@@ -499,14 +499,14 @@ setup_pi_hole () {
 		-p "${port_dns}:${port_dns}/${protocol_port}"										\
 		-p "${port_dns}:${port_dns}/${protocol_port_udp}"									\
 		-p "${port_web}:${port_web}/${protocol_port}"										\
-		-v "${directory_container}/${name_directory_config}:${path_config}"					\
+		-v "${directory_container}/${name_directory_configuration}:${path_configuration}"	\
 		-e "${name_environment_timezone}=${zone_time}"										\
 		-e "${name_environment_listening}=${value_listening}"								\
 																							"${image_container}"
 
 	frobulator.track || return "${status}"
 
-	line_password="$(container_log_line "${text_search_password}")"
+	line_password="$(container_log_line_wait "${text_search_password}")"
 
 	password_admin="${line_password##*"${separator_password}"}"
 
@@ -526,9 +526,9 @@ setup_pi_hole () {
 	return "${status}"
 }
 
-setup_portainer () {
+portainer_setup () {
 
-	# container management - docker socket - admin created in the web interface within minutes of the first start
+	# container management through the docker socket, admin created in the web interface within minutes of the first start
 
 	local status=0
 	local port_edge="8000"
@@ -556,9 +556,9 @@ setup_portainer () {
 	return "${status}"
 }
 
-setup_tailscale () {
+tailscale_setup () {
 
-	# private network access - host network - tun device - login link read from the logs
+	# private network access over the host network and tun device, login link read from the logs
 
 	local status=0
 	local path_state="/var/lib/tailscale"
@@ -593,7 +593,7 @@ setup_tailscale () {
 
 	frobulator.track || return "${status}"
 
-	line_login="$(container_log_line "${url_login_base}")"
+	line_login="$(container_log_line_wait "${url_login_base}")"
 
 	url_login="${url_login_base}${line_login##*"${url_login_base}"}"
 	url_login="${url_login%% *}"
@@ -629,7 +629,7 @@ list=()
 
 # configuration ────────────────────────────────────────────────────────────────
 
-# container setups - data directory prepared - auto-update installs a timer only
+# container setups prepare their data directory, auto-update installs a timer only
 
 if [ "${option_setup}" != "${name_setup_update}" ]
 then

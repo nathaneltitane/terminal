@@ -27,20 +27,27 @@ version="2026-12-10"
 
 # defaults ─────────────────────────────────────────────────────────────────────
 
+# environment acquisition
+
+directory_home="${HOME}"
+directory_prefix="${PREFIX}"
+version_termux="${TERMUX_VERSION}"
+name_user="${USER}"
+
 self="${BASH_SOURCE[0]}"
 value_install="install"
 name_root="root"
 name_termux="termux"
 name_proot="proot"
-file_completion_prefix="${PREFIX}/share/bash-completion/bash_completion"
+file_completion_prefix="${directory_prefix}/share/bash-completion/bash_completion"
 file_completion_system="/usr/share/bash-completion/bash_completion"
 file_completion_legacy="/etc/bash_completion"
-directory_aliases="${HOME}/.bash-aliases"
-file_aliases="${HOME}/.bash_aliases"
-directory_functions="${HOME}/.bash-functions"
-file_functions="${HOME}/.bash_functions"
-file_login="${HOME}/.bash_login"
-file_profile="${HOME}/.bash_profile"
+directory_aliases="${directory_home}/.bash-aliases"
+file_aliases="${directory_home}/.bash_aliases"
+directory_functions="${directory_home}/.bash-functions"
+file_functions="${directory_home}/.bash_functions"
+file_login="${directory_home}/.bash_login"
+file_profile="${directory_home}/.bash_profile"
 format_color_foreground='\e[38;5;%sm'
 sequence_color_reset='\e[39m'
 prompt_wrap_start='\['
@@ -59,7 +66,7 @@ if [[ "${self}" = "${0}" ]]
 then
 	script="$(basename -- "${self}")"
 
-	directory_install="${HOME}"/.local/bin
+	directory_install="${directory_home}"/.local/bin
 
 	while (( $# ))
 	do
@@ -121,7 +128,7 @@ then
 
 	if [ "${option}" = "${value_install}" ]
 	then
-		# blank line - output separated from the shell prompt
+		# blank line separating output from the shell prompt
 
 		echo
 
@@ -150,21 +157,32 @@ clear
 
 # configuration ────────────────────────────────────────────────────────────────
 
-if [ -n "${TERMUX_VERSION}" ]
+if [ -n "${version_termux}" ]
 then
 	frobulator.fwd "Setting up..."
 fi
 
 # session ──────────────────────────────────────────────────────────────────────
 
+# non-interactive shells stop here, startup environment names cleared first when outermost
+
 if [ -z "${PS1}" ]
 then
+	if [ "${#BASH_SOURCE[@]}" -eq 1 ]
+	then
+		unset directory_home
+		unset directory_prefix
+		unset version_termux
+		unset name_user
+		unset display_x11
+	fi
+
 	return
 fi
 
 # st reads no colour settings, the i3 session keeps the terminal colours for it as escape sequences
 
-file_sequences_terminal="${HOME}/.local/state/i3/terminal-colors"
+file_sequences_terminal="${directory_home}/.local/state/i3/terminal-colors"
 pattern_terminal_sequences="st*"
 
 type_terminal_shell="${TERM:-}"
@@ -188,7 +206,7 @@ HISTFILESIZE=2000
 
 # completion ───────────────────────────────────────────────────────────────────
 
-# posix mode check: status 0 in posix mode - completion is not loaded there
+# posix mode check with status 0 in posix mode, where completion is not loaded
 
 shopt -oq posix
 
@@ -218,11 +236,12 @@ bind 'set completion-ignore-case on'
 
 # user  ────────────────────────────────────────────────────────────────────────
 
-if [ -n "${TERMUX_VERSION}" ]
+if [ -n "${version_termux}" ]
 then
-	if [ -z "${USER}" ]
+	if [ -z "${name_user}" ]
 	then
-		USER="${name_termux}"
+		name_user="${name_termux}"
+		USER="${name_user}"
 	fi
 fi
 
@@ -256,7 +275,7 @@ colors_selection=(
 	teal="30"
 )
 
-# 'tput' path - empty if not installed
+# tput path, empty when not installed
 
 command_tput="$(command -v tput)"
 
@@ -266,7 +285,7 @@ then
 
 	for color in ${colors_selection[@]}
 	do
-		# name and code - split on the equal sign for this read only
+		# name and code split on the equal sign for this read only
 
 		IFS='=' read -r name_color value_color <<< "${color}"
 
@@ -330,7 +349,7 @@ else
 
 	for color in ${colors_selection[@]}
 	do
-		# name and code - split on the equal sign for this read only
+		# name and code split on the equal sign for this read only
 
 		IFS='=' read -r name_color value_color <<< "${color}"
 
@@ -385,12 +404,12 @@ unset command_tput
 
 unset PS1
 
-# logged in user name and running proot container process ids - empty outside one
+# logged in user name and running proot container process ids, empty outside one
 
-name_user="$(id --user --name)"
+name_user_effective="$(id --user --name)"
 id_process_proot="$(pidof "${name_proot}")"
 
-if [ "${name_user}" = "${name_root}" ]
+if [ "${name_user_effective}" = "${name_root}" ]
 then
 	color_prompt="${red}"
 
@@ -403,17 +422,17 @@ else
 fi
 
 PS1+="${prompt_wrap_start}${reset}${prompt_wrap_end}${prompt_bracket_open}"
-PS1+="${prompt_wrap_start}${color_prompt}${prompt_wrap_end}${USER}"
+PS1+="${prompt_wrap_start}${color_prompt}${prompt_wrap_end}${name_user}"
 PS1+="${prompt_wrap_start}${reset}${prompt_wrap_end}${prompt_bracket_close}"
 
-if [ "${name_user}" = "${name_root}" ]
+if [ "${name_user_effective}" = "${name_root}" ]
 then
 	PS1+="${prompt_wrap_start}${white}${prompt_wrap_end}${prompt_symbol}${prompt_marker_root}${prompt_wrap_start}${reset}${prompt_wrap_end}"
 else
 	PS1+="${prompt_wrap_start}${white}${prompt_wrap_end}${prompt_symbol}${prompt_marker_user}${prompt_wrap_start}${reset}${prompt_wrap_end}"
 fi
 
-unset name_user
+unset name_user_effective
 
 unset color_prompt
 
@@ -439,15 +458,15 @@ list_path_container=(
 )
 
 list_path_termux=(
-	"${HOME}/.local/sbin"
-	"${HOME}/.local/bin"
-	"${HOME}/.sbin"
-	"${HOME}/.bin"
+	"${directory_home}/.local/sbin"
+	"${directory_home}/.local/bin"
+	"${directory_home}/.sbin"
+	"${directory_home}/.bin"
 )
 
 list_path_prefix=(
-	"${PREFIX}/sbin"
-	"${PREFIX}/bin"
+	"${directory_prefix}/sbin"
+	"${directory_prefix}/bin"
 )
 
 list_path_android=(
@@ -477,14 +496,14 @@ done
 
 # linked files directory for root shells
 
-if [ "${directory_shell}" != "${HOME}/.local/bin" ]
+if [ "${directory_shell}" != "${directory_home}/.local/bin" ]
 then
 	PATH+="${directory_shell}:"
 fi
 
 # termux prefix
 
-if [ -n "${PREFIX}" ]
+if [ -n "${directory_prefix}" ]
 then
 	for directory_path in "${list_path_prefix[@]}"
 	do
@@ -559,7 +578,7 @@ fi
 
 # profile ──────────────────────────────────────────────────────────────────────
 
-# proot container processes matching by command line - empty outside a container
+# proot container processes matching by command line, empty outside a container
 
 id_process_proot="$(pgrep -f "${name_proot}")"
 
@@ -572,3 +591,14 @@ then
 fi
 
 unset id_process_proot
+
+# startup environment names cleared once the outermost startup file ends, sourced files keep them for their caller
+
+if [ "${#BASH_SOURCE[@]}" -eq 1 ]
+then
+	unset directory_home
+	unset directory_prefix
+	unset version_termux
+	unset name_user
+	unset display_x11
+fi

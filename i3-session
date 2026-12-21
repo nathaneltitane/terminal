@@ -115,7 +115,7 @@ done
 
 # known schemes only
 
-if ! color_scheme_known "${color_scheme}"
+if ! color_scheme_known_check "${color_scheme}"
 then
 	echo
 	echo -e "Usage: ./${script} -s | -t | -c [Scheme] | -l | -h"
@@ -274,7 +274,7 @@ pattern_terminal_open='^[0-9]+$'
 name_desktop_kde="KDE"
 separator_desktops=":"
 
-# kde display management kept off, its kscreen module turns off a sleeping monitor that reports itself unplugged and input cannot wake it again (2026-12-20)
+# kde display management kept off since its kscreen module turns off a sleeping monitor that reports itself unplugged and input cannot wake it again
 
 list_names_daemon_configuration_kde=(
 	kded5rc
@@ -333,13 +333,13 @@ file_colors="${directory_session_schemes}/${name_scheme_colors}.colors"
 
 # functions
 
-color_rgb () {
+color_rgb_convert () {
 
 	# use to convert hex to red green blue
 
-	local text_hex="${1#\#}"
+	local text_hexadecimal="${1#\#}"
 
-	printf "${format_rgb}" "0x${text_hex:0:2}" "0x${text_hex:2:2}" "0x${text_hex:4:2}"
+	printf "${format_rgb}" "0x${text_hexadecimal:0:2}" "0x${text_hexadecimal:2:2}" "0x${text_hexadecimal:4:2}"
 
 }
 
@@ -371,12 +371,12 @@ colors_write () {
 	local rgb_urgent
 	local name_group
 
-	rgb_background="$(color_rgb "${color_background}")"
-	rgb_foreground="$(color_rgb "${color_foreground}")"
-	rgb_grey="$(color_rgb "${color_secondary}")"
-	rgb_highlight="$(color_rgb "${color_selected_background}")"
-	rgb_selected="$(color_rgb "${color_selected_foreground}")"
-	rgb_urgent="$(color_rgb "${color_urgent}")"
+	rgb_background="$(color_rgb_convert "${color_background}")"
+	rgb_foreground="$(color_rgb_convert "${color_foreground}")"
+	rgb_grey="$(color_rgb_convert "${color_secondary}")"
+	rgb_highlight="$(color_rgb_convert "${color_selected_background}")"
+	rgb_selected="$(color_rgb_convert "${color_selected_foreground}")"
+	rgb_urgent="$(color_rgb_convert "${color_urgent}")"
 
 	for name_group in "${list_groups_plain[@]}"
 	do
@@ -476,15 +476,15 @@ colorscheme_write () {
 		"Opacity=1"						\
 		"Blur=false"
 
-	group_write Background "Color=$(color_rgb "${color_terminal_background}")"
-	group_write BackgroundIntense "Color=$(color_rgb "${color_terminal_background}")"
-	group_write Foreground "Color=$(color_rgb "${color_terminal_foreground}")"
-	group_write ForegroundIntense "Color=$(color_rgb "${color_terminal_foreground}")"
+	group_write Background "Color=$(color_rgb_convert "${color_terminal_background}")"
+	group_write BackgroundIntense "Color=$(color_rgb_convert "${color_terminal_background}")"
+	group_write Foreground "Color=$(color_rgb_convert "${color_terminal_foreground}")"
+	group_write ForegroundIntense "Color=$(color_rgb_convert "${color_terminal_foreground}")"
 
 	for index_color in "${!list_colors_terminal_normal[@]}"
 	do
-		group_write "Color${index_color}" "Color=$(color_rgb "${list_colors_terminal_normal[index_color]}")"
-		group_write "Color${index_color}Intense" "Color=$(color_rgb "${list_colors_terminal_intense[index_color]}")"
+		group_write "Color${index_color}" "Color=$(color_rgb_convert "${list_colors_terminal_normal[index_color]}")"
+		group_write "Color${index_color}Intense" "Color=$(color_rgb_convert "${list_colors_terminal_intense[index_color]}")"
 	done
 
 }
@@ -506,7 +506,7 @@ profile_write () {
 
 	group_write "Cursor Options"									\
 		"UseCustomCursorColor=true"									\
-		"CustomCursorColor=$(color_rgb "${color_terminal_cursor}")"
+		"CustomCursorColor=$(color_rgb_convert "${color_terminal_cursor}")"
 
 }
 

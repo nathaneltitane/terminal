@@ -113,7 +113,7 @@ done
 # scheme check against the registry
 
 if [ "${option}" = "color" ] &&
-   ! color_scheme_known "${color_scheme_requested}"
+   ! color_scheme_known_check "${color_scheme_requested}"
 then
 	echo
 	echo -e "Usage: ./${script} -c [${list_color_schemes[*]}]"
@@ -128,7 +128,7 @@ fi
 # highlight check against the registry
 
 if [ "${option}" = "highlight" ] &&
-   ! color_highlight_known "${color_highlight_requested}"
+   ! color_highlight_known_check "${color_highlight_requested}"
 then
 	echo
 	echo -e "Usage: ./${script} -g [${list_color_highlights[*]} #rrggbb]"
@@ -143,7 +143,7 @@ fi
 # terminal colour check against the registry
 
 if [ "${option}" = "terminal" ] &&
-   ! color_terminal_known "${color_terminal_requested,,}"
+   ! color_terminal_known_check "${color_terminal_requested,,}"
 then
 	echo
 	echo -e "Usage: ./${script} -t [${list_color_terminals[*]}]"

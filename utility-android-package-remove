@@ -124,9 +124,14 @@ done
 
 # variables ────────────────────────────────────────────────────────────────────
 
-directory_android="${HOME}/.local/lib/android"
+# environment acquisition
+
+directory_home="${HOME}"
+name_user="${USER}"
+
+directory_android="${directory_home}/.local/lib/android"
 url_android_platform_tools="https://dl.google.com/android/repository/platform-tools-latest-linux.zip"
-directory_binaries="${HOME}/.local/bin"
+directory_binaries="${directory_home}/.local/bin"
 name_platform_tools="platform-tools"
 directory_platform_tools="${directory_android}/${name_platform_tools}"
 name_archive="${name_platform_tools}.zip"
@@ -213,11 +218,11 @@ android_platform_tools_update () {
 
 	list=()
 
-	if [ "${USER}" != "${name_user_root}" ]
+	if [ "${name_user}" != "${name_user_root}" ]
 	then
-		group_user="$(id -g "${USER}")"
+		group_user="$(id -g "${name_user}")"
 
-		chown --recursive "${USER}:${group_user}" "${directory_android}" "${directory_binaries}/${name_adb}" "${directory_binaries}/${name_fastboot}"
+		chown --recursive "${name_user}:${group_user}" "${directory_android}" "${directory_binaries}/${name_adb}" "${directory_binaries}/${name_fastboot}"
 	fi
 
 	export PATH="${directory_binaries}:${directory_platform_tools}:${PATH}"
@@ -301,7 +306,7 @@ android_device_wait () {
 	done
 }
 
-android_debug_bridge () {
+package_manager_run () {
 
 	adb shell pm "${@}"
 
@@ -952,7 +957,7 @@ android_device_wait
 
 frobulator.inf "Querying installed packages"
 
-list_packages_installed=$(android_debug_bridge list packages --user "${user_android}")
+list_packages_installed=$(package_manager_run list packages --user "${user_android}")
 
 if [ -z "${list_packages_installed}" ]
 then
@@ -968,7 +973,7 @@ count_failed=0
 
 for application in "${list_packages[@]}"
 do
-	# package listing line if it is on the device - empty otherwise
+	# package listing line when on the device, empty otherwise
 
 	line_package_listed="$(echo "${list_packages_installed}" | grep --fixed-strings --line-regexp "${prefix_package}${application}")"
 
@@ -985,7 +990,7 @@ do
 
 		frobulator.wrn "Removing package" "[ ${application} ]"
 
-		android_debug_bridge uninstall -k --user "${user_android}" "${application}" > "${sink}" 2>&1
+		package_manager_run uninstall -k --user "${user_android}" "${application}" > "${sink}" 2>&1
 
 		if [ "${?}" -ne 0 ]
 		then

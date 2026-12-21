@@ -170,9 +170,9 @@ directory_mount_boot="/mnt/raspberry-pi-boot"
 directory_zoneinfo="/usr/share/zoneinfo"
 
 file_user_data="user-data"
-file_network_config="network-config"
+file_network_configuration="network-config"
 file_ssh_marker="ssh"
-file_boot_config="config.txt"
+file_boot_configuration="config.txt"
 file_boot_command="cmdline.txt"
 directory_power_supply="power-supply"
 file_monitor="ups-plus-monitor"
@@ -248,7 +248,7 @@ level_boost_three="3"
 level_boost_four="4"
 text_boost_levels=" ${level_boost_one} ${level_boost_two} ${level_boost_three} ${level_boost_four} "
 
-# boost table - processor MHz - over_voltage steps - graphics MHz
+# boost table of processor MHz, over_voltage steps and graphics MHz
 
 list_boost_one=(
 	1900
@@ -303,7 +303,7 @@ then
 	exit 1
 fi
 
-# power supply - supported models only
+# power supply limited to supported models
 
 if [[ "${option_power_supply}" = -* ]]
 then
@@ -318,7 +318,7 @@ then
 	exit 1
 fi
 
-# boost - supported levels only
+# boost limited to supported levels
 
 if [[ "${option_boost}" = -* ]]
 then
@@ -333,7 +333,7 @@ then
 	exit 1
 fi
 
-# usb gadget with a ups - allowed - the usb-c port must stay unplugged while the ups is fitted
+# usb gadget with a ups allowed while the usb-c port stays unplugged
 
 if [ "${option_usb_gadget}" = "true" ] && [ -n "${option_power_supply}" ]
 then
@@ -467,16 +467,16 @@ fi
 
 name_host="${name_host:-${name_host_default}}"
 
-# wifi country - two letter code - radio blocked until set
+# wifi country as a two letter code, radio blocked until set
 
 country_wifi="${country_wifi:-${country_wifi_default}}"
 country_wifi="${country_wifi^^}"
 
-# timezone - region/city name - as listed under /usr/share/zoneinfo
+# timezone as a region/city name listed under /usr/share/zoneinfo
 
 zone_time="${zone_time:-${zone_time_default}}"
 
-# values checked before anything is written - same rules as the first boot user setup
+# values checked before any write with the first boot user setup rules
 
 if [[ ! "${name_host}" =~ ${pattern_hostname} ]]
 then
@@ -525,7 +525,7 @@ frobulator.inf "Resolved image" "[ ${url_install} ]"
 
 checksum_expected=$(curl --silent --location "${url_install}${suffix_checksum}" | cut --delimiter="${separator_checksum}" --fields=1)
 
-# checksum of the image already downloaded - empty if there is none
+# checksum of an earlier downloaded image, empty when absent
 
 checksum_existing="$(sha256sum "${file_archive_image}" 2> "${sink}" | cut --delimiter="${separator_checksum}" --fields=1)"
 
@@ -588,7 +588,7 @@ frobulator.inf "Writing image" "[ ${device} ]"
 
 xz --decompress --stdout "${file_archive_image}" | dd of="${device}" bs="${size_block}" iflag="${flag_input}" conv="${conversion_write}" status="${status_write}" oflag="${flag_output}"
 
-# exit status of both sides of the pipe - read before any other command
+# exit status of both pipe sides read before any other command
 
 list_status_write=("${PIPESTATUS[@]}")
 
@@ -629,7 +629,7 @@ fi
 
 # mount
 
-# mount newly written boot partition - cloud-init reads the first boot configuration from it
+# newly written boot partition holding the cloud-init first boot configuration
 
 frobulator.directory "${directory_mount_boot}"
 
@@ -637,7 +637,7 @@ mount "${path_partition_boot}" "${directory_mount_boot}"
 
 frobulator.complete
 
-# user, ssh and hostname - cloud-init user data
+# user, ssh and hostname as cloud-init user data
 
 # password stored as a sha-512 hash
 
@@ -660,7 +660,7 @@ FILE
 
 frobulator.complete
 
-# standard home directories - desktop documents downloads music pictures public templates videos
+# standard home directories desktop documents downloads music pictures public templates videos
 # lite image has no desktop session to create them
 
 list_packages=(
@@ -671,15 +671,15 @@ list_commands=(
 	"[ su, -, \"${name_user}\", -c, xdg-user-dirs-update ]"
 )
 
-# ssh - also enabled by the boot partition marker file - independent of cloud-init
+# ssh also enabled by the boot partition marker file independent of cloud-init
 
 touch "${directory_mount_boot}/${file_ssh_marker}"
 
 frobulator.complete
 
-# wifi - cloud-init network configuration - country unblocks the radio
+# wifi through the cloud-init network configuration, the country unblocks the radio
 
-# ssid and password quoted for yaml - backslashes and double quotes escaped
+# ssid and password quoted for yaml with backslashes and double quotes escaped
 
 text_ssid_wifi="${ssid_wifi//\\/\\\\}"
 text_ssid_wifi="${text_ssid_wifi//\"/\\\"}"
@@ -687,7 +687,7 @@ text_ssid_wifi="${text_ssid_wifi//\"/\\\"}"
 text_password_wifi="${password_wifi//\\/\\\\}"
 text_password_wifi="${text_password_wifi//\"/\\\"}"
 
-cat <<- FILE > "${directory_mount_boot}/${file_network_config}"
+cat <<- FILE > "${directory_mount_boot}/${file_network_configuration}"
 network:
   version: 2
   wifis:
@@ -702,11 +702,11 @@ FILE
 
 frobulator.complete
 
-# power supply - geeekpi ups plus ep-0136 - battery monitor installed on first boot
+# geeekpi ups plus ep-0136 power supply with a battery monitor installed on first boot
 
-# ups plus battery gauge - four blue leds - led1 first lit at low charge - blink at 1.5 hz
+# ups plus battery gauge of four blue leds, led1 lit first at low charge, blinking at 1.5 hz
 
-# charging - usb-c input of the ups connected
+# charging while the ups usb-c input is connected
 #
 # | charge        | led1     | led2     | led3     | led4     |
 # |---------------|----------|----------|----------|----------|
@@ -716,7 +716,7 @@ frobulator.complete
 # | 75 % and up   | on       | on       | on       | blinking |
 # | full          | on       | on       | on       | on       |
 
-# discharging - no input - wrong battery: parameters stored in the ups do not match the cells
+# discharging without input, a wrong battery means the ups parameters do not match the cells
 #
 # | charge        | led1     | led2     | led3     | led4     |
 # |---------------|----------|----------|----------|----------|
@@ -726,53 +726,53 @@ frobulator.complete
 # | 75 % and up   | on       | on       | on       | on       |
 # | wrong battery | blinking | off      | off      | off      |
 
-# never power the raspberry pi through its own usb-c port while the ups is fitted - it may damage the ups
+# raspberry pi never powered through its own usb-c port while the ups is fitted to protect the ups
 
 if [ "${option_power_supply}" = "${model_ups}" ]
 then
 	frobulator.inf "Adding power supply support" "[ ${model_ups}${marker_spc}${marker_hnt}${marker_spc}ups plus ]"
 
-	# i2c - the ups controller sits on bus 1 address 0x17
+	# i2c bus 1 address 0x17 holds the ups controller
 
-	count_i2c_commented="$(grep --count "${pattern_i2c_commented}" "${directory_mount_boot}/${file_boot_config}")"
-	count_i2c_enabled="$(grep --count "${pattern_i2c_enabled}" "${directory_mount_boot}/${file_boot_config}")"
+	count_i2c_commented="$(grep --count "${pattern_i2c_commented}" "${directory_mount_boot}/${file_boot_configuration}")"
+	count_i2c_enabled="$(grep --count "${pattern_i2c_enabled}" "${directory_mount_boot}/${file_boot_configuration}")"
 
 	if [ "${count_i2c_commented}" -gt 0 ]
 	then
-		sed --in-place "s/${pattern_i2c_commented}/${line_i2c}/" "${directory_mount_boot}/${file_boot_config}"
+		sed --in-place "s/${pattern_i2c_commented}/${line_i2c}/" "${directory_mount_boot}/${file_boot_configuration}"
 
 	elif [ "${count_i2c_enabled}" -eq 0 ]
 	then
-		echo "${line_i2c}" >> "${directory_mount_boot}/${file_boot_config}"
+		echo "${line_i2c}" >> "${directory_mount_boot}/${file_boot_configuration}"
 	fi
 
-	# real time clock on the board - ds1307 - address 0x68
+	# ds1307 real time clock on the board at address 0x68
 
-	count_rtc="$(grep --count "${pattern_rtc}" "${directory_mount_boot}/${file_boot_config}")"
+	count_rtc="$(grep --count "${pattern_rtc}" "${directory_mount_boot}/${file_boot_configuration}")"
 
 	if [ "${count_rtc}" -eq 0 ]
 	then
-		echo "${line_rtc}" >> "${directory_mount_boot}/${file_boot_config}"
+		echo "${line_rtc}" >> "${directory_mount_boot}/${file_boot_configuration}"
 	fi
 
 	frobulator.complete
 
 	frobulator.directory "${directory_mount_boot}" "${directory_power_supply}"
 
-	# monitor - runs every 5 minutes - powers off cleanly before the ups cuts a low battery
-	# polled sparingly - frequent i2c polling is suspected to stall ups charging - geeekpi/upsplus issue 36
+	# monitor run every 5 minutes, clean power off before the ups cuts a low battery
+	# sparse polling as frequent i2c polling is suspected to stall ups charging, geeekpi/upsplus issue 36
 
 	path_monitor="${directory_mount_boot}/${directory_power_supply}/${file_monitor}"
 
 	cat << 'MONITOR' > "${path_monitor}"
 #!/bin/bash
 
-# geeekpi ups plus - ep-0136 - controller on i2c bus 1 address 0x17
+# geeekpi ups plus ep-0136 controller on i2c bus 1 address 0x17
 # usage: ups-plus-monitor [status]
 
-# ups plus battery gauge - four blue leds - led1 first lit at low charge - blink at 1.5 hz
+# ups plus battery gauge of four blue leds, led1 lit first at low charge, blinking at 1.5 hz
 
-# charging - usb-c input of the ups connected
+# charging while the ups usb-c input is connected
 #
 # | charge        | led1     | led2     | led3     | led4     |
 # |---------------|----------|----------|----------|----------|
@@ -782,7 +782,7 @@ then
 # | 75 % and up   | on       | on       | on       | blinking |
 # | full          | on       | on       | on       | on       |
 
-# discharging - no input - wrong battery: parameters stored in the ups do not match the cells
+# discharging without input, a wrong battery means the ups parameters do not match the cells
 #
 # | charge        | led1     | led2     | led3     | led4     |
 # |---------------|----------|----------|----------|----------|
@@ -792,34 +792,34 @@ then
 # | 75 % and up   | on       | on       | on       | on       |
 # | wrong battery | blinking | off      | off      | off      |
 
-# never power the raspberry pi through its own usb-c port while the ups is fitted - it may damage the ups
+# raspberry pi never powered through its own usb-c port while the ups is fitted to protect the ups
 
 bus_i2c=1
 address_ups=0x17
 MONITOR
 
-	# hint separator written in as text - the raspberry pi runs the monitor without frobulator
+	# hint separator written as text since the raspberry pi runs the monitor without frobulator
 
 	printf "\n# hint separator\n\nseparator_hint=\"%s\"\n" "${marker_spc}${marker_hnt}${marker_spc}" >> "${path_monitor}"
 
 	cat << 'MONITOR' >> "${path_monitor}"
 
-# battery protection - the ups cuts power below it - shutdown margin above it - millivolts
+# battery protection voltage in millivolts, the ups cuts power below it, shutdown margin above it
 
 voltage_protection=3700
 voltage_margin=200
 
-# charger present above this port voltage - millivolts
+# port voltage in millivolts above which a charger is present
 
 voltage_charger=4000
 
-# countdown before the ups cuts power after a shutdown - seconds
+# countdown in seconds before the ups cuts power after a shutdown
 
 seconds_countdown=240
 
 file_state=/run/ups-plus-monitor.state
 
-# not root - status only - no state - no settings - no power off
+# status only without root, no state, settings or power off
 
 state_root="false"
 
@@ -828,7 +828,7 @@ then
 	state_root="true"
 fi
 
-# value of two registers - low byte first
+# two register value, low byte first
 
 register_read () {
 
@@ -849,11 +849,11 @@ register_write () {
 
 voltage_battery="$(register_read 0x05)"
 
-# state of the previous run - empty on the first
+# previous run state, empty on the first run
 
 state_previous="$(cat "${file_state}" 2> /dev/null)"
 
-# controller unreachable - logged once - not every run
+# unreachable controller logged once instead of every run
 
 if [ -z "${voltage_battery}" ]
 then
@@ -876,7 +876,7 @@ voltage_usb_c="$(register_read 0x07)"
 voltage_usb_micro="$(register_read 0x09)"
 percent_battery="$(register_read 0x13)"
 
-# power state - charging when either port carries a charger
+# power state charging when either port carries a charger
 
 state_power="battery"
 
@@ -895,7 +895,7 @@ then
 	exit 0
 fi
 
-# protection voltage and power back on when power returns - written only when different
+# protection voltage and power on after power returns, written only when different
 
 voltage_protection_stored="$(register_read 0x11)"
 state_power_restore="$(i2cget -y "${bus_i2c}" "${address_ups}" 0x19)"
@@ -920,7 +920,7 @@ then
 	logger -t ups-plus "power ${state_power} - battery ${percent_battery} %${separator_hint}${voltage_battery} mV"
 fi
 
-# low battery on battery power - ups power cut scheduled - system powered off before it
+# low battery without input schedules the ups power cut and powers the system off first
 
 voltage_shutdown=$(( voltage_protection + voltage_margin ))
 
@@ -961,7 +961,7 @@ TIMER
 
 	frobulator.complete
 
-	# first boot - i2c tools and module - monitor installed and enabled
+	# first boot installs i2c tools and module and enables the monitor
 
 	list_packages+=(
 		"${package_i2c}"
@@ -977,24 +977,24 @@ TIMER
 	)
 fi
 
-# usb gadget - the usb-c port acts as a usb network card - power and network over one cable
-# the usb-a ports are on another controller - unaffected
+# usb gadget turns the usb-c port into a usb network card for power and network over one cable
+# usb-a ports sit on another controller and stay unaffected
 
 if [ "${option_usb_gadget}" = "true" ]
 then
 	frobulator.inf "Adding usb gadget mode" "[ usb-c${marker_spc}${marker_hnt}${marker_spc}usb0 ]"
 
-	# controller able to act as a usb device - global section - other models keep their own lines
+	# controller able to act as a usb device in the global section, other models keep their own lines
 
-	count_dwc2="$(grep --count "${pattern_dwc2}" "${directory_mount_boot}/${file_boot_config}")"
+	count_dwc2="$(grep --count "${pattern_dwc2}" "${directory_mount_boot}/${file_boot_configuration}")"
 
 	if [ "${count_dwc2}" -eq 0 ]
 	then
-		echo "${line_dwc2}" >> "${directory_mount_boot}/${file_boot_config}"
+		echo "${line_dwc2}" >> "${directory_mount_boot}/${file_boot_configuration}"
 	fi
 
-	# ethernet gadget loaded at boot - fixed addresses - the computer sees the same network card every time
-	# locally administered addresses - first byte 02
+	# ethernet gadget loaded at boot with fixed addresses so the computer always sees the same network card
+	# locally administered addresses with first byte 02
 
 	count_gadget="$(grep --count "${parameter_gadget_modules}" "${directory_mount_boot}/${file_boot_command}")"
 
@@ -1003,16 +1003,16 @@ then
 		address_device="$(address_generate)"
 		address_host="$(address_generate)"
 
-		# kernel command line - one line - options appended to it
+		# options appended to the single line kernel command line
 
 		line_cmdline="$(< "${directory_mount_boot}/${file_boot_command}")"
 
 		echo "${line_cmdline} ${parameter_gadget_modules} ${parameter_address_device}=${address_device} ${parameter_address_host}=${address_host}" > "${directory_mount_boot}/${file_boot_command}"
 	fi
 
-	# usb0 - address from the computer when it shares its connection - link-local otherwise - pi.local reachable either way
+	# usb0 address from the computer when it shares its connection, link-local otherwise, pi.local reachable either way
 
-	cat <<- FILE >> "${directory_mount_boot}/${file_network_config}"
+	cat <<- FILE >> "${directory_mount_boot}/${file_network_configuration}"
   ethernets:
     usb0:
       dhcp4: true
@@ -1023,13 +1023,13 @@ FILE
 	frobulator.complete
 fi
 
-# boost - raspberry pi 4 - 1.8 GHz by default - voltage raised for stability - 0.025 V per over_voltage step
-# heatsink or fan needed - the processor slows itself down at 80 degrees
-# over_voltage kept at 8 or below - higher values need force_turbo, which marks the board as overclocked for good
+# raspberry pi 4 boost from 1.8 GHz by default, voltage raised 0.025 V per over_voltage step for stability
+# heatsink or fan needed as the processor throttles at 80 degrees
+# over_voltage kept at 8 or below since higher values need force_turbo, which marks the board as overclocked for good
 
 if [ -n "${option_boost}" ]
 then
-	# level - processor MHz - over_voltage steps - graphics MHz
+	# level, processor MHz, over_voltage steps, graphics MHz
 
 	if [ "${option_boost}" = "${level_boost_one}" ]
 	then
@@ -1050,19 +1050,19 @@ then
 
 	frobulator.inf "Adding processor boost" "[ level ${option_boost}${marker_spc}${marker_hnt}${marker_spc}${list_boost[0]} MHz ]"
 
-	# pi 4 section only - a pi 5 runs faster by default and would be slowed down - global section restored after
+	# pi 4 section only since a faster pi 5 would be slowed down, global section restored after
 
-	count_boost="$(grep --count "${pattern_boost}" "${directory_mount_boot}/${file_boot_config}")"
+	count_boost="$(grep --count "${pattern_boost}" "${directory_mount_boot}/${file_boot_configuration}")"
 
 	if [ "${count_boost}" -eq 0 ]
 	then
-		printf '%s\n' "${section_boost}" "arm_freq=${list_boost[0]}" "over_voltage=${list_boost[1]}" "gpu_freq=${list_boost[2]}" "${section_all}" >> "${directory_mount_boot}/${file_boot_config}"
+		printf '%s\n' "${section_boost}" "arm_freq=${list_boost[0]}" "over_voltage=${list_boost[1]}" "gpu_freq=${list_boost[2]}" "${section_all}" >> "${directory_mount_boot}/${file_boot_configuration}"
 	fi
 
 	frobulator.complete
 fi
 
-# first boot packages and commands - written once - yaml keys must not repeat
+# first boot packages and commands written once as yaml keys must not repeat
 
 {
 	echo "packages:"

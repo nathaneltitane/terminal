@@ -123,7 +123,7 @@ directory_unit="/usr/lib/systemd/system"
 directory_cache_parent="/var/cache"
 package_ddclient="ddclient"
 configuration=".dns-dynamic"
-extension_conf=".conf"
+extension_configuration=".conf"
 extension_service=".service"
 extension_cache=".cache"
 expression_pidfile='s|\PIDFile|#PIDFile|g'
@@ -148,7 +148,7 @@ else
 fi
 
 file_configuration="${directory_configuration}/${configuration}"
-file_ddclient="${directory_etc}/${process}${extension_conf}"
+file_ddclient="${directory_etc}/${process}${extension_configuration}"
 file_unit="${directory_unit}/${service}"
 directory_cache="${directory_cache_parent}/${process}"
 file_cache="${directory_cache}/${process}${extension_cache}"
@@ -234,7 +234,7 @@ fi
 
 # service activation
 
-# status line if the service is running - empty otherwise
+# status line of a running service, empty otherwise
 
 line_service_running="$(systemctl status "${service}" | grep --regexp="${pattern_running}")"
 
@@ -268,7 +268,7 @@ list_actions_service=()
 
 # service process verification
 
-# status lines if the service is running or inactive - empty otherwise
+# status lines of a running or inactive service, empty otherwise
 
 line_service_running="$(systemctl status "${service}" | grep --regexp="${pattern_running}")"
 line_service_inactive="$(systemctl status "${service}" | grep --regexp="${pattern_inactive}")"

@@ -175,6 +175,12 @@ done
 
 # variables ────────────────────────────────────────────────────────────────────
 
+# environment acquisition
+
+directory_home="${HOME}"
+name_user="${USER}"
+name_user_sudo="${SUDO_USER}"
+
 label="LLM"
 
 process="ollama"
@@ -212,12 +218,12 @@ version_model="${version_model-}"
 size_model="${size_model:-${size_model_default}}"
 model="${name_model}${version_model}${separator_size}${size_model}"
 
-# assistant model - built by ada's installer (install --model) and loaded here to check the memory lock
+# assistant model built by the ada installer with install --model and loaded here to check the memory lock
 
 name_assistant="ada"
 url_model="https://ollama.com/install.sh"
 
-# memory lock - model weights stay in system memory while loaded: file reads by other programs (sync, indexing) pushed them out and writing fell from 16.7 to 5 tokens per second (2026-12-10)
+# memory lock keeps model weights in system memory since file reads by other programs pushed them out and cut writing speed
 
 state_lock_on="on"
 state_lock_off="off"
@@ -231,14 +237,14 @@ name_runner="llama-server"
 
 mode_load_lock="mmap+mlock"
 
-# prompt cache in system memory - one saved 32k prompt (about 2 GB) beside the locked weights, the runner default of 8192 MiB ran the desktop out of memory
+# prompt cache sized for one saved 32k prompt of about 2 GB beside the locked weights, the 8192 MiB runner default exhausted desktop memory
 
 size_cache_prompt="2560"
 text_lock_pending="applies when a model loads"
 name_status="status"
 directory_processes="/proc"
 
-# 32 GB installed reports about 31 GiB once firmware and graphics take their share - kibibytes
+# installed 32 GB reports about 31 GiB in kibibytes once firmware and graphics take their share
 
 size_memory_minimum="31457280"
 factor_kibibytes_mebibyte="1024"
@@ -258,18 +264,18 @@ directory="${directory:-${directory_default}}"
 directory_models="${directory}/${label}/${process}"
 name_settings="configuration"
 name_lookup="${prefix_hidden}${process}"
-name_config="${prefix_hidden}config"
+name_configuration="${prefix_hidden}config"
 directory_settings="${directory_models}/${name_settings}"
 directory_settings_lookup="${directory_models}/${name_lookup}"
-directory_config="${HOME}/${name_config}"
-directory_settings_home="${directory_config}/${process}"
-directory_settings_legacy="${HOME}/${name_lookup}"
+directory_configuration="${directory_home}/${name_configuration}"
+directory_settings_home="${directory_configuration}/${process}"
+directory_settings_legacy="${directory_home}/${name_lookup}"
 file_override="${directory_systemd}/${service}${suffix_dropin}/${process}${suffix_override}"
 file_udev_power="${directory_udev}/80-${process}-power.rules"
 
 # service runs as models owner
 
-user_service="${USER}"
+user_service="${name_user}"
 
 if [ "${user_service}" = "${user_root}" ]
 then
@@ -287,9 +293,9 @@ fi
 
 # defaults ─────────────────────────────────────────────────────────────────────
 
-# hades canyon nuc (nuc8i7hvk / nuc8i7hnk) ships radeon rx vega m gh/gl.
-# current ollama builds support vulkan directly, so no rocm gfx spoof is needed.
-# vulkan0 corresponds to the discrete radeon rx vega m gh on this system.
+# hades canyon nuc models nuc8i7hvk and nuc8i7hnk ship radeon rx vega m gh or gl
+# current ollama builds support vulkan directly without a rocm gfx spoof
+# vulkan0 is the discrete radeon rx vega m gh on these models
 
 index_device_vulkan="${index_device_vulkan:-${index_default_vulkan}}"
 
@@ -310,7 +316,7 @@ url_install () {
 
 	local -a list_paths_ownership=("${@:5}")
 
-	# ${command_name} command path - empty if not installed
+	# ${command_name} command path, empty when not installed
 
 	command_path="$(command -v "${command_name}")"
 
@@ -346,9 +352,9 @@ url_install () {
 
 	chmod "${mode_readable}" "${installer}"
 
-	if [ "${mode_run}" = "${mode_install_user}" ] && [ -n "${SUDO_USER}" ]
+	if [ "${mode_run}" = "${mode_install_user}" ] && [ -n "${name_user_sudo}" ]
 	then
-		sudo --user "${SUDO_USER}" bash "${installer}"
+		sudo --user "${name_user_sudo}" bash "${installer}"
 	else
 		bash "${installer}"
 	fi
@@ -366,11 +372,11 @@ url_install () {
 
 	rm --force "${installer}"
 
-	if [ "${USER}" != "${user_root}" ] && [ "${#list_paths_ownership[@]}" -gt 0 ]
+	if [ "${name_user}" != "${user_root}" ] && [ "${#list_paths_ownership[@]}" -gt 0 ]
 	then
-		group_owner="$(id --group "${USER}")"
+		group_owner="$(id --group "${name_user}")"
 
-		chown --recursive "${USER}:${group_owner}" "${list_paths_ownership[@]}" > "${sink}" 2>&1
+		chown --recursive "${name_user}:${group_owner}" "${list_paths_ownership[@]}" > "${sink}" 2>&1
 	fi
 
 	frobulator.scs "Installed" "[ ${label} ]"
@@ -395,7 +401,7 @@ then
 	frobulator.wrn "GPU render device not found" "[ ${file_render_device} ]"
 fi
 
-# 'vulkaninfo' path - empty if not installed
+# vulkaninfo path, empty when not installed
 
 command_vulkaninfo="$(command -v vulkaninfo)"
 
@@ -428,13 +434,13 @@ frobulator.directory "${directory_models_parent}" "${name_models}"
 
 chown --recursive "${user_service}:${group_service}" "${directory_models}"
 
-# client settings directory - kept with the models so it survives a system reinstall/format
+# client settings directory kept with the models to survive a system reinstall
 
 if [ "${user_service}" != "${process}" ]
 then
 	frobulator.inf "Configuring settings directory" "[ ${directory_settings} ]"
 
-	# first run moves existing settings - stored settings win, home copy kept aside
+	# first run moves existing settings, stored settings win and the home copy is kept aside
 
 	for directory_settings_old in "${directory_settings_lookup}" "${directory_settings_legacy}" "${directory_settings_home}"
 	do
@@ -482,7 +488,7 @@ then
 
 	if [ ! -L "${directory_settings_home}" ]
 	then
-		frobulator.link "${directory_models}" "${directory_config}" "${name_settings}" "${process}"
+		frobulator.link "${directory_models}" "${directory_configuration}" "${name_settings}" "${process}"
 	fi
 
 	chown --recursive "${user_service}:${group_service}" "${directory_settings}"
@@ -532,7 +538,7 @@ Environment="LLAMA_ARG_FIT_TARGET=512"
 Environment="GGML_OP_OFFLOAD_MIN_BATCH=500"
 FILE
 
-# memory lock - only with 32 GB installed: the locked weights cannot be reclaimed for anything else
+# memory lock only with 32 GB installed since locked weights cannot be reclaimed
 
 memory_value_read "${file_memory}" "${key_memory_total}"
 
@@ -559,7 +565,7 @@ then
 	FILE
 fi
 
-# graphics card kept powered - a runtime suspend moves the model out of card memory and it runs from system memory until reloaded
+# graphics card kept powered since a runtime suspend moves the model to system memory until reloaded
 
 path_device_card="$(readlink -f "${directory_devices_drm}/${file_render_device##*/}/device")"
 
@@ -598,7 +604,7 @@ ollama show "${model}" > "${sink}" 2>&1
 
 frobulator.complete halt "Local model verification failed" "[ ${model} ]"
 
-# assistant model - loading it starts the runner the memory lock applies to
+# assistant model loading starts the runner the memory lock applies to
 
 state_assistant="false"
 
@@ -611,7 +617,7 @@ then
 	state_assistant="true"
 fi
 
-# memory lock check - the runner only warns when it cannot lock
+# memory lock check since the runner only warns when it cannot lock
 
 text_memory_lock="${state_memory_lock}"
 

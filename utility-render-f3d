@@ -311,7 +311,7 @@ then
 			fi
 		done
 	else
-		# set default to ldr file extension:
+		# ldr file extension by default
 		# mpd file extension officially deprecated in favor of ldr
 
 		frobulator.err "No file type specified."
@@ -360,22 +360,22 @@ f3d_render () {
 		width="${size_default}"
 	fi
 
-	# camera direction - precomputed from the preset latitude and longitude
+	# camera direction precomputed from the preset latitude and longitude
 
 	direction_camera="${direction_presets[coordinates]}"
 
-	# system configuration skipped [ --dry-run ] - no grid, axis or file name overlay
+	# system configuration skipped with --dry-run, no grid, axis or file name overlay
 
-	f3d																	\
-		--dry-run														\
-		--up="${up}"													\
-		--ambient-occlusion												\
-		--anti-aliasing													\
-		--tone-mapping													\
-		--resolution "${width}","${height}"								\
-		--camera-direction="${direction_camera}"						\
-		--no-background													\
-		--output="${name_model}-${view[$coordinates]}.${extension_render}"		\
+	f3d																		\
+		--dry-run															\
+		--up="${up}"														\
+		--ambient-occlusion													\
+		--anti-aliasing														\
+		--tone-mapping														\
+		--resolution "${width}","${height}"									\
+		--camera-direction="${direction_camera}"							\
+		--no-background														\
+		--output="${name_model}-${view[$coordinates]}.${extension_render}"	\
 																		"${path_model}" > "${sink}" 2>&1
 
 		wait
@@ -522,7 +522,7 @@ then
 
 			# render
 
-			# prepare base render directory:
+			# base render directory
 			# generate if does not exist
 
 			if [ ! -d "${directory_render}" ]
@@ -566,8 +566,8 @@ then
 			then
 				# rename renders to designated splash images
 
-				mv												\
-					"${name_model}-${view[1]}.${extension_render}"		\
+				mv													\
+					"${name_model}-${view[1]}.${extension_render}"	\
 					"${directory_render}/${name_render}.${extension_render}"
 			fi
 
@@ -575,8 +575,8 @@ then
 			then
 				# rename renders to designated splash images
 
-				mv												\
-					"${name_model}-${view[1]}.${extension_render}"		\
+				mv													\
+					"${name_model}-${view[1]}.${extension_render}"	\
 					"${directory_thumbnail}/${name_thumbnail}.${extension_render}"
 			fi
 

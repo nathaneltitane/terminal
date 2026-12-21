@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# loaded by "${HOME}"/.local/bin/bash-functions
+# loaded by bash-functions
 
 # hex ──────────────────────────────────────────────────────────────────────────
 
@@ -13,7 +13,7 @@ hex () {
 
 	format_color='%02x%02x%02x\n'
 
-	# red green blue values - space separated - hexadecimal color code
+	# space separated red green blue values to a hexadecimal color code
 
 	read -r value_red value_green value_blue <<< "${*}"
 

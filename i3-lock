@@ -322,7 +322,7 @@ lock_wait () {
 	lock_arguments_set
 
 	exec "${name_locker}"	\
-		--nofork				\
+		--nofork			\
 		"${list_arguments_lock[@]}"
 
 }

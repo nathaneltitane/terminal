@@ -108,7 +108,7 @@ title_notification="Screenshot saved"
 
 # functions
 
-window_focused () {
+window_focused_find () {
 
 	# use to find the focused window
 
@@ -155,7 +155,7 @@ path_screenshot="${directory_screenshots}/${name_screenshot}"
 
 if [ "${option}" = "window" ]
 then
-	id_window="$(window_focused)"
+	id_window="$(window_focused_find)"
 
 	if [ -z "${id_window}" ]
 	then

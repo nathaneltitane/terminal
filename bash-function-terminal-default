@@ -1,10 +1,10 @@
 #!/bin/bash
 
-# loaded by "${HOME}"/.local/bin/bash-functions
+# loaded by bash-functions
 
 # terminal default ─────────────────────────────────────────────────────────────
 
-terminal_default_kde () {
+terminal_default_kde_read () {
 
 	# use to read the kde terminal setting
 
@@ -47,7 +47,7 @@ terminal_default_kde () {
 
 }
 
-terminal_default_gnome () {
+terminal_default_gnome_read () {
 
 	# use to read the gnome terminal setting
 
@@ -95,7 +95,8 @@ terminal-default () {
 	local option_execute="-e"
 	local directory_configuration="${XDG_CONFIG_HOME:-${HOME}/.config}"
 	local file_kdeglobals="${directory_configuration}/kdeglobals"
-	local text_desktop="${XDG_CURRENT_DESKTOP}"
+	local desktop_current="${XDG_CURRENT_DESKTOP}"
+	local command_terminal_user="${TERMINAL}"
 	local text_setting
 	local name_candidate
 	local path_candidate
@@ -112,22 +113,22 @@ terminal-default () {
 	# user choice first
 
 	list_candidates+=(
-		"${TERMINAL%% *}"
+		"${command_terminal_user%% *}"
 		"${name_xdg}"
 	)
 
 	# desktop setting
 
-	if [[ "${text_desktop}" == *"${desktop_gnome}"* ]]
+	if [[ "${desktop_current}" == *"${desktop_gnome}"* ]]
 	then
-		text_setting="$(terminal_default_gnome)"
+		text_setting="$(terminal_default_gnome_read)"
 
 		list_candidates+=(
 			"${text_setting%% *}"
 			"${name_gnome}"
 		)
 
-	elif [[ "${text_desktop}" == *"${desktop_xfce}"* ]]
+	elif [[ "${desktop_current}" == *"${desktop_xfce}"* ]]
 	then
 		list_candidates+=(
 			"${name_xfce}"
@@ -135,10 +136,10 @@ terminal-default () {
 
 	# kde desktop or kde applications under another one
 
-	elif [[ "${text_desktop}" == *"${desktop_kde}"* ]] ||
+	elif [[ "${desktop_current}" == *"${desktop_kde}"* ]] ||
 	     [ -f "${file_kdeglobals}" ]
 	then
-		text_setting="$(terminal_default_kde)"
+		text_setting="$(terminal_default_kde_read)"
 
 		list_candidates+=(
 			"${text_setting%% *}"

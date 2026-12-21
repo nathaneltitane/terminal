@@ -76,12 +76,16 @@ list_backends=(
 	wpa-supplicant
 )
 
+# environment acquisition
+
+directory_home="${HOME}"
+
 # credentials in order, the first readable one wins, the file option goes first
 
 list_files_credentials=(
 	"/media/internal/.wifi"
 	"/media/external/.wifi"
-	"${HOME}/.wifi"
+	"${directory_home}/.wifi"
 )
 
 option_connect="connect"

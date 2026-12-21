@@ -167,7 +167,7 @@ apt-get --assume-yes purge "${package_modem}" > "${sink}" 2>&1
 
 frobulator.complete
 
-# 'systemctl' path - empty if not installed
+# systemctl path, empty when not installed
 
 command_systemctl="$(command -v systemctl)"
 
@@ -246,7 +246,7 @@ frobulator.complete
 
 # initramfs
 
-# safe to run directly - only the reboot itself is left to the user
+# safe to run directly with only the reboot left to the user
 
 frobulator.inf "Rebuilding initramfs"
 
@@ -256,7 +256,7 @@ frobulator.complete
 
 # verification
 
-# ${process} command path - empty if not installed
+# ${process} command path, empty when not installed
 
 command_path="$(command -v "${process}")"
 

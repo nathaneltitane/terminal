@@ -148,7 +148,7 @@ cat <<- 'FILE' > "${file_selector}"
 
 # wallpaper selector #
 
-rgb_to_hex () {
+color_hexadecimal_convert () {
 
 	IFS='(,)'
 
@@ -157,15 +157,15 @@ rgb_to_hex () {
 	printf '%02x%02x%02x\n' ${value_red} ${value_green} ${value_blue}
 }
 
-hex_to_rgb () {
+color_rgb_convert () {
 
-	read code_hex <<< "${1}"
+	read code_hexadecimal <<< "${1}"
 
-	[[ ${code_hex:0:1} = "#" ]] && code_hex=${code_hex:1:6}
+	[[ ${code_hexadecimal:0:1} = "#" ]] && code_hexadecimal=${code_hexadecimal:1:6}
 
-	value_red=$(( 16#${code_hex:0:2} ))
-	value_green=$(( 16#${code_hex:2:2} ))
-	value_blue=$(( 16#${code_hex:4:2} ))
+	value_red=$(( 16#${code_hexadecimal:0:2} ))
+	value_green=$(( 16#${code_hexadecimal:2:2} ))
+	value_blue=$(( 16#${code_hexadecimal:4:2} ))
 
 	printf '%03d %03d %03d\n' ${value_red} ${value_green} ${value_blue}
 }
@@ -173,11 +173,11 @@ hex_to_rgb () {
 color_default="333333"
 
 input_color="$(zenity --color-selection --color="${color_default}" --show-palette)"
-code_hex_selection=$(rgb_to_hex "${input_color}")
+code_hexadecimal_selection=$(color_hexadecimal_convert "${input_color}")
 
 if [ ! -z "${input_color}" ]
 then
-	color="#${code_hex_selection}"
+	color="#${code_hexadecimal_selection}"
 else
 	color="#${color_default}"
 fi
@@ -200,7 +200,7 @@ gsettings set org.gnome.desktop.background primary-color "${color}"
 gsettings set org.gnome.desktop.background secondary-color "${color}"
 gsettings set org.gnome.desktop.background picture-uri "''"
 
-# picture layout option - one row per layout - wallpaper preselected
+# picture layout option with one row per layout and wallpaper preselected
 
 list_options_layout=(
 	zenity
@@ -224,7 +224,7 @@ option_picture="$("${list_options_layout[@]}" 2> /dev/null)"
 
 file_picture="$(zenity --file-selection --title="Select a picture" 2> /dev/null)"
 
-# layout and picture both selected - else keep the solid color
+# layout and picture both selected, solid color kept otherwise
 
 if [ -n "${option_picture}" ] && [ -n "${file_picture}" ]
 then

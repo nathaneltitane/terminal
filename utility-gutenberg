@@ -155,11 +155,15 @@ done
 
 # variables ────────────────────────────────────────────────────────────────────
 
-# official rsync mirror - generated collection - one directory per book
+# environment acquisition
+
+name_user="${USER}"
+
+# official rsync mirror of the generated collection with one directory per book
 
 url_mirror="gutenberg.pglaf.org::gutenberg-epub/"
 
-# follow mode - wait while the download catches up
+# follow mode waits while the download catches up
 
 seconds_wait=300
 seconds_start=5
@@ -173,7 +177,7 @@ name_log="gutenberg-rsync.log"
 name_cover="cover.py"
 name_process="process.py"
 directory_systemd="/etc/systemd/system"
-directory_proc="/proc"
+directory_processes="/proc"
 directory_systemd_run="/run/systemd/system"
 
 # literals shared by functions
@@ -207,7 +211,7 @@ fi
 
 directory_books="${option_directory:-${directory_default}}"
 
-# mirror and library - exfat ignores letter case - names differ by more than case
+# mirror and library on exfat ignore letter case so names differ by more than case
 
 directory_mirror="${directory_books}/${name_mirror}"
 directory_library="${directory_books}/${name_library}"
@@ -215,16 +219,16 @@ directory_output="${directory_books}/${name_output}"
 
 file_log_mirror="${directory_books}/${name_log}"
 
-# resume service - removed once the run completes
+# resume service removed once the run completes
 
 name_service="gutenberg-resume.service"
 file_service="${directory_systemd}/${name_service}"
 
 # functions ────────────────────────────────────────────────────────────────────
 
-gutenberg_scripts () {
+gutenberg_scripts_create () {
 
-	# cover and processing scripts - temporary - removed on exit
+	# temporary cover and processing scripts removed on exit
 
 	local status=0
 
@@ -237,13 +241,13 @@ gutenberg_scripts () {
 	file_cover="${directory_temporary}/${name_cover}"
 	file_process="${directory_temporary}/${name_process}"
 
-	# python indentation in tabs - only the shell indentation removed
+	# python indentation in tabs with only the shell indentation removed
 
 	sed --expression="${pattern_indent}" > "${file_cover}" << 'COVER'
 		#!/usr/bin/env python3
 
-		# cover - plain typographic book cover - 1200 x 1800 greyscale
-		# light background - bold sans title - short rule - italic author - series and volume as small lines
+		# plain typographic 1200 x 1800 greyscale book cover
+		# light background, bold sans title, short rule, italic author, series and volume as small lines
 
 		import functools
 		import re
@@ -259,7 +263,7 @@ gutenberg_scripts () {
 
 		list_words_weak = {'de', 'du', 'des', 'le', 'la', 'les', 'et', 'à', 'au', 'un', 'une', 'l\'', 'd\''}
 
-		# collective authors - no author line on the cover
+		# no author line for collective authors
 
 		list_authors_collective = ('Galaxie', 'Fiction', 'Univers')
 
@@ -271,7 +275,7 @@ gutenberg_scripts () {
 
 		def text_wrap(draw, text, font, width_maximum):
 
-			# greedy line count - then a balanced split with the same number of lines - smallest widest line
+			# greedy line count, then a balanced split with the same number of lines and the smallest widest line
 
 			list_words = text.split()
 
@@ -333,7 +337,7 @@ gutenberg_scripts () {
 
 		def text_fit(draw, text, name_font, width_maximum, height_maximum, size_start, size_minimum=40, spacing=1.18, count_lines_maximum=6):
 
-			# largest size that fits the box - no orphan words of three letters or less unless near the minimum
+			# largest fitting size without orphan words of three letters or less unless near the minimum
 
 			size_font = size_start
 
@@ -371,8 +375,8 @@ gutenberg_scripts () {
 
 		def title_split(title):
 
-			# kicker - main title - colon subtitle - volume line
-			# series numbers - tome / livre / partie / volume / book / part lines
+			# kicker, main title, colon subtitle and volume line
+			# series numbers from tome, livre, partie, volume, book and part lines
 
 			title = title.replace("'", '’')
 
@@ -421,7 +425,7 @@ gutenberg_scripts () {
 
 		def title_stack(draw, title, center_y, height_maximum, name_font_title, size_title, fill, fill_secondary, name_font_secondary):
 
-			# kicker - title - colon subtitle - volume line - centred as one group
+			# kicker, title, colon subtitle and volume line centred as one group
 
 			kicker, title_main, title_colon, line_volume = title_split(title)
 
@@ -455,7 +459,7 @@ gutenberg_scripts () {
 
 		def cover_style_d(author, title):
 
-			# light background - bold sans title - short rule - italic author
+			# light background, bold sans title, short rule, italic author
 
 			image = Image.new('L', (width_cover, height_cover), 246)
 			draw = ImageDraw.Draw(image)
@@ -477,11 +481,11 @@ COVER
 	sed --expression="${pattern_indent}" > "${file_process}" << 'PROCESS'
 		#!/usr/bin/env python3
 
-		# process - gutenberg mirror books into the flat library - one call handles up to a limit of books
-		# gutenberg summary kept as the description - subjects removed - canonical authors - first line titles
-		# volumes as tome / volume N - english punctuation - lowercase exfat safe names - style d covers
+		# gutenberg mirror books processed into the flat library up to a limit per call
+		# gutenberg summary as description, subjects removed, canonical authors, first line titles
+		# volumes as tome or volume N, english punctuation, lowercase exfat safe names, style d covers
 		# books already in the curated library skipped and listed
-		# arguments: --books DIRECTORY --output DIRECTORY [--limit N] [--ids ID ...] - prints the number of books handled
+		# arguments --books DIRECTORY --output DIRECTORY [--limit N] [--ids ID ...], prints the number of books handled
 
 		import argparse
 		import io
@@ -504,7 +508,7 @@ COVER
 			'pgterms': 'http://www.gutenberg.org/2009/pgterms/',
 		}
 
-		# volume words - per language - french uses tome as in the library
+		# volume words per language, french using tome as in the library
 
 		pattern_volume = r'tome|tomo|volume|vol\.?|book|part|livre|partie|band|teil|libro|parte|deel|osa|del'
 
@@ -528,7 +532,7 @@ COVER
 
 		def text_key(text):
 
-			# comparison key - case and accent insensitive - punctuation ignored
+			# case and accent insensitive comparison key ignoring punctuation
 
 			text = unicodedata.normalize('NFKD', text.casefold())
 			text = ''.join(character for character in text if not unicodedata.combining(character))
@@ -543,7 +547,7 @@ COVER
 
 		def punctuation_english(text):
 
-			# english typography - no space before ! ? : ; - french quotes to straight quotes
+			# english typography without space before ! ? : ; and french quotes as straight quotes
 
 			text = re.sub(r'«\s*', '"', text)
 			text = re.sub(r'\s*»', '"', text)
@@ -555,7 +559,7 @@ COVER
 
 		def name_author(name):
 
-			# canonical reading order - surname first form reversed - initials spaced
+			# canonical reading order with the surname first form reversed and initials spaced
 
 			name = re.sub(r'\s*\([^)]*\)', '', name).strip()
 			list_parts = [part.strip() for part in name.split(',')]
@@ -566,7 +570,7 @@ COVER
 			name = re.sub(r'\b([A-Z])\.(?=[A-Z])', r'\1. ', name)
 			name = re.sub(r'\s{2,}', ' ', name).strip()
 
-			# no author - one form in the library
+			# one library form when there is no author
 
 			if name.lower() in ('unknown', 'anonymous'):
 				name = 'Anonymous'
@@ -576,7 +580,7 @@ COVER
 
 		def title_book(title, language):
 
-			# first line only - catalogue subfield codes cut - volume marker normalised
+			# first line only with catalogue subfield codes cut and the volume marker normalised
 
 			title = re.split(r'[\r\n]+', title.strip())[0]
 			title = re.split(r'\s*\$[a-z]\b', title)[0]
@@ -602,7 +606,7 @@ COVER
 
 			title = title[:1].upper() + title[1:]
 
-			# french - first word after a leading article capitalised
+			# french first word after a leading article capitalised
 
 			if language == 'fr':
 				title = re.sub(r"^(Le|La|Les|L’|L')\s*(\w)", lambda found: found.group(1) + ('' if found.group(1) in ('L’', "L'") else ' ') + found.group(2).upper(), title)
@@ -612,7 +616,7 @@ COVER
 
 		def name_file(author, title):
 
-			# lowercase - exfat forbidden characters dropped - length kept reasonable
+			# lowercase without exfat forbidden characters at a reasonable length
 
 			text = f'{author} - {title}'.lower()
 			text = re.sub(r'[<>:"/\\|?*\x00-\x1f]', '', text)
@@ -623,7 +627,7 @@ COVER
 
 		def record_read(file_rdf):
 
-			# catalogue record - type - title - language - authors - summary
+			# catalogue record type, title, language, authors and summary
 
 			root = tree.parse(file_rdf).getroot()
 			ebook = root.find('pgterms:ebook', dictionary_namespaces)
@@ -635,7 +639,7 @@ COVER
 			list_authors = [agent.findtext('pgterms:name', default='', namespaces=dictionary_namespaces) for agent in ebook.findall('dcterms:creator/pgterms:agent', dictionary_namespaces)]
 			list_authors = [name_author(author) for author in list_authors if author] or ['Anonymous']
 
-			# gutenberg summary - trusted - kept as the book description
+			# trusted gutenberg summary kept as the book description
 
 			description = re.sub(r'\s+', ' ', ebook.findtext('pgterms:marc520', default='', namespaces=dictionary_namespaces)).strip()
 
@@ -644,7 +648,7 @@ COVER
 
 		def epub_rewrite(file_source, file_target, title, list_authors, language, description):
 
-			# metadata rewritten - subjects removed - gutenberg summary as the description - cover replaced - archive rebuilt mimetype first
+			# metadata rewritten without subjects, summary as description, cover replaced, archive rebuilt mimetype first
 
 			archive_source = zipfile.ZipFile(file_source)
 
@@ -667,7 +671,7 @@ COVER
 
 			opf = opf.replace('</dc:title>', '</dc:title>\n    <dc:creator id="author_0">' + text_xml(' & '.join(list_authors)) + '</dc:creator>\n    <meta property="file-as" refines="#author_0">' + text_xml(file_as) + '</meta>\n    <meta property="role" refines="#author_0" scheme="marc:relators">aut</meta>', 1)
 
-			# cover - manifest item marked cover-image - regenerated in style d - same file type
+			# manifest item marked cover-image regenerated in style d with the same file type
 
 			match_cover = re.search(r'<item\b[^>]*properties="cover-image"[^>]*>', opf)
 			path_cover = None
@@ -716,7 +720,7 @@ COVER
 
 		def books_process(directory_books, directory_output, list_ids_requested, limit):
 
-			# up to limit books - each logged - duplicates of the curated library listed - failures quarantined
+			# up to limit books, each logged, curated library duplicates listed, failures quarantined
 
 			directory_mirror = os.path.join(directory_books, 'Gutenberg')
 			directory_library = os.path.join(directory_books, 'epub')
@@ -745,12 +749,12 @@ COVER
 					file_epub = os.path.join(directory_mirror, id_book, f'pg{id_book}-images-3.epub')
 					file_rdf = os.path.join(directory_mirror, id_book, f'pg{id_book}.rdf')
 
-					# record arrives last - its presence means the book is fully downloaded
+					# record arrives last so its presence means the book is fully downloaded
 
 					if not (os.path.exists(file_epub) and os.path.exists(file_rdf)):
 						continue
 
-					# every handled book counts - written, duplicate, skipped or quarantined
+					# every handled book counts whether written, duplicate, skipped or quarantined
 
 					if limit and count_handled >= limit:
 						break
@@ -773,7 +777,7 @@ COVER
 							log.write(f'{id_book}\tduplicate\t{name}\n')
 							continue
 
-						# same author and title already produced - other edition marked as in the library
+						# same author and title already produced, other edition marked as in the library
 
 						if os.path.exists(os.path.join(directory_output, name)):
 							title = title + (' (autre édition)' if language == 'fr' else ' (other edition)')
@@ -820,8 +824,8 @@ PROCESS
 
 gutenberg_mirror () {
 
-	# filtered mirror - epub with images - catalogue record - cover - files and times only for exfat
-	# low priority - partial files resumed - empty directories pruned
+	# filtered mirror of epub with images, catalogue record and cover, files and times only for exfat
+	# low priority with partial files resumed and empty directories pruned
 
 	local status=0
 	local priority_nice
@@ -865,9 +869,9 @@ gutenberg_mirror () {
 	return "${status}"
 }
 
-gutenberg_batch () {
+gutenberg_batch_run () {
 
-	# one processing run - prints the number of books handled
+	# one processing run printing the number of books handled
 
 	local limit="${1:-0}"
 
@@ -879,12 +883,12 @@ gutenberg_batch () {
 
 gutenberg_process () {
 
-	# all downloaded books - or batches following the download until it ends
+	# all downloaded books, or batches following the download until it ends
 
 	local status=0
 	local status_loop
 	local count_handled
-	local pids_mirror
+	local ids_process_mirror
 
 	status_loop="true"
 
@@ -892,7 +896,7 @@ gutenberg_process () {
 
 	if [ "${option_follow}" != "true" ]
 	then
-		count_handled="$(gutenberg_batch 0)"
+		count_handled="$(gutenberg_batch_run 0)"
 
 		frobulator.track
 
@@ -903,7 +907,7 @@ gutenberg_process () {
 
 	while [ "${status_loop}" = "true" ]
 	do
-		count_handled="$(gutenberg_batch "${size_batch}")"
+		count_handled="$(gutenberg_batch_run "${size_batch}")"
 
 		frobulator.track || return "${status}"
 
@@ -911,18 +915,18 @@ gutenberg_process () {
 
 		if [ "${count_handled}" -eq 0 ]
 		then
-			# nothing new - done once the download has ended
+			# nothing new, done once the download has ended
 
-			if [ -n "${pid_mirror}" ] && [ -d "${directory_proc}"/"${pid_mirror}" ]
+			if [ -n "${id_process_mirror}" ] && [ -d "${directory_processes}"/"${id_process_mirror}" ]
 			then
 				status_mirror="${state_running}"
 			else
 				unset status_mirror
 			fi
 
-			pids_mirror="$(pgrep -f "${url_mirror}")"
+			ids_process_mirror="$(pgrep -f "${url_mirror}")"
 
-			if [ -z "${pids_mirror}" ] && [ -z "${status_mirror}" ]
+			if [ -z "${ids_process_mirror}" ] && [ -z "${status_mirror}" ]
 			then
 				frobulator.scs "Download finished - all books processed"
 
@@ -940,7 +944,7 @@ gutenberg_process () {
 
 gutenberg_resume () {
 
-	# service runs the same operations as root for the user - no password prompt at boot
+	# service running the same operations as root for the user without a password prompt at boot
 
 	local status=0
 	local file_script="${BASH_SOURCE[0]}"
@@ -996,7 +1000,7 @@ gutenberg_resume () {
 
 	list_arguments+=(-d "${directory_books}")
 
-	# systemd quoting - percent signs doubled
+	# systemd quoting with percent signs doubled
 
 	for item in "${file_script}" "${list_arguments[@]}"
 	do
@@ -1014,7 +1018,7 @@ gutenberg_resume () {
 
 		[Service]
 		Type=oneshot
-		Environment=SUDO_USER=${USER}
+		Environment=SUDO_USER=${name_user}
 		TimeoutStartSec=infinity
 
 		# stop before drive unmount
@@ -1023,7 +1027,7 @@ gutenberg_resume () {
 
 		ExecStart=/bin/bash${text_arguments}
 
-		# done - service removed
+		# service removed when done
 		ExecStart=${command_systemctl} disable ${name_service}
 		ExecStart=${command_remove} -f ${file_service}
 		ExecStart=${command_systemctl} daemon-reload
@@ -1068,7 +1072,7 @@ list=()
 
 # configuration ────────────────────────────────────────────────────────────────
 
-# resume - operations handed to the service
+# operations handed to the resume service
 
 if [ "${option_resume}" = "true" ]
 then
@@ -1087,12 +1091,12 @@ fi
 
 if [ "${option_process}" = "true" ]
 then
-	gutenberg_scripts
+	gutenberg_scripts_create
 
 	frobulator.complete
 fi
 
-# mirror alone - foreground - with processing - in the background while batches follow it
+# mirror alone in the foreground, with processing in the background while batches follow it
 
 if [ "${option_mirror}" = "true" ] && [ "${option_process}" = "true" ]
 then
@@ -1102,7 +1106,7 @@ then
 
 	# mirror alive check
 
-	pid_mirror="${!}"
+	id_process_mirror="${!}"
 
 	option_follow="true"
 

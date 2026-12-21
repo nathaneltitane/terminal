@@ -302,7 +302,7 @@ browser_identify () {
 	fi
 }
 
-normalize () {
+text_normalize () {
 
 	echo "${1}"															|
 
@@ -354,22 +354,22 @@ youtube_download () {
 
 	sleep_randomize
 
-	yt-dlp														\
-		--quiet													\
-		--no-update												\
-		--ignore-errors											\
-		--js-runtimes "${runtime_javascript}"					\
-		--cookies-from-browser "${browser}"						\
-		--sleep-requests "${duration_sleep}"					\
-		--extract-audio											\
-		--audio-format "${extension_track}"						\
-		--audio-quality "${quality_audio}"						\
-		--format "${format_audio}"								\
-		--embed-metadata										\
-		--no-playlist											\
-		--replace-in-metadata "${field_title}" "${pattern_metadata}" "${title}"	\
-		--replace-in-metadata "${field_artist}" "${pattern_metadata}" "${artist}"		\
-		--output "${directory_download}/${filename}.${template_extension}"	\
+	yt-dlp																			\
+		--quiet																		\
+		--no-update																	\
+		--ignore-errors																\
+		--js-runtimes "${runtime_javascript}"										\
+		--cookies-from-browser "${browser}"											\
+		--sleep-requests "${duration_sleep}"										\
+		--extract-audio																\
+		--audio-format "${extension_track}"											\
+		--audio-quality "${quality_audio}"											\
+		--format "${format_audio}"													\
+		--embed-metadata															\
+		--no-playlist																\
+		--replace-in-metadata "${field_title}" "${pattern_metadata}" "${title}"		\
+		--replace-in-metadata "${field_artist}" "${pattern_metadata}" "${artist}"	\
+		--output "${directory_download}/${filename}.${template_extension}"			\
 																"${url}"
 }
 
@@ -440,7 +440,7 @@ then
 	unset IFS
 fi
 
-# downloads - pending
+# pending downloads
 
 list_tracks_pending=()
 
@@ -453,7 +453,7 @@ then
 
 	frobulator.fwd "Comparing${marker_elp}"
 
-	# downloads - existing
+	# existing downloads
 
 	list_files_tracks_existing=()
 
@@ -462,8 +462,8 @@ then
 		list_files_tracks_existing+=( "${file_track_existing}" )
 
 	done < <(
-		find "${directory_download}"		\
-			-type f							\
+		find "${directory_download}"	\
+			-type f						\
 			-iname "${pattern_track}"	\
 			-printf "${format_find}"
 	)
@@ -476,7 +476,7 @@ then
 	do
 		track_existing=${track_existing%."${extension_track}"}
 
-		track_existing="$(normalize "${track_existing}")"
+		track_existing="$(text_normalize "${track_existing}")"
 
 		list_tracks_existing+=("${track_existing}")
 
@@ -500,7 +500,7 @@ then
 
 		# normalize filename for comparisons
 
-		name_file_normalized="$(normalize "${track}")"
+		name_file_normalized="$(text_normalize "${track}")"
 
 		# preserve original filename for output
 
@@ -560,7 +560,7 @@ then
 
 		# normalize filename for comparisons
 
-		name_file_normalized="$(normalize "${track}")"
+		name_file_normalized="$(text_normalize "${track}")"
 
 		# preserve original filename for output
 
@@ -617,9 +617,9 @@ then
 		# download
 
 		frobulator.background "download" -- youtube_download	\
-			"${url}"		\
-			"${artist}"		\
-			"${title}"		\
+			"${url}"											\
+			"${artist}"											\
+			"${title}"											\
 							"${filename}"
 
 		echo

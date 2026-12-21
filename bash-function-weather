@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# loaded by "${HOME}"/.local/bin/bash-functions
+# loaded by bash-functions
 
 # weather ──────────────────────────────────────────────────────────────────────
 
@@ -93,7 +93,7 @@ weather () {
 
 	echo
 
-	# json parser path - empty if not installed
+	# json parser path, empty when not installed
 
 	path_command="$(command -v "${name_command}")"
 
@@ -102,12 +102,12 @@ weather () {
 		frobulator.require "${name_command}"
 	fi
 
-	# weather colors - added to the palette - cornflower blue - fern green
+	# cornflower blue and fern green weather colors added to the palette
 
 	frobulator.palette "${name_palette_blue}" "${code_palette_blue}"
 	frobulator.palette "${name_palette_green}" "${code_palette_green}"
 
-	# forecast data - location from this connection
+	# forecast data for the location of this connection
 
 	text_weather="$(curl --silent --fail --max-time "${delay_timeout_weather}" "${url_weather}")"
 
@@ -130,31 +130,31 @@ weather () {
 		jq -r "${filter_astronomy}" <<< "${text_weather}"
 	)
 
-	# current conditions - symbol by weather code - colour by temperature
+	# current conditions with symbol by weather code and colour by temperature
 
-	color_temperature="$(weather_color "${temperature_current}")"
-	symbol_condition="$(weather_symbol "${code_condition}")"
+	color_temperature="$(weather_color_find "${temperature_current}")"
+	symbol_condition="$(weather_symbol_find "${code_condition}")"
 
-	# location - nearest area and region
+	# nearest area and region
 
 	frobulator.inf "Location" "[ ${name_area}, ${name_region} ]"
 
-	# condition - sky description - symbol from its weather code
+	# sky description with the symbol from its weather code
 
 	frobulator.num "${color_temperature}" "${symbol_condition}" "Condition" "[ ${condition_current} ]"
 
-	# temperature - current and felt - celsius
+	# current and felt temperature in celsius
 
 	frobulator.num "${color_temperature}" "${symbol_temperature}" "Temperature" "[ ${temperature_current} ${unit_temperature}${separator_values}feels ${temperature_feels} ${unit_temperature} ]"
 
-	# wind - compass point and speed - arrow towards where the wind blows - opposite of where it comes from
+	# wind compass point and speed, arrow pointing where the wind blows
 
 	index_arrow=$(( ( ( degrees_wind + offset_wind_reverse + offset_wind_sector ) % degrees_circle ) / degrees_sector ))
 	symbol_arrow="${list_arrows_wind[index_arrow]}"
 
 	frobulator.num "${color_wind}" "${symbol_arrow}" "Wind" "[ ${direction_wind}${separator_values}${speed_wind} km/h ]"
 
-	# rain - precipitation amount - blue when raining
+	# precipitation amount, blue when raining
 
 	color_rain="${color_rain_dry}"
 
@@ -165,15 +165,15 @@ weather () {
 
 	frobulator.num "${color_rain}" "${symbol_rain}" "Rain" "[ ${amount_rain} mm ]"
 
-	# humidity - relative - percent
+	# relative humidity in percent
 
 	frobulator.num "${color_humidity}" "${symbol_humidity}" "Humidity" "[ ${percent_humidity} % ]"
 
-	# sunlight - sunrise to sunset - ultraviolet index
+	# sunrise to sunset and ultraviolet index
 
 	frobulator.num "${color_sunlight}" "${symbol_sunlight}" "Sunlight" "[ ${time_sunrise} - ${time_sunset}${separator_values}uvi ${index_uv} ]"
 
-	# space weather - noaa planetary k index - geomagnetic activity - 0 to 9
+	# noaa planetary k index of geomagnetic activity from 0 to 9
 
 	index_kp="$(curl --silent --fail --max-time "${delay_timeout_space}" "${url_space}" | jq -r "${filter_space}" 2> "${sink}")"
 
@@ -201,16 +201,16 @@ weather () {
 		frobulator.num "${color_kp}" "${symbol_space}" "Space" "[ kp ${index_kp}${separator_values}${label_kp} ]"
 	fi
 
-	# forecast - separated - grey - midday symbol - lowest and highest temperature - highest rain chance of the day
+	# grey forecast block with midday symbol, lowest and highest temperature and highest rain chance of the day
 
 	frobulator.sep
 
 	while IFS="${separator_fields}" read -r date_forecast temperature_low temperature_high code_day percent_rain condition_day
 	do
 		label_day="$(date -d "${date_forecast}" "${format_date}")"
-		symbol_day="$(weather_symbol "${code_day}")"
+		symbol_day="$(weather_symbol_find "${code_day}")"
 
-		# day - temperature range - rain chance - midday condition
+		# day with temperature range, rain chance and midday condition
 
 		frobulator.num "${color_forecast}" "${symbol_day}" "${label_day}" "[ ${temperature_low} to ${temperature_high} ${unit_temperature} - rain ${percent_rain} %${separator_values}${condition_day} ]"
 	done < <(
@@ -218,9 +218,9 @@ weather () {
 	)
 }
 
-weather_symbol () {
+weather_symbol_find () {
 
-	# weather code - text symbol - no emoji presentation
+	# text symbol per weather code without emoji presentation
 
 	local pattern_sun="^(113)$"
 	local pattern_cloud="^(116|119|122)$"
@@ -271,9 +271,9 @@ weather_symbol () {
 	fi
 }
 
-weather_color () {
+weather_color_find () {
 
-	# temperature - palette colour - blue cold to red hot
+	# palette colour per temperature from blue cold to red hot
 
 	local color_freezing="navy"
 	local color_cold="cornflower"

@@ -117,7 +117,7 @@ then
 
 	if [ "${option}" = "${mode_install}" ]
 	then
-		# blank line - output separated from the shell prompt
+		# blank line separating output from the shell prompt
 
 		echo
 
@@ -125,7 +125,7 @@ then
 
 		directory_script="$(dirname "${file_script}")"
 
-		# script - copied unless already in place
+		# script copied unless already in place
 
 		if [ "${directory_script}" -ef "${directory_install}" ]
 		then
@@ -136,7 +136,7 @@ then
 			frobulator.permissions public execute "${file_installed}"
 		fi
 
-		# one file per function - copied from beside this script - downloaded from the repository otherwise
+		# one file per function copied from beside this script, downloaded from the repository otherwise
 
 		list_functions=()
 
@@ -195,7 +195,7 @@ unset file_function
 
 # correction ───────────────────────────────────────────────────────────────────
 
-# alt enter checks the line first - enter runs it as typed
+# alt enter checks the line first, enter runs it as typed
 
 declare -F "${name_correction}" > "${sink}" 2>&1
 

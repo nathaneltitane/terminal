@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# loaded by "${HOME}"/.local/bin/bash-functions
+# loaded by bash-functions
 
 # locate ───────────────────────────────────────────────────────────────────────
 
@@ -40,7 +40,7 @@ locate () {
 		return 1
 	fi
 
-	# 'find' path - empty if not installed
+	# find path, empty when not installed
 
 	command_find="$(command -v "${name_command}")"
 
@@ -48,8 +48,8 @@ locate () {
 	then
 		pattern_name="${wildcard_any}${query}${wildcard_any}"
 
-		"${command_find}"			\
-			"${PWD}"				\
+		"${command_find}"				\
+			"${PWD}"					\
 				-type	"${type_find}"	\
 				-iname	"${pattern_name}"
 	fi
