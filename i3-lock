@@ -141,6 +141,34 @@ list_arguments_wait_end=(
 	/dev/null
 )
 
+# lock log, each lock with its monitors, locker errors, the topmost window while locked and its end, evidence for a lock shown under the live screen (2026-12-21)
+
+file_log_lock="${directory_state}/lock-log"
+count_lines_log_maximum=500
+seconds_watch_lock=5
+format_log_lock='%(%F %T)T %s %s\n'
+event_log_start="start"
+event_log_monitors="monitors"
+event_log_top="top"
+event_log_error="error"
+event_log_end="end"
+mode_lock_waiting="waiting"
+mode_lock_forking="forking"
+format_status_end="status %s"
+status_end_unknown="status unknown"
+command_windows="xwininfo"
+list_arguments_windows=(
+	-root
+	-children
+)
+pattern_window_child='^ +0x[0-9a-f]+ '
+separator_log=" | "
+format_plain='%s'
+signal_existence=0
+argument_window_identifier="-id"
+pattern_window_viewable='Map State: IsViewable'
+count_windows_top=3
+
 # sleep lock xss-lock hands to the locker, the locker closes it once locked, this script lets go of its own copy
 
 descriptor_sleep_lock="${XSS_SLEEP_LOCK_FD:-}"
@@ -390,16 +418,21 @@ lock_wait () {
 	local -a list_arguments_lock
 	local id_locker
 	local status_locker
+	local text_status_end
 
 	lock_arguments_set
 
 	bars_hide
 
+	lock_log_write "${event_log_start}" "${mode_lock_waiting}"
+
 	"${name_locker}"			\
 		--nofork				\
-		"${list_arguments_lock[@]}" &
+		"${list_arguments_lock[@]}" 2> >(lock_errors_record) &
 
 	id_locker=$!
+
+	lock_watch "${id_locker}" > "${sink}" 2>&1 &
 
 	# only the locker keeps the sleep lock, sleep goes on once it is locked
 
@@ -411,9 +444,153 @@ lock_wait () {
 	wait "${id_locker}"
 	status_locker=$?
 
+	printf -v text_status_end "${format_status_end}" "${status_locker}"
+
+	lock_log_write "${event_log_end}" "${text_status_end}"
+
 	bars_restore
 
 	exit "${status_locker}"
+
+}
+
+lock_log_write () {
+
+	# use to add one event to the lock log, trimmed to its newest lines when it grows past the maximum
+
+	local -a lines_log
+
+	mkdir -p "${file_log_lock%/*}"
+
+	printf "${format_log_lock}" -1 "${1}" "${2}" >> "${file_log_lock}"
+
+	mapfile -t lines_log < "${file_log_lock}"
+
+	if [ "${#lines_log[@]}" -gt "${count_lines_log_maximum}" ]
+	then
+		printf "${format_line}" "${lines_log[@]: -${count_lines_log_maximum}}" > "${file_log_lock}"
+	fi
+
+}
+
+items_join () {
+
+	# use to print the arguments joined by the log separator
+
+	local text_joined="${1}"
+	local item_text
+
+	for item_text in "${@:2}"
+	do
+		text_joined+="${separator_log}${item_text}"
+	done
+
+	printf "${format_plain}" "${text_joined}"
+
+}
+
+monitors_summary_read () {
+
+	# use to print the monitors on one line, name and geometry of each
+
+	local -a lines_monitors=()
+	local index_field
+	local marker_field
+	local geometry_monitor
+	local name_monitor
+
+	while read -r index_field marker_field geometry_monitor name_monitor
+	do
+		if [ -n "${name_monitor}" ]
+		then
+			lines_monitors+=( "${name_monitor} ${geometry_monitor}" )
+		fi
+	done < <("${command_display}" "${argument_monitors_display}" 2> "${sink}")
+
+	items_join "${lines_monitors[@]}"
+
+}
+
+window_top_read () {
+
+	# use to print the topmost shown windows on the screen, children of the root come bottom first and include unmapped ones
+	# several since i3 keeps a mapped 1x1 window off the screen at the top
+
+	local -a lines_windows=()
+	local line_window
+	local index_window
+	local identifier_window
+	local -a lines_top=()
+
+	while IFS= read -r line_window
+	do
+		if [[ "${line_window}" =~ ${pattern_window_child} ]]
+		then
+			lines_windows+=( "${line_window#"${line_window%%[! ]*}"}" )
+		fi
+	done < <("${command_windows}" "${list_arguments_windows[@]}" 2> "${sink}")
+
+	for (( index_window = ${#lines_windows[@]} - 1; index_window >= 0; index_window-- ))
+	do
+		identifier_window="${lines_windows[index_window]%% *}"
+
+		if [[ "$("${command_windows}" "${argument_window_identifier}" "${identifier_window}" 2> "${sink}")" =~ ${pattern_window_viewable} ]]
+		then
+			lines_top+=( "${lines_windows[index_window]}" )
+
+			if [ "${#lines_top[@]}" -ge "${count_windows_top}" ]
+			then
+				break
+			fi
+		fi
+	done
+
+	items_join "${lines_top[@]}"
+
+}
+
+lock_watch () {
+
+	# use to log monitor and topmost window changes while the locker runs, until it ends
+
+	local id_locker="${1}"
+	local text_monitors_previous=""
+	local text_top_previous=""
+	local text_monitors
+	local text_top
+
+	while kill -s "${signal_existence}" "${id_locker}" 2> "${sink}"
+	do
+		text_monitors="$(monitors_summary_read)"
+		text_top="$(window_top_read)"
+
+		if [ "${text_monitors}" != "${text_monitors_previous}" ]
+		then
+			lock_log_write "${event_log_monitors}" "${text_monitors}"
+			text_monitors_previous="${text_monitors}"
+		fi
+
+		if [ "${text_top}" != "${text_top_previous}" ]
+		then
+			lock_log_write "${event_log_top}" "${text_top}"
+			text_top_previous="${text_top}"
+		fi
+
+		sleep "${seconds_watch_lock}"
+	done
+
+}
+
+lock_errors_record () {
+
+	# use to log each line the locker writes to its error output
+
+	local line_error
+
+	while IFS= read -r line_error
+	do
+		lock_log_write "${event_log_error}" "${line_error}"
+	done
 
 }
 
@@ -433,8 +610,10 @@ lock_start () {
 
 	bars_hide
 
+	lock_log_write "${event_log_start}" "${mode_lock_forking}"
+
 	"${name_locker}"			\
-		"${list_arguments_lock[@]}"
+		"${list_arguments_lock[@]}" 2> >(lock_errors_record)
 
 	# the locker forks once locked, the bars come back when it ends
 
@@ -443,7 +622,9 @@ lock_start () {
 	if [ -n "${id_locker}" ]
 	then
 		{
-			"${name_program_wait}" --pid="${id_locker}" "${list_arguments_wait_end[@]}"
+			lock_watch "${id_locker}"
+
+			lock_log_write "${event_log_end}" "${status_end_unknown}"
 
 			bars_restore
 		} > "${sink}" 2>&1 &
