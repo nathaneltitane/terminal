@@ -27,6 +27,7 @@ fi
 
 label_prompt="NOTES"
 prompt="${label_prompt}${separator}"
+prompt_notes="${prompt}"
 
 extension="md"
 title_window="Notes"
@@ -37,6 +38,21 @@ format_name="%f\n"
 format_line='%s\n'
 format_title="# %s\n\n\n"
 type_search="f"
+
+# lines of a note in the menu, typed text added at the end, a picked line removed after a confirmation, the title heading and blank lines left out
+
+file_confirm="${directory_script}/i3-confirm"
+label_edit="EDIT"
+label_remove="REMOVE"
+format_prompt_note="%s%s${separator}"
+format_prompt_remove="%s%s \"%s\"${separator}"
+format_line_delete="%sd"
+format_line_numbered='%s\t%s\n'
+separator_line_numbered=$'\t'
+format_plain='%s'
+pattern_title_note='^# (.+)$'
+pattern_line_blank='^[[:space:]]*$'
+number_line_title=1
 depth_search=1
 character_class_punctuation="[:punct:]"
 separator_slug="-"
@@ -114,7 +130,7 @@ note_create () {
 
 note_open () {
 
-	# use to edit a listed or new note
+	# use to find or start the picked note, then show its lines, failure when they were left with escape
 
 	file_note_selection="${directory_notes}/${selection}"
 
@@ -124,6 +140,14 @@ note_open () {
 	else
 		note="${file_note_selection}"
 	fi
+
+	note_lines_menu_show
+
+}
+
+note_edit () {
+
+	# use to edit the note at its last line
 
 	count_lines_note="$(wc --lines < "${note}")"
 
@@ -136,6 +160,128 @@ note_open () {
 		"${editor}"						\
 		"+${count_lines_note}"			\
 		"${note}"
+
+}
+
+note_title_read () {
+
+	# use to print the title of the note, its heading or its file name
+
+	local line_first=""
+
+	IFS= read -r line_first < "${note}"
+
+	if [[ "${line_first}" =~ ${pattern_title_note} ]]
+	then
+		printf "${format_plain}" "${BASH_REMATCH[1]}"
+	else
+		printf "${format_plain}" "${note##*/}"
+	fi
+
+}
+
+note_lines_list () {
+
+	# use to print each line of the note with its number, tab separated, the title heading and blank lines left out
+
+	local line_note
+	local number_line=0
+
+	while IFS= read -r line_note || [ -n "${line_note}" ]
+	do
+		number_line=$(( number_line + 1 ))
+
+		if [[ "${line_note}" =~ ${pattern_line_blank} ]] ||
+		   { [ "${number_line}" -eq "${number_line_title}" ] && [[ "${line_note}" =~ ${pattern_title_note} ]]; }
+		then
+			continue
+		fi
+
+		printf "${format_line_numbered}" "${number_line}" "${line_note}"
+	done < "${note}"
+
+}
+
+note_line_add () {
+
+	# use to add a line at the end of the note, after a line break when the note does not end with one
+
+	if [ -s "${note}" ] && [ -n "$(tail --bytes 1 "${note}")" ]
+	then
+		printf "${format_line}" "" >> "${note}"
+	fi
+
+	printf "${format_line}" "${1}" >> "${note}"
+
+}
+
+note_lines_menu_show () {
+
+	# use to add typed lines and remove picked ones until escape, the edit entry opens the editor and ends the menu
+	# returns failure on escape so the notes list opens again
+
+	local selection_line
+	local line_listed
+	local number_line
+	local number_line_picked
+	local text_line
+	local prompt_remove
+	local expression_delete
+
+	while :
+	do
+		printf -v prompt "${format_prompt_note}" "${prompt_notes}" "$(note_title_read)"
+
+		selection_line="$(
+			{
+				while IFS="${separator_line_numbered}" read -r number_line text_line
+				do
+					printf "${format_line}" "${text_line}"
+				done < <(note_lines_list)
+
+				options_show "${label_edit}"
+			} | menu_show
+		)"
+
+		if [ -z "${selection_line}" ] ||
+		   [ "${selection_line}" = "${rule_menu}" ]
+		then
+			return 1
+		fi
+
+		if [ "${selection_line}" = "${label_edit}" ]
+		then
+			note_edit
+
+			return 0
+		fi
+
+		# a listed line is removed after the confirmation, the first one with that text, any other text is added
+
+		number_line_picked=""
+
+		while IFS="${separator_line_numbered}" read -r number_line text_line
+		do
+			if [ "${text_line}" = "${selection_line}" ]
+			then
+				number_line_picked="${number_line}"
+
+				break
+			fi
+		done < <(note_lines_list)
+
+		if [ -z "${number_line_picked}" ]
+		then
+			note_line_add "${selection_line}"
+
+			continue
+		fi
+
+		printf -v prompt_remove "${format_prompt_remove}" "${prompt}" "${label_remove}" "${selection_line}"
+		printf -v expression_delete "${format_line_delete}" "${number_line_picked}"
+
+		"${file_confirm}" "${prompt_remove}" sed --in-place "${expression_delete}" "${note}"
+	done
 
 }
 
@@ -157,19 +303,31 @@ note_pick () {
 
 # main
 
-selection="$(note_pick)"
+# the notes list opens again after an escape from the lines of a note, escape or the edit entry ends
 
-if [ "${selection}" = "${label_tab}" ]
-then
-	tab_choose
+while :
+do
+	prompt="${prompt_notes}"
 
 	selection="$(note_pick)"
-fi
 
-# rule is a divider only
+	if [ "${selection}" = "${label_tab}" ]
+	then
+		tab_choose
 
-if [ -n "${selection}" ] &&
-   [ "${selection}" != "${rule_menu}" ]
-then
-	note_open
-fi
+		selection="$(note_pick)"
+	fi
+
+	# rule is a divider only
+
+	if [ -z "${selection}" ] ||
+	   [ "${selection}" = "${rule_menu}" ]
+	then
+		break
+	fi
+
+	if note_open
+	then
+		break
+	fi
+done
