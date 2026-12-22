@@ -752,8 +752,8 @@ monitors_summary_read () {
 
 window_top_read () {
 
-	# use to print the topmost shown windows on the screen, children of the root come bottom first and include unmapped ones
-	# several since i3 keeps a mapped 1x1 window off the screen at the top
+	# use to print the topmost shown windows on the screen, xwininfo lists the children of the root top first, unmapped ones included
+	# several, the lock and the windows right under it
 
 	local -a lines_windows=()
 	local line_window
@@ -769,7 +769,7 @@ window_top_read () {
 		fi
 	done < <("${command_windows}" "${list_arguments_windows[@]}" 2> "${sink}")
 
-	for (( index_window = ${#lines_windows[@]} - 1; index_window >= 0; index_window-- ))
+	for (( index_window = 0; index_window < ${#lines_windows[@]}; index_window++ ))
 	do
 		identifier_window="${lines_windows[index_window]%% *}"
 

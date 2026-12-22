@@ -166,7 +166,7 @@ settings_write () {
 		gap_size "${size_padding}"											\
 		frame_width "${size_frame}"											\
 		corner_radius 0														\
-		font "${name_font} ${size_font}"									\
+		font "${description_font}"											\
 		markup full															\
 		format "$(printf "${format_text}" "<b>%a</b>${separator}%s\n%b")"	\
 		alignment left														\

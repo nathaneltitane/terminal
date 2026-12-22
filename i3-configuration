@@ -125,6 +125,7 @@ set_from_resource $setting_bar_position          i3.setting.bar_position        
 set_from_resource $setting_bar_workspace_buttons i3.setting.bar_workspace_buttons  yes
 set_from_resource $setting_bar_mode_indicator    i3.setting.bar_mode_indicator     yes
 set_from_resource $setting_font_name             i3.setting.font_name              Noto Sans Mono
+set_from_resource $setting_font_style            i3.setting.font_style             Regular
 set_from_resource $setting_font_size             i3.setting.font_size              10
 
 # A - border
@@ -144,7 +145,7 @@ client.background          $color_background
 
 # fonts
 
-font pango:$setting_font_name $setting_font_size
+font pango:$setting_font_name $setting_font_style $setting_font_size
 
 # windows
 
@@ -630,7 +631,7 @@ bindsym $modifier+Shift+e $execute i3-exit
 bar {
 	status_command $status
 
-	font pango:$setting_font_name $setting_font_size
+	font pango:$setting_font_name $setting_font_style $setting_font_size
 
 	binding_mode_indicator $setting_bar_mode_indicator
 

@@ -63,9 +63,14 @@ name_font_default="Noto Sans Mono"
 size_font_default=10
 name_font="${name_font_default}"
 size_font="${size_font_default}"
+style_font=""
 format_font_menu="%s:size=%s"
+format_font_menu_style="%s:style=%s:size=%s"
+format_font_pattern_style="%s:style=%s"
 printf -v font "${format_font_menu}" "${name_font}" "${size_font}"
+description_font="${name_font} ${size_font}"
 name_setting_font="font_name"
+name_setting_font_style="font_style"
 name_setting_font_size="font_size"
 pattern_size_font='^[1-9][0-9]*$'
 
@@ -76,7 +81,8 @@ name_folder_pictures="PICTURES"
 directory_pictures_fallback="${directory_home}/Pictures"
 directory_notes_default="${directory_home}/.notes"
 
-# monospace families, letters, digits and space of one width, kept until the installed font files change
+# monospace families, letters, digits and space of one width, kept until the installed font files or these rules change
+# families covering the box drawing and block elements the bar and terminals draw are offered, every monospace family when none covers them
 
 name_program_fonts="fc-list"
 format_files_fonts='%{file}\n'
@@ -84,9 +90,17 @@ format_families_fonts='%{family[0]}\t%{file}\n'
 pattern_files_fonts='\.(ttf|otf|ttc)$'
 file_fonts_monospace="${directory_cache}/i3/fonts-monospace"
 characters_font_monospace="iMW0 aZ."
+range_characters_terminal="2500-259F"
+state_font_covered="1"
+format_line_theme='%s\n'
+format_plain_theme='%s'
 program_fonts_monospace='
 import sys
 from fontTools.ttLib import TTFont
+
+base_hexadecimal = 16
+separator_range = "-"
+code_range_start, code_range_end = (int(text_bound, base_hexadecimal) for text_bound in sys.argv[2].split(separator_range))
 
 for line in sys.stdin:
 	name_family, path_font = line.rstrip("\n").split("\t", 1)
@@ -101,10 +115,29 @@ for line in sys.stdin:
 			widths.add(metrics[map_characters[ord(character)]][0] if ord(character) in map_characters else 0)
 
 		if len(widths) == 1 and 0 not in widths:
-			print(name_family)
+			state_covered = all(code_character in map_characters for code_character in range(code_range_start, code_range_end + 1))
+			print(name_family + "\t" + str(int(state_covered)))
 	except Exception:
 		pass
 '
+
+# styles of a family from its font files, from the normal width outward, then by weight and slant
+# the regular style is the upright one at normal width nearest the regular weight
+
+format_styles_fonts='%{width}\t%{weight}\t%{slant}\t%{style[0]}\n'
+format_style_order='%s\t%s\t%s\t%s\n'
+pattern_style_font=$'^([0-9]+)\t([0-9]+)\t([0-9]+)\t(.+)$'
+separator_style_fields=$'\t'
+format_family_fonts=':family=%s'
+list_arguments_sort_styles=(
+	--field-separator "${separator_style_fields}"
+	--key 1,1n
+	--key 2,2n
+	--key 3,3n
+)
+width_font_normal=100
+weight_font_regular=80
+slant_font_roman=0
 
 # icons and gtk theme follow the dark or light variant of the scheme, set with the scheme
 
@@ -526,6 +559,152 @@ setting_saved_value_read () {
 
 }
 
+fonts_rules_hash_read () {
+
+	# use to print the key of the kept monospace list, the installed font files and the rules choosing from them
+
+	{
+		"${name_program_fonts}" --format "${format_files_fonts}" 2> "${sink}" | sort
+
+		printf "${format_line_theme}" "${program_fonts_monospace}" "${characters_font_monospace}" "${range_characters_terminal}"
+	} | md5sum
+
+}
+
+fonts_covered_select () {
+
+	# use to print the families covering the terminal characters, every family when none covers them
+
+	local name_family
+	local state_covered
+	local -a list_families_all=()
+	local -a list_families_covered=()
+
+	while IFS="${separator_style_fields}" read -r name_family state_covered
+	do
+		list_families_all+=( "${name_family}" )
+
+		if [ "${state_covered}" = "${state_font_covered}" ]
+		then
+			list_families_covered+=( "${name_family}" )
+		fi
+	done
+
+	if [ "${#list_families_covered[@]}" -gt 0 ]
+	then
+		printf "${format_line_theme}" "${list_families_covered[@]}"
+	elif [ "${#list_families_all[@]}" -gt 0 ]
+	then
+		printf "${format_line_theme}" "${list_families_all[@]}"
+	fi
+
+}
+
+font_styles_list () {
+
+	# use to print every style of a family once, its width distance from normal, weight, slant and name tab separated in order
+
+	local line_style
+	local distance_width
+	local pattern_family
+	local -A styles_listed=()
+
+	if ! command -v "${name_program_fonts}" > "${sink}"
+	then
+		return
+	fi
+
+	printf -v pattern_family "${format_family_fonts}" "${1}"
+
+	while IFS= read -r line_style
+	do
+		if [[ ! "${line_style}" =~ ${pattern_style_font} ]] ||
+		   [ -n "${styles_listed[${BASH_REMATCH[4]}]}" ]
+		then
+			continue
+		fi
+
+		styles_listed[${BASH_REMATCH[4]}]=1
+		distance_width=$(( BASH_REMATCH[1] - width_font_normal ))
+
+		printf "${format_style_order}" "${distance_width#-}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}" "${BASH_REMATCH[4]}"
+	done < <("${name_program_fonts}" "${pattern_family}" --format "${format_styles_fonts}" 2> "${sink}") |
+		sort "${list_arguments_sort_styles[@]}"
+
+}
+
+font_styles_find () {
+
+	# use to print the style names of a family in order
+
+	local distance_width
+	local weight_style
+	local slant_style
+	local name_style
+
+	while IFS="${separator_style_fields}" read -r distance_width weight_style slant_style name_style
+	do
+		printf "${format_line_theme}" "${name_style}"
+	done < <(font_styles_list "${1}")
+
+}
+
+font_style_regular_find () {
+
+	# use to print the regular style of a family, its first style without an upright one at normal width, nothing without styles
+
+	local distance_width
+	local weight_style
+	local slant_style
+	local name_style
+	local distance_weight
+	local distance_weight_best=""
+	local name_style_best=""
+
+	while IFS="${separator_style_fields}" read -r distance_width weight_style slant_style name_style
+	do
+		if [ -z "${name_style_best}" ]
+		then
+			name_style_best="${name_style}"
+		fi
+
+		if [ "${distance_width}" -ne 0 ] || [ "${slant_style}" -ne "${slant_font_roman}" ]
+		then
+			continue
+		fi
+
+		distance_weight=$(( weight_style - weight_font_regular ))
+		distance_weight="${distance_weight#-}"
+
+		if [ -z "${distance_weight_best}" ] || [ "${distance_weight}" -lt "${distance_weight_best}" ]
+		then
+			distance_weight_best="${distance_weight}"
+			name_style_best="${name_style}"
+		fi
+	done < <(font_styles_list "${1}")
+
+	printf "${format_plain_theme}" "${name_style_best}"
+
+}
+
+font_style_known_check () {
+
+	# use to test a style against the styles of a family
+
+	local name_style
+
+	while IFS= read -r name_style
+	do
+		if [ "${name_style}" = "${2}" ]
+		then
+			return 0
+		fi
+	done < <(font_styles_find "${1}")
+
+	return 1
+
+}
+
 fonts_monospace_find () {
 
 	# use to print every installed monospace family once in name order, from the kept list while the font files are the same
@@ -533,7 +712,7 @@ fonts_monospace_find () {
 	local hash_fonts
 	local hash_kept
 
-	read -r hash_fonts _ < <("${name_program_fonts}" --format "${format_files_fonts}" 2> "${sink}" | sort | md5sum)
+	read -r hash_fonts _ < <(fonts_rules_hash_read)
 
 	if [ -f "${file_fonts_monospace}" ]
 	then
@@ -555,8 +734,9 @@ fonts_monospace_find () {
 		"${name_program_fonts}" --format "${format_families_fonts}" 2> "${sink}" |
 			grep --extended-regexp "${pattern_files_fonts}" |
 			sort --unique --field-separator $'\t' --key 1,1 |
-			python3 -I -c "${program_fonts_monospace}" "${characters_font_monospace}" |
-			sort --ignore-case --unique
+			python3 -I -c "${program_fonts_monospace}" "${characters_font_monospace}" "${range_characters_terminal}" |
+			sort --ignore-case --unique |
+			fonts_covered_select
 	} > "${file_fonts_monospace}"
 
 	tail --lines +2 "${file_fonts_monospace}"
@@ -1526,13 +1706,21 @@ font_height_measure () {
 	local units_descender
 	local resolution_font="${resolution_font_fallback}"
 	local divisor_pixels
+	local pattern_font_menu
 
 	if ! command -v "${name_font_match}" > "${sink}"
 	then
 		return
 	fi
 
-	file_font_menu="$("${name_font_match}" --format "${format_font_match}" "${name_font}" < /dev/null 2> "${sink}")"
+	pattern_font_menu="${name_font}"
+
+	if [ -n "${style_font}" ]
+	then
+		printf -v pattern_font_menu "${format_font_pattern_style}" "${name_font}" "${style_font}"
+	fi
+
+	file_font_menu="$("${name_font_match}" --format "${format_font_match}" "${pattern_font_menu}" < /dev/null 2> "${sink}")"
 
 	if [ ! -r "${file_font_menu}" ]
 	then
@@ -1616,7 +1804,7 @@ menu_colors_show () {
 			margin: 0;
 			padding: 0;
 			spacing: 0;
-			font: "${name_font} ${size_font}";
+			font: "${description_font}";
 		}
 		window { location: north; anchor: north; width: 100%; }
 		mainbox { children: [ inputbar, listview ]; }
@@ -1866,7 +2054,23 @@ then
 	size_font="${size_font_default}"
 fi
 
-printf -v font "${format_font_menu}" "${name_font}" "${size_font}"
+# kept style while the family has it, the regular style of the family otherwise, none for a family without styles
+
+style_font="$(setting_saved_value_read "${name_setting_font_style}" "${style_font}")"
+
+if [ -z "${style_font}" ] || ! font_style_known_check "${name_font}" "${style_font}"
+then
+	style_font="$(font_style_regular_find "${name_font}")"
+fi
+
+if [ -n "${style_font}" ]
+then
+	printf -v font "${format_font_menu_style}" "${name_font}" "${style_font}" "${size_font}"
+else
+	printf -v font "${format_font_menu}" "${name_font}" "${size_font}"
+fi
+
+description_font="${name_font}${style_font:+ ${style_font}} ${size_font}"
 
 terminal_find
 

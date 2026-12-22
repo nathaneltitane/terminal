@@ -181,7 +181,28 @@ format_group='\n[%s]\n'
 format_text='%s\n'
 format_entry='%s=%s\n'
 format_rgb='%d,%d,%d'
-format_font="${name_font},${size_font},-1,5,50,0,0,0,0,0"
+format_font_qt='%s,%s,-1,5,%s,%s,0,0,0,0'
+format_font_qt_style='%s,%s,-1,5,%s,%s,0,0,0,0,%s'
+format_face_font='%{weight}\t%{slant}'
+pattern_number_face='^[0-9]+$'
+weight_font_qt_normal=50
+italic_font_qt_upright=0
+italic_font_qt_slanted=1
+format_font=""
+
+# qt 5 weight of each fontconfig weight from the listed one up, kde and konsole take the style by name with its weight and slant
+
+list_weights_font=(
+	"0 0"
+	"40 12"
+	"50 25"
+	"75 50"
+	"100 57"
+	"180 63"
+	"200 75"
+	"205 81"
+	"210 87"
+)
 amount_fade="0.5"
 amount_disabled="0.65"
 effect_none=0
@@ -829,6 +850,52 @@ terminals_open_colors_send () {
 
 }
 
+font_qt_format () {
+
+	# use to print the qt font of the theme font, its style by name with the weight and slant of its face, normal and upright without a style
+
+	local weight_face
+	local slant_face
+	local weight_qt="${weight_font_qt_normal}"
+	local italic_qt="${italic_font_qt_upright}"
+	local item_weight
+	local weight_fontconfig
+	local weight_qt_listed
+	local pattern_face
+
+	if [ -z "${style_font}" ]
+	then
+		printf "${format_font_qt}" "${name_font}" "${size_font}" "${weight_qt}" "${italic_qt}"
+
+		return
+	fi
+
+	printf -v pattern_face "${format_font_pattern_style}" "${name_font}" "${style_font}"
+
+	IFS="${separator_style_fields}" read -r weight_face slant_face < <("${name_font_match}" --format "${format_face_font}" "${pattern_face}" 2> "${sink}")
+
+	if [[ "${weight_face}" =~ ${pattern_number_face} ]]
+	then
+		for item_weight in "${list_weights_font[@]}"
+		do
+			read -r weight_fontconfig weight_qt_listed <<< "${item_weight}"
+
+			if (( weight_face >= weight_fontconfig ))
+			then
+				weight_qt="${weight_qt_listed}"
+			fi
+		done
+	fi
+
+	if [[ "${slant_face}" =~ ${pattern_number_face} ]] && (( slant_face > slant_font_roman ))
+	then
+		italic_qt="${italic_font_qt_slanted}"
+	fi
+
+	printf "${format_font_qt_style}" "${name_font}" "${size_font}" "${weight_qt}" "${italic_qt}" "${style_font}"
+
+}
+
 theme_write () {
 
 	# use to write every theme file
@@ -1003,6 +1070,8 @@ services_start () {
 }
 
 # main
+
+format_font="$(font_qt_format)"
 
 theme_write
 

@@ -61,6 +61,7 @@ list_settings=(
 	bar_temperature
 	bar_labels
 	font_name
+	font_style
 	font_size
 	pointer_theme
 	pointer_size_pixels
@@ -111,6 +112,7 @@ declare -A groups_setting=(
 	[bar_temperature]="bar"
 	[bar_labels]="bar"
 	[font_name]="appearance"
+	[font_style]="appearance"
 	[font_size]="appearance"
 	[pointer_theme]="appearance"
 	[pointer_size_pixels]="appearance"
@@ -161,6 +163,7 @@ declare -A labels_setting=(
 	[bar_temperature]="bar temperature"
 	[bar_labels]="bar labels"
 	[font_name]="font"
+	[font_style]="font style"
 	[font_size]="font size"
 	[pointer_theme]="pointer theme"
 	[pointer_size_pixels]="pointer size"
@@ -294,6 +297,7 @@ declare -A defaults_setting=(
 	[bar_temperature]="grouped"
 	[bar_labels]="hidden"
 	[font_name]="${name_font_default}"
+	[font_style]="$(font_style_regular_find "${name_font_default}")"
 	[font_size]="${size_font_default}"
 	[pointer_theme]="${name_theme_cursor_default,,}"
 	[pointer_size_pixels]="${size_cursor_default_pixels}"
@@ -379,6 +383,24 @@ declare -A finders_name_setting=(
 	[color_highlight]="color_highlight_title_find"
 )
 
+# choices that follow the values of other settings, listed by their finder when needed
+
+declare -A finders_choices_setting=(
+	[font_style]="font_style_choices_find"
+)
+
+# defaults that follow the values of other settings, printed by their finder when needed
+
+declare -A finders_default_setting=(
+	[font_style]="font_style_default_find"
+)
+
+# a setting picked in the menu opens its follower next, family then style, a follower value its leader no longer offers returns to the default
+
+declare -A followers_setting=(
+	[font_name]="font_style"
+)
+
 # settings shown in the menu only while their parent setting holds the value, a parent hidden hides them too
 
 declare -A parents_setting=()
@@ -394,6 +416,7 @@ declare -A cases_kept_setting=(
 	[screenshot_folder]=1
 	[notes_folder]=1
 	[font_name]=1
+	[font_style]=1
 	[background_image]=1
 	[lock_symbol]=1
 	[unlock_symbol]=1
@@ -734,7 +757,14 @@ setting_known_check () {
 
 setting_choices_list () {
 
-	# use to fill list_choices with the choices of a setting
+	# use to fill list_choices with the choices of a setting, from its finder when the choices follow other settings
+
+	if [ -n "${finders_choices_setting[${1}]}" ]
+	then
+		mapfile -t list_choices < <("${finders_choices_setting[${1}]}")
+
+		return
+	fi
 
 	local IFS="${separator_choices}"
 
@@ -842,6 +872,8 @@ settings_saved_read () {
 		fi
 	done < "${file_settings_saved}"
 
+	followers_check
+
 }
 
 settings_saved_write () {
@@ -908,9 +940,9 @@ settings_windows_apply () {
 
 fonts_apply () {
 
-	# use to carry a changed font or size beyond i3, kde and konsole through the session theme, notifications through a restart, menus read it when they open
+	# use to carry a changed font, style or size beyond i3, kde and konsole through the session theme, notifications through a restart, menus read it when they open
 
-	local text_fonts="${values_setting[font_name]} ${values_setting[font_size]}"
+	local text_fonts="${values_setting[font_name]}${values_setting[font_style]:+ ${values_setting[font_style]}} ${values_setting[font_size]}"
 	local text_fonts_applied=""
 
 	if [ -f "${file_fonts_applied}" ]
@@ -1419,11 +1451,63 @@ settings_apply () {
 
 }
 
+follower_check () {
+
+	# use to return the follower of a setting to its default when the value of the setting no longer offers it
+
+	local name_follower="${followers_setting[${1}]}"
+
+	if [ -z "${name_follower}" ] ||
+	   setting_value_valid_check "${name_follower}" "${values_setting[${name_follower}]}"
+	then
+		return
+	fi
+
+	if [ -n "${finders_default_setting[${name_follower}]}" ]
+	then
+		values_setting[${name_follower}]="$("${finders_default_setting[${name_follower}]}")"
+	else
+		values_setting[${name_follower}]="${defaults_setting[${name_follower}]}"
+	fi
+
+}
+
+followers_check () {
+
+	# use to check the follower of every leading setting
+
+	local item_setting
+
+	for item_setting in "${!followers_setting[@]}"
+	do
+		follower_check "${item_setting}"
+	done
+
+}
+
+font_style_choices_find () {
+
+	# use to print the styles of the picked family
+
+	font_styles_find "${values_setting[font_name]}"
+
+}
+
+font_style_default_find () {
+
+	# use to print the regular style of the picked family
+
+	font_style_regular_find "${values_setting[font_name]}"
+
+}
+
 setting_set () {
 
-	# use to set one setting and apply it, a setting with a store through its script only
+	# use to set one setting and apply it, a setting with a store through its script only, its follower checked against the new value
 
 	values_setting[${1}]="${2}"
+
+	follower_check "${1}"
 
 	if [ -n "${stores_setting[${1}]}" ]
 	then
@@ -1533,7 +1617,7 @@ value_row_format () {
 
 value_menu_show () {
 
-	# use to pick or type a value for one setting, escape or an invalid value changes nothing
+	# use to pick or type a value for one setting, escape or an invalid value changes nothing and fails
 
 	local name_setting="${1}"
 	local item_choice
@@ -1553,7 +1637,7 @@ value_menu_show () {
 
 	if [ -z "${selection}" ]
 	then
-		return
+		return 1
 	fi
 
 	value_selection="$(value_case_set "${name_setting}" "${selection}")"
@@ -1566,10 +1650,29 @@ value_menu_show () {
 		fi
 	done
 
-	if setting_value_valid_check "${name_setting}" "${value_selection}"
+	if ! setting_value_valid_check "${name_setting}" "${value_selection}"
 	then
-		setting_set "${name_setting}" "${value_selection}"
+		return 1
 	fi
+
+	# a leader is applied with its follower, picked next or left at the value the leader offers
+
+	if [ -n "${followers_setting[${name_setting}]}" ] &&
+	   [ -z "${stores_setting[${name_setting}]}" ]
+	then
+		values_setting[${name_setting}]="${value_selection}"
+
+		follower_check "${name_setting}"
+
+		if ! value_menu_show "${followers_setting[${name_setting}]}"
+		then
+			setting_set "${followers_setting[${name_setting}]}" "${values_setting[${followers_setting[${name_setting}]}]}"
+		fi
+
+		return
+	fi
+
+	setting_set "${name_setting}" "${value_selection}"
 
 }
 
@@ -1757,6 +1860,10 @@ settings_menu_show () {
 
 }
 
+# kept values first, choices that follow other settings read them
+
+settings_saved_read
+
 # setting and value check against the registry, the value in lowercase unless its setting keeps its case
 
 if [ "${option}" = "set" ]
@@ -1793,8 +1900,6 @@ then
 fi
 
 # main
-
-settings_saved_read
 
 if [ "${option}" = "list" ]
 then
