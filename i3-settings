@@ -77,6 +77,8 @@ list_settings=(
 	lock_delay_minutes
 	lock_symbol
 	lock_symbol_size_percent
+	unlock_symbol
+	unlock_symbol_duration_milliseconds
 	standby_delay_minutes
 	volume_step_percent
 	screenshot_folder
@@ -125,6 +127,8 @@ declare -A groups_setting=(
 	[lock_delay_minutes]="lock"
 	[lock_symbol]="lock"
 	[lock_symbol_size_percent]="lock"
+	[unlock_symbol]="lock"
+	[unlock_symbol_duration_milliseconds]="lock"
 	[standby_delay_minutes]="lock"
 	[volume_step_percent]="audio"
 	[screenshot_folder]="folders"
@@ -173,15 +177,24 @@ declare -A labels_setting=(
 	[lock_delay_minutes]="lock minutes"
 	[lock_symbol]="lock symbol"
 	[lock_symbol_size_percent]="lock symbol size"
+	[unlock_symbol]="unlock symbol"
+	[unlock_symbol_duration_milliseconds]="unlock symbol duration"
 	[standby_delay_minutes]="standby minutes"
 	[volume_step_percent]="volume step"
 	[screenshot_folder]="screenshots"
 	[notes_folder]="notes"
 )
 
+# option collections shared by settings, defined once, each setting keeps its own default
+
+choices_answer="yes|no"
+choices_switch="on|off"
+choices_gaps_pixels="0|5|10|15|20|25|30|40|50"
+choices_symbol="⏣|⌬|⬡|⚇|⚉|◌|${marker_circle_empty}|${marker_circle_full}|◯|none"
+
 declare -A choices_setting=(
-	[gaps_inner]="0|5|10|15|20|25|30|40|50"
-	[gaps_outer]="0|5|10|15|20|25|30|40|50"
+	[gaps_inner]="${choices_gaps_pixels}"
+	[gaps_outer]="${choices_gaps_pixels}"
 	[gaps_smart]="off|on|inverse_outer"
 	[border_tiled]="normal 0|normal 5|pixel 5|pixel 10|none"
 	[border_floating]="normal 0|normal 2|normal 5|pixel 5|pixel 10|none"
@@ -189,17 +202,17 @@ declare -A choices_setting=(
 	[title_align]="left|center|right"
 	[floating_size_minimum]="400 x 300|600 x 400|800 x 600|1000 x 800|1200 x 900"
 	[floating_size_maximum]="-1 x -1|1600 x 1200|2400 x 1600|3200 x 2000"
-	[focus_follows_mouse]="yes|no"
+	[focus_follows_mouse]="${choices_answer}"
 	[mouse_warping]="output|none"
 	[focus_wrapping]="yes|no|force|workspace"
 	[focus_activation]="smart|urgent|focus|none"
-	[workspace_back_forth]="no|yes"
+	[workspace_back_forth]="${choices_answer}"
 	[workspace_layout]="default|stacking|tabbed"
 	[fullscreen_popup]="smart|ignore|leave_fullscreen"
 	[bar_mode]="dock|hide|invisible"
 	[bar_position]="bottom|top"
-	[bar_workspace_buttons]="yes|no"
-	[bar_mode_indicator]="yes|no"
+	[bar_workspace_buttons]="${choices_answer}"
+	[bar_mode_indicator]="${choices_answer}"
 	[bar_time]="12-hour|24-hour"
 	[bar_date]="month-day-year|day-month-year|year-month-day"
 	[bar_temperature]="grouped|detailed"
@@ -214,13 +227,15 @@ declare -A choices_setting=(
 	[drag_preview_opacity_percent]="10|25|50|75|100"
 	[background_image]="solid"
 	[background_display]="center|fill|scale|tile|zoom"
-	[background_scheme]="on|off"
-	[screensaver]="on|off"
+	[background_scheme]="${choices_switch}"
+	[screensaver]="${choices_switch}"
 	[screensaver_application]="$(IFS="${separator_choices}"; printf '%s' "${list_applications_screensaver[*]}")"
 	[screensaver_delay_minutes]="1|5|10|15|20|30|45|60"
 	[lock_delay_minutes]="5|10|15|20|30|45|60"
-	[lock_symbol]="◌|${marker_circle_empty}|${marker_circle_full}|◯|none"
+	[lock_symbol]="${choices_symbol}"
 	[lock_symbol_size_percent]="10|15|20|25|30|40|50"
+	[unlock_symbol]="${choices_symbol}"
+	[unlock_symbol_duration_milliseconds]="250|500|750|1000"
 	[standby_delay_minutes]="5|10|15|20|30|45|60|none"
 	[volume_step_percent]="1|2|5|10|20"
 	[screenshot_folder]="$(directory_pictures_find)"
@@ -244,6 +259,8 @@ declare -A patterns_setting=(
 	[lock_delay_minutes]='^[1-9][0-9]*$'
 	[lock_symbol]='^.$'
 	[lock_symbol_size_percent]='^([1-9]|[1-9][0-9])$'
+	[unlock_symbol]='^.$'
+	[unlock_symbol_duration_milliseconds]='^[1-9][0-9]{0,3}$'
 	[standby_delay_minutes]='^[1-9][0-9]*$'
 	[volume_step_percent]='^([1-9]|[1-4][0-9]|50)$'
 	[drag_preview_opacity_percent]="${pattern_opacity_percent}"
@@ -291,8 +308,10 @@ declare -A defaults_setting=(
 	[screensaver_application]="${list_applications_screensaver[0]}"
 	[screensaver_delay_minutes]="5"
 	[lock_delay_minutes]="5"
-	[lock_symbol]="◌"
+	[lock_symbol]="⏣"
 	[lock_symbol_size_percent]="25"
+	[unlock_symbol]="⌬"
+	[unlock_symbol_duration_milliseconds]="500"
 	[standby_delay_minutes]="10"
 	[volume_step_percent]="5"
 	[screenshot_folder]="$(directory_pictures_find)"
@@ -327,6 +346,8 @@ declare -A scripts_setting=(
 	[screensaver_application]="i3-screensaver"
 	[lock_symbol]="i3-lock"
 	[lock_symbol_size_percent]="i3-lock"
+	[unlock_symbol]="i3-lock"
+	[unlock_symbol_duration_milliseconds]="i3-lock"
 	[volume_step_percent]="i3-audio"
 	[screenshot_folder]="i3-screenshot"
 	[notes_folder]="i3-notes"
@@ -375,6 +396,7 @@ declare -A cases_kept_setting=(
 	[font_name]=1
 	[background_image]=1
 	[lock_symbol]=1
+	[unlock_symbol]=1
 )
 
 # bar blocks from the status script, one shown or hidden setting each, kept by the status script

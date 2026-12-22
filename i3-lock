@@ -87,7 +87,7 @@ format_line='%s\n'
 name_locker="i3lock"
 color_fill_lock="$(background_fill_color_find)"
 color_lock="${color_fill_lock#\#}"
-symbol_lock="◌"
+symbol_lock="⏣"
 color_symbol_lock="${color_foreground}"
 color_image_lock="${color_fill_lock}"
 percentage_symbol_lock=25
@@ -97,6 +97,24 @@ value_symbol_none="none"
 size_render_symbol=1000
 size_canvas_symbol=2000
 command_font="fc-match"
+
+# unlock symbol, a window under the lock with its own image, uncovered when the locker ends unlocked and closed after its duration (2026-12-21)
+
+symbol_unlock="⌬"
+duration_unlock_milliseconds=500
+name_setting_symbol_unlock="unlock_symbol"
+name_setting_duration_unlock="unlock_symbol_duration_milliseconds"
+name_program_python="python3"
+format_image_raw="BGRA:-"
+depth_image_raw=8
+class_window_locker="i3lock"
+class_window_unlock="i3-unlock"
+count_attempts_locker=50
+seconds_attempt_locker="0.1"
+status_unlocked=0
+milliseconds_per_second=1000
+format_seconds_duration='%d.%03d'
+event_log_unlock="unlock"
 command_fonts="fc-list"
 format_font_file="%{file}"
 format_font_charset="%s:charset=%x"
@@ -173,11 +191,223 @@ count_windows_top=3
 
 descriptor_sleep_lock="${XSS_SLEEP_LOCK_FD:-}"
 
+# unlock window program, run by python with the screen size, the locker and window classes and its attempts, the raw image on its input
+
+program_window_unlock='
+import ctypes
+import os
+import sys
+import time
+
+library_x = ctypes.CDLL("libX11.so.6")
+
+mask_back_pixmap = 1 << 0
+mask_override_redirect = 1 << 9
+mask_sibling = 1 << 5
+mask_stack_mode = 1 << 6
+mode_stack_below = 1
+state_map_viewable = 2
+class_input_output = 1
+format_image_z = 2
+size_pad_bits = 32
+
+class AttributesSet(ctypes.Structure):
+	_fields_ = [
+		("background_pixmap", ctypes.c_ulong),
+		("background_pixel", ctypes.c_ulong),
+		("border_pixmap", ctypes.c_ulong),
+		("border_pixel", ctypes.c_ulong),
+		("bit_gravity", ctypes.c_int),
+		("win_gravity", ctypes.c_int),
+		("backing_store", ctypes.c_int),
+		("backing_planes", ctypes.c_ulong),
+		("backing_pixel", ctypes.c_ulong),
+		("save_under", ctypes.c_int),
+		("event_mask", ctypes.c_long),
+		("do_not_propagate_mask", ctypes.c_long),
+		("override_redirect", ctypes.c_int),
+		("colormap", ctypes.c_ulong),
+		("cursor", ctypes.c_ulong),
+	]
+
+class AttributesWindow(ctypes.Structure):
+	_fields_ = [
+		("x", ctypes.c_int),
+		("y", ctypes.c_int),
+		("width", ctypes.c_int),
+		("height", ctypes.c_int),
+		("border_width", ctypes.c_int),
+		("depth", ctypes.c_int),
+		("visual", ctypes.c_void_p),
+		("root", ctypes.c_ulong),
+		("class", ctypes.c_int),
+		("bit_gravity", ctypes.c_int),
+		("win_gravity", ctypes.c_int),
+		("backing_store", ctypes.c_int),
+		("backing_planes", ctypes.c_ulong),
+		("backing_pixel", ctypes.c_ulong),
+		("save_under", ctypes.c_int),
+		("colormap", ctypes.c_ulong),
+		("map_installed", ctypes.c_int),
+		("map_state", ctypes.c_int),
+		("all_event_masks", ctypes.c_long),
+		("your_event_mask", ctypes.c_long),
+		("do_not_propagate_mask", ctypes.c_long),
+		("override_redirect", ctypes.c_int),
+		("screen", ctypes.c_void_p),
+	]
+
+class HintClass(ctypes.Structure):
+	_fields_ = [
+		("res_name", ctypes.c_char_p),
+		("res_class", ctypes.c_char_p),
+	]
+
+class ChangesWindow(ctypes.Structure):
+	_fields_ = [
+		("x", ctypes.c_int),
+		("y", ctypes.c_int),
+		("width", ctypes.c_int),
+		("height", ctypes.c_int),
+		("border_width", ctypes.c_int),
+		("sibling", ctypes.c_ulong),
+		("stack_mode", ctypes.c_int),
+	]
+
+handler_error_type = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p)
+
+library_x.XOpenDisplay.restype = ctypes.c_void_p
+library_x.XOpenDisplay.argtypes = [ctypes.c_char_p]
+library_x.XSetErrorHandler.argtypes = [handler_error_type]
+library_x.XDefaultScreen.argtypes = [ctypes.c_void_p]
+library_x.XDefaultRootWindow.restype = ctypes.c_ulong
+library_x.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
+library_x.XDefaultVisual.restype = ctypes.c_void_p
+library_x.XDefaultVisual.argtypes = [ctypes.c_void_p, ctypes.c_int]
+library_x.XDefaultDepth.argtypes = [ctypes.c_void_p, ctypes.c_int]
+library_x.XQueryTree.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.POINTER(ctypes.c_ulong), ctypes.POINTER(ctypes.c_ulong), ctypes.POINTER(ctypes.POINTER(ctypes.c_ulong)), ctypes.POINTER(ctypes.c_uint)]
+library_x.XFree.argtypes = [ctypes.c_void_p]
+library_x.XGetClassHint.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.POINTER(HintClass)]
+library_x.XGetWindowAttributes.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.POINTER(AttributesWindow)]
+library_x.XCreatePixmap.restype = ctypes.c_ulong
+library_x.XCreatePixmap.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_uint, ctypes.c_uint, ctypes.c_uint]
+library_x.XCreateGC.restype = ctypes.c_void_p
+library_x.XCreateGC.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_void_p]
+library_x.XCreateImage.restype = ctypes.c_void_p
+library_x.XCreateImage.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint, ctypes.c_int, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint, ctypes.c_uint, ctypes.c_int, ctypes.c_int]
+library_x.XPutImage.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_uint, ctypes.c_uint]
+library_x.XCreateWindow.restype = ctypes.c_ulong
+library_x.XCreateWindow.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_int, ctypes.c_uint, ctypes.c_uint, ctypes.c_uint, ctypes.c_int, ctypes.c_uint, ctypes.c_void_p, ctypes.c_ulong, ctypes.POINTER(AttributesSet)]
+library_x.XSetClassHint.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.POINTER(HintClass)]
+library_x.XConfigureWindow.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_uint, ctypes.POINTER(ChangesWindow)]
+library_x.XMapWindow.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+library_x.XSync.argtypes = [ctypes.c_void_p, ctypes.c_int]
+
+width_image = int(sys.argv[1])
+height_image = int(sys.argv[2])
+name_class_locker = sys.argv[3].encode()
+name_class_window = sys.argv[4].encode()
+count_attempts_locker = int(sys.argv[5])
+seconds_attempt_locker = float(sys.argv[6])
+count_bytes_pixel = 4
+id_parent = os.getppid()
+
+display = library_x.XOpenDisplay(None)
+
+if not display:
+	sys.exit(1)
+
+# a window gone between listing and reading is skipped, the default handler would end the program
+
+handler_error = handler_error_type(lambda display_error, event_error: 0)
+library_x.XSetErrorHandler(handler_error)
+
+number_screen = library_x.XDefaultScreen(display)
+window_root = library_x.XDefaultRootWindow(display)
+depth_screen = library_x.XDefaultDepth(display, number_screen)
+
+def locker_find():
+	window_parent = ctypes.c_ulong()
+	window_root_found = ctypes.c_ulong()
+	list_children = ctypes.POINTER(ctypes.c_ulong)()
+	count_children = ctypes.c_uint()
+
+	if not library_x.XQueryTree(display, window_root, ctypes.byref(window_root_found), ctypes.byref(window_parent), ctypes.byref(list_children), ctypes.byref(count_children)):
+		return 0
+
+	window_locker = 0
+
+	for index_child in range(count_children.value):
+		window_child = list_children[index_child]
+		hint_class = HintClass()
+		attributes_window = AttributesWindow()
+
+		if not library_x.XGetClassHint(display, window_child, ctypes.byref(hint_class)):
+			continue
+
+		if hint_class.res_class == name_class_locker and library_x.XGetWindowAttributes(display, window_child, ctypes.byref(attributes_window)) and attributes_window.map_state == state_map_viewable:
+			window_locker = window_child
+
+	if list_children:
+		library_x.XFree(list_children)
+
+	return window_locker
+
+window_locker = 0
+
+for index_attempt in range(count_attempts_locker):
+	window_locker = locker_find()
+
+	if window_locker:
+		break
+
+	time.sleep(seconds_attempt_locker)
+
+if not window_locker:
+	sys.exit(1)
+
+pixels_image = sys.stdin.buffer.read()
+
+if len(pixels_image) != width_image * height_image * count_bytes_pixel:
+	sys.exit(1)
+
+# image kept in a pixmap as the window background, the server repaints it without an event loop
+
+buffer_image = ctypes.create_string_buffer(pixels_image, len(pixels_image))
+pixmap_image = library_x.XCreatePixmap(display, window_root, width_image, height_image, depth_screen)
+context_image = library_x.XCreateGC(display, pixmap_image, 0, None)
+image_x = library_x.XCreateImage(display, library_x.XDefaultVisual(display, number_screen), depth_screen, format_image_z, 0, buffer_image, width_image, height_image, size_pad_bits, 0)
+library_x.XPutImage(display, pixmap_image, context_image, image_x, 0, 0, 0, 0, width_image, height_image)
+
+# override redirect like the locker, out of the window manager, stacked right under the locker
+
+attributes_set = AttributesSet()
+attributes_set.background_pixmap = pixmap_image
+attributes_set.override_redirect = 1
+window_unlock = library_x.XCreateWindow(display, window_root, 0, 0, width_image, height_image, 0, depth_screen, class_input_output, None, mask_back_pixmap | mask_override_redirect, ctypes.byref(attributes_set))
+
+hint_class = HintClass(name_class_window, name_class_window)
+library_x.XSetClassHint(display, window_unlock, ctypes.byref(hint_class))
+
+changes_window = ChangesWindow()
+changes_window.sibling = window_locker
+changes_window.stack_mode = mode_stack_below
+library_x.XConfigureWindow(display, window_unlock, mask_sibling | mask_stack_mode, ctypes.byref(changes_window))
+
+library_x.XMapWindow(display, window_unlock)
+library_x.XSync(display, 0)
+
+# kept until closed by the lock script, or its end
+
+while os.getppid() == id_parent:
+	time.sleep(seconds_attempt_locker)
+'
+
 # functions
 
 lock_image_create () {
 
-	# use to print the path of a screen sized image with the lock symbol centred on every monitor, nothing when it cannot be made
+	# use to print the path of a screen sized image with the given symbol centred on every monitor, nothing when it cannot be made
 	# the symbol is drawn in the theme font, or a font that has it, trimmed to its ink and sized to a share of the shorter monitor side
 	# the image is kept per screen layout, symbol, font, colours and size and made again only when one of them changes
 
@@ -199,6 +429,8 @@ lock_image_create () {
 	local path_image
 	local path_image_temporary
 
+	local symbol_image="${1}"
+
 	local -a list_composites
 
 	# code point of the symbol read as utf-8 whatever the caller's locale
@@ -214,7 +446,7 @@ lock_image_create () {
 
 	# font with the symbol, the theme font first, nothing when no installed font has it
 
-	printf -v pattern_font -- "${format_font_charset}" "${name_font}" "'${symbol_lock}"
+	printf -v pattern_font -- "${format_font_charset}" "${name_font}" "'${symbol_image}"
 
 	if [ -z "$("${command_fonts}" ":${pattern_font#*:}" file 2> "${sink}")" ]
 	then
@@ -274,7 +506,7 @@ lock_image_create () {
 				-font "${file_font}"
 				-pointsize "${size_render_symbol}"
 				-gravity center
-				-annotate +0+0 "${symbol_lock}"
+				-annotate +0+0 "${symbol_image}"
 				-trim
 				+repage
 				-resize "${size_symbol}x${size_symbol}"
@@ -319,12 +551,14 @@ lock_image_create () {
 
 lock_settings_read () {
 
-	# use to take the symbol and its size from i3-settings, the values above without them
+	# use to take the symbols, the lock symbol size and the unlock duration from i3-settings, the values above without them
 
 	settings_current_read
 
 	symbol_lock="${settings_current[${name_setting_symbol}]:-${symbol_lock}}"
 	percentage_symbol_lock="${settings_current[${name_setting_size}]:-${percentage_symbol_lock}}"
+	symbol_unlock="${settings_current[${name_setting_symbol_unlock}]:-${symbol_unlock}}"
+	duration_unlock_milliseconds="${settings_current[${name_setting_duration_unlock}]:-${duration_unlock_milliseconds}}"
 
 }
 
@@ -340,7 +574,7 @@ lock_arguments_set () {
 	)
 
 	if [ "${symbol_lock}" != "${value_symbol_none}" ] &&
-	   path_image="$(lock_image_create)"
+	   path_image="$(lock_image_create "${symbol_lock}")"
 	then
 		list_arguments_lock+=( --image "${path_image}" )
 	fi
@@ -419,6 +653,7 @@ lock_wait () {
 	local id_locker
 	local status_locker
 	local text_status_end
+	local id_window_unlock
 
 	lock_arguments_set
 
@@ -434,6 +669,8 @@ lock_wait () {
 
 	lock_watch "${id_locker}" > "${sink}" 2>&1 &
 
+	unlock_window_open
+
 	# only the locker keeps the sleep lock, sleep goes on once it is locked
 
 	if [ -n "${descriptor_sleep_lock}" ]
@@ -447,6 +684,8 @@ lock_wait () {
 	printf -v text_status_end "${format_status_end}" "${status_locker}"
 
 	lock_log_write "${event_log_end}" "${text_status_end}"
+
+	unlock_window_close "${status_locker}"
 
 	bars_restore
 
@@ -591,6 +830,68 @@ lock_errors_record () {
 	do
 		lock_log_write "${event_log_error}" "${line_error}"
 	done
+
+}
+
+unlock_window_open () {
+
+	# use to open the unlock window under the shown locker, its process id in id_window_unlock, nothing without the symbol, python or the image
+
+	local path_image
+	local text_screen
+
+	id_window_unlock=""
+
+	if [ "${symbol_unlock}" = "${value_symbol_none}" ] ||
+	   ! command -v "${name_program_python}" > "${sink}" ||
+	   ! path_image="$(lock_image_create "${symbol_unlock}")"
+	then
+		return
+	fi
+
+	text_screen="$("${command_display}" "${argument_screen_display}" 2> "${sink}")"
+
+	if [[ ! "${text_screen}" =~ ${pattern_screen_display} ]]
+	then
+		return
+	fi
+
+	"${name_program_python}" -I -c "${program_window_unlock}"	\
+		"${BASH_REMATCH[1]}"									\
+		"${BASH_REMATCH[2]}"									\
+		"${class_window_locker}"								\
+		"${class_window_unlock}"								\
+		"${count_attempts_locker}"								\
+		"${seconds_attempt_locker}"								\
+		< <("${command_image}" "${path_image}" -depth "${depth_image_raw}" "${format_image_raw}" 2> "${sink}") > "${sink}" 2>&1 &
+
+	id_window_unlock=$!
+
+}
+
+unlock_window_close () {
+
+	# use to close the unlock window, kept for its duration first when the locker ended unlocked
+
+	local seconds_duration
+
+	if [ -z "${id_window_unlock}" ]
+	then
+		return
+	fi
+
+	if [ "${1}" = "${status_unlocked}" ] &&
+	   kill -s "${signal_existence}" "${id_window_unlock}" 2> "${sink}"
+	then
+		printf -v seconds_duration "${format_seconds_duration}" "$(( duration_unlock_milliseconds / milliseconds_per_second ))" "$(( duration_unlock_milliseconds % milliseconds_per_second ))"
+
+		lock_log_write "${event_log_unlock}" "${symbol_unlock}"
+
+		sleep "${seconds_duration}"
+	fi
+
+	kill "${id_window_unlock}" 2> "${sink}"
+	wait "${id_window_unlock}" 2> "${sink}"
 
 }
 
