@@ -59,7 +59,7 @@ pattern_opacity_percent='^([1-9]|[1-9][0-9]|100)$'
 
 # interface font and size, kept by the settings, these until the kept ones are read at the end of the theme
 
-name_font_default="Noto Sans Mono"
+name_font_default="Hack"
 size_font_default=10
 name_font="${name_font_default}"
 size_font="${size_font_default}"

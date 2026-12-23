@@ -65,7 +65,7 @@ frobulator.script
 
 # version ──────────────────────────────────────────────────────────────────────
 
-version="2026-12-21"
+version="2026-12-23"
 
 # usage ────────────────────────────────────────────────────────────────────────
 
@@ -297,6 +297,12 @@ list_terminals=(
 	stterm
 )
 
+# the default font of the theme
+
+list_fonts=(
+	fonts-hack
+)
+
 list_files=(
 	file
 	less
@@ -366,6 +372,7 @@ list=(
 	"${list_screensavers[@]}"
 	"${list_devices[@]}"
 	"${list_terminals[@]}"
+	"${list_fonts[@]}"
 	"${list_files[@]}"
 	"${list_viewers[@]}"
 	"${list_kde_applications[@]}"

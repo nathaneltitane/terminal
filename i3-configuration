@@ -124,7 +124,7 @@ set_from_resource $setting_bar_mode              i3.setting.bar_mode            
 set_from_resource $setting_bar_position          i3.setting.bar_position           bottom
 set_from_resource $setting_bar_workspace_buttons i3.setting.bar_workspace_buttons  yes
 set_from_resource $setting_bar_mode_indicator    i3.setting.bar_mode_indicator     yes
-set_from_resource $setting_font_name             i3.setting.font_name              Noto Sans Mono
+set_from_resource $setting_font_name             i3.setting.font_name              Hack
 set_from_resource $setting_font_style            i3.setting.font_style             Regular
 set_from_resource $setting_font_size             i3.setting.font_size              10
 
