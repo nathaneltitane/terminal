@@ -40,12 +40,18 @@ format_title="# %s\n\n\n"
 type_search="f"
 
 # lines of a note in the menu, typed text added at the end, a picked line removed after a confirmation, the title heading and blank lines left out
+# the delete entry moves the note to the trash after a confirmation
 
 file_confirm="${directory_script}/i3-confirm"
 label_edit="EDIT"
 label_remove="REMOVE"
+label_delete="DELETE"
 format_prompt_note="%s%s${separator}"
-format_prompt_remove="%s%s \"%s\"${separator}"
+format_prompt_confirm="%s%s \"%s\"${separator}"
+command_trash="gio"
+list_arguments_trash=(
+	trash
+)
 format_line_delete="%sd"
 format_line_numbered='%s\t%s\n'
 separator_line_numbered=$'\t'
@@ -218,7 +224,7 @@ note_line_add () {
 note_lines_menu_show () {
 
 	# use to add typed lines and remove picked ones until escape, the edit entry opens the editor and ends the menu
-	# returns failure on escape so the notes list opens again
+	# returns failure on escape and after a deletion so the notes list opens again
 
 	local selection_line
 	local line_listed
@@ -226,6 +232,7 @@ note_lines_menu_show () {
 	local number_line_picked
 	local text_line
 	local prompt_remove
+	local prompt_delete
 	local expression_delete
 
 	while :
@@ -239,7 +246,7 @@ note_lines_menu_show () {
 					printf "${format_line}" "${text_line}"
 				done < <(note_lines_list)
 
-				options_show "${label_edit}"
+				options_show "${label_edit}" "${label_delete}"
 			} | menu_show
 		)"
 
@@ -254,6 +261,18 @@ note_lines_menu_show () {
 			note_edit
 
 			return 0
+		fi
+
+		if [ "${selection_line}" = "${label_delete}" ]
+		then
+			printf -v prompt_delete "${format_prompt_confirm}" "${prompt_notes}" "${label_delete}" "$(note_title_read)"
+
+			if "${file_confirm}" "${prompt_delete}" "${command_trash}" "${list_arguments_trash[@]}" "${note}"
+			then
+				return 1
+			fi
+
+			continue
 		fi
 
 		# a listed line is removed after the confirmation, the first one with that text, any other text is added
@@ -277,7 +296,7 @@ note_lines_menu_show () {
 			continue
 		fi
 
-		printf -v prompt_remove "${format_prompt_remove}" "${prompt}" "${label_remove}" "${selection_line}"
+		printf -v prompt_remove "${format_prompt_confirm}" "${prompt}" "${label_remove}" "${selection_line}"
 		printf -v expression_delete "${format_line_delete}" "${number_line_picked}"
 
 		"${file_confirm}" "${prompt_remove}" sed --in-place "${expression_delete}" "${note}"
