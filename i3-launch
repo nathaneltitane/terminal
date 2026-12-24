@@ -14,7 +14,7 @@ fi
 
 # version
 
-version="2026-12-16"
+version="2026-12-24"
 
 # defaults
 
@@ -98,6 +98,29 @@ type_commands="commands"
 path_script="${directory_script}/${script}"
 format_line='%s\n'
 option_menu_bottom="-b"
+name_channel_entries="i3-launch-entries"
+name_channel_selection="i3-launch-selection"
+name_entries_kept="i3-launch-entries-kept"
+seconds_channel_timeout=10
+mode_channel="600"
+signal_existence=0
+status_menu_cancel=3
+
+# menu command handed to i3-dmenu-desktop: the entries into the channel, the pick back from the other channel, a cancel ends with its own status
+
+format_command_relay='cat > "%s"; IFS= read -r selection < "%s" && printf "%%s\\n" "${selection}" || exit %s'
+
+# pick sent back, an empty pick only closes the channel
+
+script_selection_send='{ [ -z "${1}" ] || printf "%s\n" "${1}"; } > "${2}"'
+
+# channel closed once its reader is there, the menu stops waiting
+
+script_channel_release=': > "${1}"'
+
+# dmenu takes the keyboard before it reads the list, keys typed while the list builds wait for it
+
+option_menu_grab="-f"
 
 # launcher bar keeps a single row
 
@@ -107,10 +130,11 @@ lines=0
 
 list_filter () {
 
-	# use to pick from a launcher list with the option entries, the tab entry tabs the next window
+	# use to pick from a launcher list on standard input with the option entries, the tab entry tabs the next window
+	# the menu opens before the list arrives, the list is kept for the second pick after the tab entry
 
-	local text_entries
 	local selection
+	local path_entries_kept="${directory_runtime}/${name_entries_kept}-${name_user}"
 
 	local -a list_options=()
 
@@ -132,16 +156,14 @@ list_filter () {
 		exit 1
 	fi
 
-	text_entries="$(cat)"
-
 	tab_entry_add
 
 	selection="$(
 		{
-			printf "${format_line}" "${text_entries}"
+			tee "${path_entries_kept}"
 
 			options_show "${list_options[@]}"
-		} | menu_show "${option_menu_bottom}"
+		} | menu_show "${option_menu_bottom}" "${option_menu_grab}"
 	)"
 
 	if [ "${selection}" = "${label_tab}" ]
@@ -150,7 +172,7 @@ list_filter () {
 
 		tab_choose
 
-		selection="$(printf "${format_line}" "${text_entries}" | menu_show "${option_menu_bottom}")"
+		selection="$(menu_show "${option_menu_bottom}" "${option_menu_grab}" < "${path_entries_kept}")"
 	fi
 
 	# nothing picked passes the cancel on to the launcher
@@ -166,17 +188,62 @@ list_filter () {
 
 applications_launch () {
 
-	# use to launch installed applications
+	# use to launch installed applications, the menu opens at once and the desktop entries reach it through a channel once read
+	# the channel back carries the pick, a cancel closes it empty and the read fails so nothing launches
 
-	i3-dmenu-desktop --dmenu="'${path_script}' --filter ${type_applications}"
+	local path_channel_entries="${directory_runtime}/${name_channel_entries}-${name_user}"
+	local path_channel_selection="${directory_runtime}/${name_channel_selection}-${name_user}"
+	local path_channel
+	local selection
+	local id_scan
+	local command_relay
+	local status_scan
+
+	for path_channel in "${path_channel_entries}" "${path_channel_selection}"
+	do
+		if [ ! -p "${path_channel}" ]
+		then
+			mkfifo --mode="${mode_channel}" "${path_channel}"
+		fi
+	done
+
+	type_filter="${type_applications}"
+
+	printf -v command_relay "${format_command_relay}" "${path_channel_entries}" "${path_channel_selection}" "${status_menu_cancel}"
+
+	# a scan ending before its menu command ran, failed or killed, closes the channel so the menu stops waiting
+
+	(
+		i3-dmenu-desktop --dmenu="${command_relay}"
+
+		status_scan="${?}"
+
+		if [ "${status_scan}" -ne 0 ] && [ "${status_scan}" -ne "${status_menu_cancel}" ]
+		then
+			timeout "${seconds_channel_timeout}" bash -c "${script_channel_release}" -- "${path_channel_entries}"
+		fi
+	) &
+
+	id_scan=$!
+
+	selection="$(timeout "${seconds_channel_timeout}" cat "${path_channel_entries}" | list_filter)"
+
+	# the pick goes back only while the scan waits for it
+
+	if kill -n "${signal_existence}" "${id_scan}" 2> "${sink}"
+	then
+		timeout "${seconds_channel_timeout}" bash -c "${script_selection_send}" -- "${selection}" "${path_channel_selection}"
+	fi
 
 }
 
 commands_run () {
 
-	# use to run commands from the path
+	# use to run commands from the path, the menu opens at once and the command list streams in
 
-	dmenu_path | "${path_script}" --filter "${type_commands}" | "${path_shell}" &
+	type_filter="${type_commands}"
+
+	dmenu_path | list_filter | "${path_shell}" &
 
 }
 
