@@ -162,6 +162,7 @@ color_black="#000000"
 color_white="#FFFFFF"
 color_grey="#666666"
 color_grey_dark="#222222"
+color_grey_medium="#444444"
 color_red="#FF0000"
 color_purple="#815FA3"
 
@@ -178,6 +179,11 @@ color_breeze_highlight="#3DAEE9"
 color_breeze_negative="#DA4453"
 color_breeze_visited="#9B59B6"
 
+# window borders of the breeze schemes, one step of 34 per channel from the window colour toward the text
+
+color_breeze_light_border="#CDCECF"
+color_breeze_dark_border="#4C5054"
+
 # interface colour names, set from the active scheme and handed to i3 as x resources i3.color.<name>
 
 list_colors_interface=(
@@ -188,6 +194,7 @@ list_colors_interface=(
 	secondary
 	urgent
 	placeholder
+	border
 )
 
 # colour schemes, the first one is the default, each name has a colors_scheme_<name> map of the interface colours and its dark or light variant, dashes of the name as underscores in the map name, its title the name the menus show
@@ -207,6 +214,7 @@ declare -gA colors_scheme_black=(
 	[secondary]="${color_grey}"
 	[urgent]="${color_red}"
 	[placeholder]="${color_purple}"
+	[border]="${color_grey_dark}"
 	[variant]="dark"
 	[title]="black"
 )
@@ -221,6 +229,7 @@ declare -gA colors_scheme_grey=(
 	[secondary]="${color_grey_dark}"
 	[urgent]="${color_red}"
 	[placeholder]="${color_purple}"
+	[border]="${color_grey_medium}"
 	[variant]="light"
 	[title]="grey"
 )
@@ -235,6 +244,7 @@ declare -gA colors_scheme_breeze_light=(
 	[secondary]="${color_breeze_light_inactive}"
 	[urgent]="${color_breeze_negative}"
 	[placeholder]="${color_breeze_visited}"
+	[border]="${color_breeze_light_border}"
 	[variant]="light"
 	[title]="breeze light"
 )
@@ -249,6 +259,7 @@ declare -gA colors_scheme_breeze_dark=(
 	[secondary]="${color_breeze_dark_inactive}"
 	[urgent]="${color_breeze_negative}"
 	[placeholder]="${color_breeze_visited}"
+	[border]="${color_breeze_dark_border}"
 	[variant]="dark"
 	[title]="breeze dark"
 )

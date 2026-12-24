@@ -101,6 +101,7 @@ set_from_resource $color_selected_foreground i3.color.selected_foreground #00000
 set_from_resource $color_secondary           i3.color.secondary           #666666
 set_from_resource $color_urgent              i3.color.urgent              #FF0000
 set_from_resource $color_placeholder         i3.color.placeholder         #815FA3
+set_from_resource $color_border              i3.color.border              #222222
 
 # settings from i3-settings as x resources i3.setting.<name>, registry defaults when i3 starts without them
 
@@ -136,11 +137,11 @@ set_from_resource $setting_font_size             i3.setting.font_size           
 
 # color class             [ A ] [ B ] [ C ] [ D ] [ E ]
 
-client.focused             $color_background $color_background $color_foreground $color_selected_background $color_background
-client.focused_inactive    $color_background $color_background $color_secondary $color_secondary $color_background
-client.unfocused           $color_background $color_background $color_secondary $color_background $color_background
-client.urgent              $color_background $color_background $color_urgent $color_urgent $color_background
-client.placeholder         $color_background $color_background $color_placeholder $color_placeholder $color_background
+client.focused             $color_border $color_background $color_foreground $color_selected_background $color_border
+client.focused_inactive    $color_border $color_background $color_secondary $color_secondary $color_border
+client.unfocused           $color_border $color_background $color_secondary $color_background $color_border
+client.urgent              $color_border $color_background $color_urgent $color_urgent $color_border
+client.placeholder         $color_border $color_background $color_placeholder $color_placeholder $color_border
 client.background          $color_background
 
 # fonts
