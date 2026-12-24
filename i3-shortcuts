@@ -67,6 +67,9 @@ shortcuts='
 
 [ Lock ]                [L]ock screen - lock menu                               @$execute i3-lock --menu
 
+[ Timers ]              [T]imers menu - show / hide timers, start / stop focus  @$execute i3-status --menu timers
+                        Start / stop [f]ocus                                    @$execute i3-status --focus menu
+
 [ Window Focus ]        Change focus [up]                                       @focus up
                         Change focus [left]                                     @focus left
                         Change focus [down]                                     @focus down

@@ -14,7 +14,7 @@ fi
 
 # version
 
-version="2026-12-21"
+version="2026-12-24"
 
 # settings registry, one entry per i3 setting in menu order, read by the menus, the options, the checks and the i3 configuration fallbacks
 # lowercase throughout, the menus show groups, labels and values in caps and turn picked or typed text back to lowercase
@@ -81,6 +81,9 @@ list_settings=(
 	unlock_symbol
 	unlock_symbol_duration_milliseconds
 	standby_delay_minutes
+	focus_timer_duration_minutes
+	focus_timer_break
+	focus_timer_break_duration_minutes
 	volume_step_percent
 	screenshot_folder
 	notes_folder
@@ -132,6 +135,9 @@ declare -A groups_setting=(
 	[unlock_symbol]="lock"
 	[unlock_symbol_duration_milliseconds]="lock"
 	[standby_delay_minutes]="lock"
+	[focus_timer_duration_minutes]="timers"
+	[focus_timer_break]="timers"
+	[focus_timer_break_duration_minutes]="timers"
 	[volume_step_percent]="audio"
 	[screenshot_folder]="folders"
 	[notes_folder]="folders"
@@ -183,6 +189,9 @@ declare -A labels_setting=(
 	[unlock_symbol]="unlock symbol"
 	[unlock_symbol_duration_milliseconds]="unlock symbol duration"
 	[standby_delay_minutes]="standby minutes"
+	[focus_timer_duration_minutes]="focus minutes"
+	[focus_timer_break]="break after focus"
+	[focus_timer_break_duration_minutes]="break minutes"
 	[volume_step_percent]="volume step"
 	[screenshot_folder]="screenshots"
 	[notes_folder]="notes"
@@ -240,6 +249,9 @@ declare -A choices_setting=(
 	[unlock_symbol]="${choices_symbol}"
 	[unlock_symbol_duration_milliseconds]="250|500|750|1000"
 	[standby_delay_minutes]="5|10|15|20|30|45|60|none"
+	[focus_timer_duration_minutes]="5|10|15|20|25|30|45|60"
+	[focus_timer_break]="${choices_switch}"
+	[focus_timer_break_duration_minutes]="5|10|15"
 	[volume_step_percent]="1|2|5|10|20"
 	[screenshot_folder]="$(directory_pictures_find)"
 	[notes_folder]="${directory_notes_default}"
@@ -265,6 +277,8 @@ declare -A patterns_setting=(
 	[unlock_symbol]='^.$'
 	[unlock_symbol_duration_milliseconds]='^[1-9][0-9]{0,3}$'
 	[standby_delay_minutes]='^[1-9][0-9]*$'
+	[focus_timer_duration_minutes]='^[1-9][0-9]*$'
+	[focus_timer_break_duration_minutes]='^[1-9][0-9]*$'
 	[volume_step_percent]='^([1-9]|[1-4][0-9]|50)$'
 	[drag_preview_opacity_percent]="${pattern_opacity_percent}"
 	[screenshot_folder]='^/.+'
@@ -317,6 +331,9 @@ declare -A defaults_setting=(
 	[unlock_symbol]="⌬"
 	[unlock_symbol_duration_milliseconds]="500"
 	[standby_delay_minutes]="10"
+	[focus_timer_duration_minutes]="25"
+	[focus_timer_break]="off"
+	[focus_timer_break_duration_minutes]="5"
 	[volume_step_percent]="5"
 	[screenshot_folder]="$(directory_pictures_find)"
 	[notes_folder]="${directory_notes_default}"
@@ -347,6 +364,9 @@ declare -A scripts_setting=(
 	[bar_date]="i3-status"
 	[bar_temperature]="i3-status"
 	[bar_labels]="i3-status"
+	[focus_timer_duration_minutes]="i3-status"
+	[focus_timer_break]="i3-status"
+	[focus_timer_break_duration_minutes]="i3-status"
 	[screensaver_application]="i3-screensaver"
 	[lock_symbol]="i3-lock"
 	[lock_symbol_size_percent]="i3-lock"
@@ -403,8 +423,12 @@ declare -A followers_setting=(
 
 # settings shown in the menu only while their parent setting holds the value, a parent hidden hides them too
 
-declare -A parents_setting=()
-declare -A values_parent_setting=()
+declare -A parents_setting=(
+	[focus_timer_break_duration_minutes]="focus_timer_break"
+)
+declare -A values_parent_setting=(
+	[focus_timer_break_duration_minutes]="on"
+)
 
 # whole numbers typed beyond the choices, "minimum maximum", an empty maximum leaves it open
 
@@ -433,6 +457,11 @@ suffix_label_block=" block"
 choices_block="shown|hidden"
 default_block="shown"
 store_blocks="blocks"
+format_line_blocks='%s\n'
+
+# block names and states listed once by the status script, read by the block settings and the blocks store
+
+lines_blocks_status=()
 
 blocks_settings_add () {
 
@@ -447,6 +476,8 @@ blocks_settings_add () {
 		return
 	fi
 
+	mapfile -t lines_blocks_status < <("${directory_script}/${name_script_status}" "${option_status_list}" 2> "${sink}")
+
 	while read -r name_block state_block
 	do
 		name_setting="${prefix_setting_block}${name_block}"
@@ -457,7 +488,7 @@ blocks_settings_add () {
 		choices_setting[${name_setting}]="${choices_block}"
 		defaults_setting[${name_setting}]="${default_block}"
 		stores_setting[${name_setting}]="${store_blocks}"
-	done < <("${directory_script}/${name_script_status}" "${option_status_list}" 2> "${sink}")
+	done < <(printf "${format_line_blocks}" "${lines_blocks_status[@]}")
 
 }
 
@@ -535,6 +566,8 @@ screensaver_settings_add
 # defaults
 
 option="menu"
+option_choices="choices"
+format_usage_choices="\nUsage: ./%s -c [%s]\n\nUnknown setting: '%s':\nType './%s -h' for help and usage information.\n\n"
 
 # usage
 
@@ -558,6 +591,13 @@ do
 			option="list"
 		;;
 
+		-c|--choices)
+			option="${option_choices}"
+			name_setting_requested="${2,,}"
+
+			shift
+		;;
+
 		-r|--reset)
 			option="reset"
 		;;
@@ -568,7 +608,7 @@ do
 
 		-h|--help)
 			echo
-			echo -e "Usage: ./${script} -m | -s [Setting] [Value] | -l | -r | -a | -h"
+			echo -e "Usage: ./${script} -m | -s [Setting] [Value] | -l | -c [Setting] | -r | -a | -h"
 			echo
 			echo -e "Options:"
 			echo
@@ -580,6 +620,8 @@ do
 			echo -e "-s, --set        [S]et a setting: ${list_settings[*]}"
 			echo
 			echo -e "-l, --list       [L]ist the settings and values."
+			echo
+			echo -e "-c, --choices    List the [c]hoices of a setting."
 			echo
 			echo -e "-r, --reset      [R]eset all settings."
 			echo
@@ -603,7 +645,7 @@ do
 
 		*)
 			echo
-			echo -e "Usage: ./${script} -m | -s [Setting] [Value] | -l | -r | -a | -h"
+			echo -e "Usage: ./${script} -m | -s [Setting] [Value] | -l | -c [Setting] | -r | -a | -h"
 			echo
 			echo -e "Unknown option: '${script} ${1}':"
 			echo -e "Type './${script} -h' for help and usage information."
@@ -651,7 +693,6 @@ name_program_idle="xset"
 option_screensaver_available="--available"
 value_screensaver_off="off"
 value_standby_none="none"
-seconds_minute=60
 file_fonts_applied="${directory_state}/fonts-applied"
 name_script_session="i3-session"
 option_session_theme="--theme"
@@ -1309,7 +1350,7 @@ cursor_names_find () {
 
 blocks_store_read () {
 
-	# use to take the state of every bar block from the status script
+	# use to take the state of every bar block from the listing of the status script read at start, a block write since sets its value itself
 
 	local name_block
 	local state_block
@@ -1320,7 +1361,7 @@ blocks_store_read () {
 		then
 			values_setting[${prefix_setting_block}${name_block}]="${state_block}"
 		fi
-	done < <("${directory_script}/${name_script_status}" "${option_status_list}" 2> "${sink}")
+	done < <(printf "${format_line_blocks}" "${lines_blocks_status[@]}")
 
 }
 
@@ -1504,6 +1545,7 @@ font_style_default_find () {
 setting_set () {
 
 	# use to set one setting and apply it, a setting with a store through its script only, its follower checked against the new value
+	# a setting only scripts read is kept without reloading i3, the scripts read the kept file themselves
 
 	values_setting[${1}]="${2}"
 
@@ -1512,6 +1554,14 @@ setting_set () {
 	if [ -n "${stores_setting[${1}]}" ]
 	then
 		"${stores_setting[${1}]}_store_write" "${1}" "${2}"
+
+		return
+	fi
+
+	if [ -n "${scripts_setting[${1}]}" ] &&
+	   [ -z "${followers_setting[${1}]}" ]
+	then
+		settings_saved_write
 
 		return
 	fi
@@ -1899,7 +1949,26 @@ then
 	exit 1
 fi
 
+if [ "${option}" = "${option_choices}" ] &&
+   ! setting_known_check "${name_setting_requested}"
+then
+	printf "${format_usage_choices}" "${script}" "${list_settings[*]}" "${name_setting_requested}" "${script}"
+
+	exit 1
+fi
+
 # main
+
+# choices of one setting, then done
+
+if [ "${option}" = "${option_choices}" ]
+then
+	setting_choices_list "${name_setting_requested}"
+
+	printf "${format_line}" "${list_choices[@]}"
+
+	exit
+fi
 
 if [ "${option}" = "list" ]
 then

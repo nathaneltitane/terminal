@@ -16,7 +16,7 @@ fi
 
 # version
 
-version="2026-12-19"
+version="2026-12-24"
 
 # block registry in bar order, each name runs status_<name>
 
@@ -25,6 +25,7 @@ list_blocks=(
 	host
 	time
 	date
+	timers
 	battery
 	temperature
 	memory
@@ -35,9 +36,49 @@ list_blocks=(
 	media
 )
 
+# idle timers of the timers block in bar order, each shown or hidden on its own
+
+list_timers=(
+	screensaver
+	lock
+	standby
+	focus
+)
+
+# blocks made of parts, keyed by block name to its part registry, a part kept in the hidden list by block and part name
+
+declare -A registries_parts_block=(
+	[timers]="list_timers"
+)
+
+separator_part="_"
+
+# every block followed by its parts, the names the list, block and menu options take
+
+list_entries_status=()
+
+for item_block in "${list_blocks[@]}"
+do
+	list_entries_status+=( "${item_block}" )
+
+	if [ -n "${registries_parts_block[${item_block}]}" ]
+	then
+		declare -n list_parts_entry="${registries_parts_block[${item_block}]}"
+
+		for item_part in "${list_parts_entry[@]}"
+		do
+			list_entries_status+=( "${item_block}${separator_part}${item_part}" )
+		done
+
+		unset -n list_parts_entry
+	fi
+done
+
 # defaults
 
 option="feed"
+option_focus="focus"
+option_menu="menu"
 
 # usage
 
@@ -51,6 +92,16 @@ do
 
 		-m|--menu)
 			option="menu"
+
+			# a block with parts given opens its parts menu
+
+			if [ -n "${2}" ] &&
+			   [[ "${2}" != -* ]]
+			then
+				name_block_menu_requested="${2,,}"
+
+				shift
+			fi
 		;;
 
 		-l|--list)
@@ -65,22 +116,32 @@ do
 			shift 2
 		;;
 
+		-o|--focus)
+			option="${option_focus}"
+			value_focus_requested="${2,,}"
+
+			shift
+		;;
+
 		-h|--help)
 			echo
-			echo -e "Usage: ./${script} -f | -m | -l | -b [Block] [State] | -h"
+			echo -e "Usage: ./${script} -f | -m [Block] | -l | -b [Block] [State] | -o [Minutes|menu|stop] | -h"
 			echo
 			echo -e "Options:"
 			echo
 			echo -e "Note:             Without an option, the status line is fed to the bar."
 			echo -e "                  Hidden blocks persist across sessions."
+			echo -e "                  Timers count down to the screensaver, lock and standby."
 			echo
 			echo -e "-f, --feed        [F]eed the status line to the bar."
 			echo
-			echo -e "-m, --menu        Open the bar block [m]enu."
+			echo -e "-m, --menu        Open the bar block [m]enu, or the menu of a block with parts: ${!registries_parts_block[*]}"
 			echo
 			echo -e "-l, --list        [L]ist the bar blocks and states."
 			echo
-			echo -e "-b, --block       Show or hide a bar [b]lock: ${list_blocks[*]}"
+			echo -e "-b, --block       Show or hide a bar [b]lock: ${list_entries_status[*]}"
+			echo
+			echo -e "-o, --focus       Start f[o]cus for the minutes given, pick them or stop it: menu stop"
 			echo
 			echo -e "-h, --help        Show [h]elp and usage information."
 			echo
@@ -99,7 +160,7 @@ do
 
 		*)
 			echo
-			echo -e "Usage: ./${script} -f | -m | -l | -b [Block] [State] | -h"
+			echo -e "Usage: ./${script} -f | -m [Block] | -l | -b [Block] [State] | -o [Minutes|menu|stop] | -h"
 			echo
 			echo -e "Unknown option: '${script} ${1}':"
 			echo -e "Type './${script} -h' for help and usage information."
@@ -126,6 +187,7 @@ state_block_shown="shown"
 state_block_hidden="hidden"
 format_block_state="%s %s\n"
 format_block_row="%s %s\n"
+format_usage_block="Usage: ./%s -b [%s] [%s %s]\n"
 format_line='%s\n'
 
 joiner=" > "
@@ -239,6 +301,63 @@ label_gateway="GATEWAY"
 label_address="IP"
 label_disconnected="DISCONNECTED"
 label_volume="VOLUME"
+
+# idle timers from the x screensaver extension through xssstate and the timeouts xset reports, counted down by the x server
+
+name_block_timers="timers"
+name_xssstate="xssstate"
+option_xssstate_state="-s"
+option_xssstate_until="-t"
+option_xssstate_idle="-i"
+state_screensaver_counting="off"
+state_screensaver_active="on"
+name_xset="xset"
+option_xset_query="q"
+pattern_xset_screensaver="timeout: +([0-9]+) +cycle: +([0-9]+)"
+pattern_xset_dpms="Standby: +([0-9]+) +Suspend: +([0-9]+) +Off: +([0-9]+)"
+line_dpms_enabled="DPMS is Enabled"
+format_countdown="%02d:%02d"
+format_timer="%s %s [ %02d ]"
+
+# focus timer of the timers block, phase, end second, minutes and owner of the running one in the runtime folder
+# a waiter started with it notifies at the end and starts the break when the settings ask for one, a new owner or an emptied file ends it
+
+name_timer_focus="focus"
+file_focus="${directory_runtime}/i3-status-focus"
+phase_focus="focus"
+phase_break="break"
+value_focus_stop="stop"
+value_focus_menu="menu"
+name_setting_focus_timer_duration_minutes="focus_timer_duration_minutes"
+name_setting_focus_timer_break="focus_timer_break"
+name_setting_focus_timer_break_duration_minutes="focus_timer_break_duration_minutes"
+value_focus_timer_break_on="on"
+pattern_minutes_focus="^[1-9][0-9]*$"
+interval_focus_check_seconds=1
+format_state_focus="%s %s %s %s\n"
+format_token_focus="%s-%s"
+name_program_notify="notify-send"
+icon_notification_focus="chronometer"
+format_title_notification_focus="%s done"
+format_message_notification_focus="%d minutes"
+format_message_notification_focus_single="%d minute"
+label_focus_start="[ Start Focus ]"
+label_focus_stop="[ Stop Focus ]"
+label_prompt_minutes="FOCUS MINUTES"
+format_row_minutes="%s %s\n"
+option_settings_choices="--choices"
+format_usage_focus="\nUsage: ./%s -o [Minutes|%s|%s]\n\nUnknown minutes: '%s':\nType './%s -h' for help and usage information.\n\n"
+format_usage_menu="\nUsage: ./%s -m [%s]\n\nUnknown block with parts: '%s':\nType './%s -h' for help and usage information.\n\n"
+
+# extra rows of a parts menu and the function that takes a picked one, keyed by block name
+
+declare -A functions_rows_block=(
+	[timers]="focus_rows_print"
+)
+
+declare -A functions_pick_block=(
+	[timers]="focus_row_pick"
+)
 count_dots_level=4
 
 # focused window from the desktop properties every compliant window manager sets, app class and title without its app suffix
@@ -1628,6 +1747,384 @@ status_volume_build () {
 
 }
 
+countdown_format () {
+
+	# use to print milliseconds left as minutes and seconds, a part second counted as a whole one, nothing for a value that is not a number
+
+	local milliseconds_left="${1}"
+	local seconds_left
+
+	if [[ ! "${milliseconds_left}" =~ ${pattern_number} ]]
+	then
+		return
+	fi
+
+	if [ "${milliseconds_left}" -lt 0 ]
+	then
+		milliseconds_left=0
+	fi
+
+	seconds_left=$(( ( milliseconds_left + milliseconds_per_second - 1 ) / milliseconds_per_second ))
+
+	printf "${format_countdown}" "$(( seconds_left / seconds_minute ))" "$(( seconds_left % seconds_minute ))"
+
+}
+
+idle_timers_read () {
+
+	# use to fill the caller's milliseconds_timer and seconds_delay_timer with the screensaver, lock and standby the x server counts and xss-lock follows
+	# the screensaver timeout leads to the screensaver and its cycle on to the lock, a cycle of 0 locks without a screensaver
+	# a disabled screensaver leaves both out, the standby is the first dpms timeout and counts from the last input like the server
+
+	local state_screensaver
+	local milliseconds_until
+	local milliseconds_idle
+	local line_query
+	local seconds_timeout=0
+	local seconds_cycle=0
+	local seconds_standby=0
+	local seconds_dpms
+	local state_dpms=0
+
+	state_screensaver="$("${path_xssstate}" "${option_xssstate_state}" 2> "${sink}")"
+	milliseconds_until="$("${path_xssstate}" "${option_xssstate_until}" 2> "${sink}")"
+	milliseconds_idle="$("${path_xssstate}" "${option_xssstate_idle}" 2> "${sink}")"
+
+	while IFS= read -r line_query
+	do
+		if [[ "${line_query}" =~ ${pattern_xset_screensaver} ]]
+		then
+			seconds_timeout="${BASH_REMATCH[1]}"
+			seconds_cycle="${BASH_REMATCH[2]}"
+
+		elif [[ "${line_query}" =~ ${pattern_xset_dpms} ]]
+		then
+			for seconds_dpms in "${BASH_REMATCH[@]:1}"
+			do
+				if [ "${seconds_dpms}" -gt 0 ] &&
+				   { [ "${seconds_standby}" -eq 0 ] || [ "${seconds_dpms}" -lt "${seconds_standby}" ]; }
+				then
+					seconds_standby="${seconds_dpms}"
+				fi
+			done
+
+		elif [[ "${line_query}" == *"${line_dpms_enabled}" ]]
+		then
+			state_dpms=1
+		fi
+	done < <("${path_xset}" "${option_xset_query}" 2> "${sink}")
+
+	if [[ "${milliseconds_until}" =~ ${pattern_number} ]]
+	then
+		if [ "${state_screensaver}" = "${state_screensaver_counting}" ] &&
+		   [ "${seconds_cycle}" -gt 0 ]
+		then
+			milliseconds_timer[screensaver]="${milliseconds_until}"
+			milliseconds_timer[lock]=$(( milliseconds_until + seconds_cycle * milliseconds_per_second ))
+
+		elif [ "${state_screensaver}" = "${state_screensaver_counting}" ]
+		then
+			milliseconds_timer[lock]="${milliseconds_until}"
+
+		# while the screensaver runs the time reads since it started
+
+		elif [ "${state_screensaver}" = "${state_screensaver_active}" ] &&
+		     [ "${seconds_cycle}" -gt 0 ]
+		then
+			milliseconds_timer[screensaver]=0
+			milliseconds_timer[lock]=$(( seconds_cycle * milliseconds_per_second - milliseconds_until ))
+		fi
+	fi
+
+	seconds_delay_timer[screensaver]="${seconds_timeout}"
+	seconds_delay_timer[lock]=$(( seconds_timeout + seconds_cycle ))
+	seconds_delay_timer[standby]="${seconds_standby}"
+
+	if (( state_dpms )) &&
+	   [ "${seconds_standby}" -gt 0 ] &&
+	   [[ "${milliseconds_idle}" =~ ${pattern_number} ]]
+	then
+		milliseconds_timer[standby]=$(( seconds_standby * milliseconds_per_second - milliseconds_idle ))
+	fi
+
+}
+
+focus_timer_read () {
+
+	# use to fill the caller's timer values with the running focus or break, else with the focus minutes of the settings ready to start
+
+	focus_state_read
+
+	if [ -n "${phase_focus_current}" ]
+	then
+		milliseconds_timer[${name_timer_focus}]=$(( ( seconds_end_focus - EPOCHSECONDS ) * milliseconds_per_second ))
+		seconds_delay_timer[${name_timer_focus}]=$(( minutes_focus_current * seconds_minute ))
+		labels_timer[${name_timer_focus}]="$(block_label_format "${phase_focus_current}")"
+
+	elif [[ "${minutes_focus_setting}" =~ ${pattern_minutes_focus} ]]
+	then
+		milliseconds_timer[${name_timer_focus}]=$(( minutes_focus_setting * seconds_minute * milliseconds_per_second ))
+		seconds_delay_timer[${name_timer_focus}]=$(( minutes_focus_setting * seconds_minute ))
+	fi
+
+}
+
+focus_state_read () {
+
+	# use to set the phase, end second, minutes and owner of the running focus or break, all empty while none runs
+
+	phase_focus_current=""
+	seconds_end_focus=""
+	minutes_focus_current=""
+	token_focus=""
+
+	if [ -s "${file_focus}" ]
+	then
+		read -r phase_focus_current seconds_end_focus minutes_focus_current token_focus < "${file_focus}"
+	fi
+
+	if [[ ! "${seconds_end_focus}" =~ ${pattern_number} ]] ||
+	   [[ ! "${minutes_focus_current}" =~ ${pattern_minutes_focus} ]]
+	then
+		phase_focus_current=""
+	fi
+
+}
+
+focus_phase_write () {
+
+	# use to keep the phase, minutes and owner of a focus or break starting now
+
+	mkdir -p "${file_focus%/*}"
+
+	printf "${format_state_focus}" "${1}" "$(( EPOCHSECONDS + ${2} * seconds_minute ))" "${2}" "${3}" > "${file_focus}"
+
+}
+
+focus_start () {
+
+	# use to start focus for the minutes given in place of a running one, with the waiter that ends it
+
+	local token_focus_new
+
+	printf -v token_focus_new "${format_token_focus}" "${BASHPID}" "${EPOCHSECONDS}"
+
+	focus_phase_write "${phase_focus}" "${1}" "${token_focus_new}"
+
+	focus_wait_run "${token_focus_new}" > "${sink}" 2>&1 &
+
+	disown
+
+}
+
+focus_stop () {
+
+	# use to stop the running focus or break, its waiter sees the emptied file and ends
+
+	if [ -s "${file_focus}" ]
+	then
+		: > "${file_focus}"
+	fi
+
+}
+
+focus_notify () {
+
+	# use to tell the end of a focus or break and its minutes
+
+	local title_notification
+	local message_notification
+
+	if ! command -v "${name_program_notify}" > "${sink}"
+	then
+		return
+	fi
+
+	printf -v title_notification "${format_title_notification_focus}" "${1^}"
+	if [ "${2}" -eq 1 ]
+	then
+		printf -v message_notification "${format_message_notification_focus_single}" "${2}"
+	else
+		printf -v message_notification "${format_message_notification_focus}" "${2}"
+	fi
+
+	"${name_program_notify}"				\
+		-i "${icon_notification_focus}"		\
+		"${title_notification}"				\
+		"${message_notification}"
+
+}
+
+focus_wait_run () {
+
+	# use to wait for the end of the focus or break this waiter owns, notify, then start the break when the settings ask for one
+	# a file with another owner or emptied ends the waiter without a notification
+
+	local token_owned="${1}"
+	local minutes_break
+
+	while :
+	do
+		sleep "${interval_focus_check_seconds}"
+
+		focus_state_read
+
+		if [ -z "${phase_focus_current}" ] ||
+		   [ "${token_focus}" != "${token_owned}" ]
+		then
+			return
+		fi
+
+		if (( EPOCHSECONDS < seconds_end_focus ))
+		then
+			continue
+		fi
+
+		focus_notify "${phase_focus_current}" "${minutes_focus_current}"
+
+		settings_current_read
+
+		minutes_break="${settings_current[${name_setting_focus_timer_break_duration_minutes}]}"
+
+		if [ "${phase_focus_current}" = "${phase_focus}" ] &&
+		   [ "${settings_current[${name_setting_focus_timer_break}]}" = "${value_focus_timer_break_on}" ] &&
+		   [[ "${minutes_break}" =~ ${pattern_minutes_focus} ]]
+		then
+			focus_phase_write "${phase_break}" "${minutes_break}" "${token_owned}"
+
+			continue
+		fi
+
+		: > "${file_focus}"
+
+		return
+	done
+
+}
+
+focus_rows_print () {
+
+	# use to list the focus entry of the timers menu under the rule, start while none runs, else stop
+
+	focus_state_read
+
+	if [ -n "${phase_focus_current}" ]
+	then
+		options_show "${label_focus_stop}"
+	else
+		options_show "${label_focus_start}"
+	fi
+
+}
+
+focus_row_pick () {
+
+	# use to take a picked focus row, start opens the minutes from the settings, the picked minutes start focus
+
+	local item_minutes
+	local marker_minutes
+	local selection
+	local prompt="${prompt}${label_prompt_minutes}${separator}"
+
+	local -a list_minutes
+
+	if [ "${1}" = "${label_focus_stop}" ]
+	then
+		focus_stop
+
+		return 0
+	fi
+
+	if [ "${1}" != "${label_focus_start}" ]
+	then
+		return 1
+	fi
+
+	settings_current_read
+
+	mapfile -t list_minutes < <("${directory_script}/${name_script_settings}" "${option_settings_choices}" "${name_setting_focus_timer_duration_minutes}" 2> "${sink}")
+
+	selection="$(
+		for item_minutes in "${list_minutes[@]}"
+		do
+			marker_minutes="${marker_block_hidden}"
+
+			if [ "${item_minutes}" = "${settings_current[${name_setting_focus_timer_duration_minutes}]}" ]
+			then
+				marker_minutes="${marker_block_shown}"
+			fi
+
+			printf "${format_row_minutes}" "${marker_minutes}" "${item_minutes}"
+		done | menu_show
+	)"
+
+	selection="${selection#* }"
+	selection="${selection%% *}"
+
+	if [[ "${selection}" =~ ${pattern_minutes_focus} ]]
+	then
+		focus_start "${selection}"
+	fi
+
+	return 0
+
+}
+
+focus_option_run () {
+
+	# use to stop focus, start it for the minutes given, or pick from the focus menu, start with its minutes while none runs, else stop
+
+	local selection
+	local prompt="${prompt}$(block_label_format "${name_block_timers}")${separator}"
+
+	if [ "${1}" = "${value_focus_stop}" ]
+	then
+		focus_stop
+
+	elif [ "${1}" != "${value_focus_menu}" ]
+	then
+		focus_start "${1}"
+
+	else
+		selection="$(focus_rows_print | menu_show)"
+
+		if [ -n "${selection}" ]
+		then
+			focus_row_pick "${selection}"
+		fi
+	fi
+
+}
+
+status_timers_build () {
+
+	# use to show the time left until the screensaver, the lock, the standby and the end of the focus, each with its delay in minutes behind it
+
+	local item_timer
+
+	local -A milliseconds_timer=()
+	local -A seconds_delay_timer=()
+	local -A labels_timer=()
+
+	if [ -n "${path_xssstate}" ] &&
+	   [ -n "${path_xset}" ]
+	then
+		idle_timers_read
+	fi
+
+	focus_timer_read
+
+	for item_timer in "${list_timers[@]}"
+	do
+		if [ -n "${milliseconds_timer[${item_timer}]}" ] &&
+		   ! block_hidden_check "${name_block_timers}${separator_part}${item_timer}"
+		then
+			item_add "$(printf "${format_timer}" "${labels_timer[${item_timer}]:-$(block_label_format "${item_timer}")}" "$(countdown_format "${milliseconds_timer[${item_timer}]}")" "$(( seconds_delay_timer[${item_timer}] / seconds_minute ))")"
+		fi
+	done
+
+}
+
 network_wireless_format () {
 
 	# use to print the joined wireless network with its signal bars, nothing without one
@@ -2123,11 +2620,11 @@ block_toggle () {
 
 block_known_check () {
 
-	# use to test a block name against the registry
+	# use to test a block or part name against the registry
 
 	local item_block
 
-	for item_block in "${list_blocks[@]}"
+	for item_block in "${list_entries_status[@]}"
 	do
 		if [ "${item_block}" = "${1}" ]
 		then
@@ -2153,12 +2650,12 @@ block_state_set () {
 
 blocks_list () {
 
-	# use to print every block with its state
+	# use to print every block and part with its state
 
 	local item_block
 	local state_block
 
-	for item_block in "${list_blocks[@]}"
+	for item_block in "${list_entries_status[@]}"
 	do
 		state_block="${state_block_shown}"
 
@@ -2220,33 +2717,89 @@ settings_bar_read () {
 		state_labels_shown=1
 	fi
 
+	minutes_focus_setting="${settings_current[${name_setting_focus_timer_duration_minutes}]}"
+
+}
+
+block_shown_check () {
+
+	# use to test whether a block draws, a block with parts needs one part shown
+
+	local item_part
+
+	if block_hidden_check "${1}"
+	then
+		return 1
+	fi
+
+	if [ -z "${registries_parts_block[${1}]}" ]
+	then
+		return 0
+	fi
+
+	local -n list_parts_shown="${registries_parts_block[${1}]}"
+
+	for item_part in "${list_parts_shown[@]}"
+	do
+		if ! block_hidden_check "${1}${separator_part}${item_part}"
+		then
+			return 0
+		fi
+	done
+
+	return 1
+
 }
 
 block_menu_show () {
 
-	# use to show or hide bar blocks until the menu is closed
+	# use to show or hide the blocks, or the parts of the block given, until the menu is closed, a block with parts opens their menu
+	# the prompt names the block on its parts menu, escape there goes back to the blocks
 
+	local name_block_parent="${1}"
+	local prompt="${prompt}"
+	local prefix_entry=""
 	local item_block
 	local selection
 	local marker_block
 	local name_block_selected
+
+	local -a list_items_menu=( "${list_blocks[@]}" )
+
+	if [ -n "${name_block_parent}" ]
+	then
+		local -n list_parts_menu="${registries_parts_block[${name_block_parent}]}"
+
+		list_items_menu=( "${list_parts_menu[@]}" )
+		prefix_entry="${name_block_parent}${separator_part}"
+		prompt+="$(block_label_format "${name_block_parent}")${separator}"
+	fi
 
 	while :
 	do
 		blocks_hidden_read
 
 		selection="$(
-			for item_block in "${list_blocks[@]}"
-			do
-				marker_block="${marker_block_shown}"
+			{
+				for item_block in "${list_items_menu[@]}"
+				do
+					marker_block="${marker_block_shown}"
 
-				if block_hidden_check "${item_block}"
+					if { [ -z "${name_block_parent}" ] && ! block_shown_check "${item_block}"; } ||
+					   block_hidden_check "${prefix_entry}${item_block}"
+					then
+						marker_block="${marker_block_hidden}"
+					fi
+
+					printf "${format_block_row}" "${marker_block}" "$(block_label_format "${item_block}")"
+				done
+
+				if [ -n "${name_block_parent}" ] &&
+				   [ -n "${functions_rows_block[${name_block_parent}]}" ]
 				then
-					marker_block="${marker_block_hidden}"
+					"${functions_rows_block[${name_block_parent}]}"
 				fi
-
-				printf "${format_block_row}" "${marker_block}" "$(block_label_format "${item_block}")"
-			done | menu_show
+			} | menu_show
 		)"
 
 		if [ -z "${selection}" ]
@@ -2254,21 +2807,51 @@ block_menu_show () {
 			return
 		fi
 
-		# picked row back to its block name
+		# picked row back to its block or part name
 
 		name_block_selected=""
 
-		for item_block in "${list_blocks[@]}"
+		for item_block in "${list_items_menu[@]}"
 		do
-			if [ "${selection#* }" = "$(block_label_format "${item_block}")" ]
+			if { [[ "${selection}" == "${marker_block_shown} "* ]] || [[ "${selection}" == "${marker_block_hidden} "* ]]; } &&
+			   [ "${selection#* }" = "$(block_label_format "${item_block}")" ]
 			then
 				name_block_selected="${item_block}"
 			fi
 		done
 
-		if [ -n "${name_block_selected}" ]
+		if [ -z "${name_block_selected}" ] &&
+		   [ -n "${name_block_parent}" ] &&
+		   [ -n "${functions_pick_block[${name_block_parent}]}" ]
 		then
-			block_toggle "${name_block_selected}"
+			"${functions_pick_block[${name_block_parent}]}" "${selection}"
+
+			continue
+		fi
+
+		if [ -z "${name_block_selected}" ]
+		then
+			continue
+		fi
+
+		if [ -z "${name_block_parent}" ] &&
+		   [ -n "${registries_parts_block[${name_block_selected}]}" ]
+		then
+			block_menu_show "${name_block_selected}"
+
+			continue
+		fi
+
+		block_toggle "${prefix_entry}${name_block_selected}"
+
+		# a part shown again shows its block, the hidden list read again after the change
+
+		blocks_hidden_read
+
+		if [ -n "${name_block_parent}" ] &&
+		   ! block_hidden_check "${prefix_entry}${name_block_selected}"
+		then
+			block_state_set "${name_block_parent}" "${state_block_shown}"
 		fi
 	done
 
@@ -2320,10 +2903,17 @@ path_btmgmt="$(command -v "${name_btmgmt}")"
 path_nvidia_smi="$(command -v "${name_nvidia_smi}")"
 path_script_terminal="$(command -v "${name_script_terminal}")"
 path_playerctl="$(command -v "${name_playerctl}")"
+path_xssstate="$(command -v "${name_xssstate}")"
+path_xset="$(command -v "${name_xset}")"
 
 # media ticker shown in the bar only
 
 state_ticker_media=1
+
+# change time of the kept settings at their last read, none yet so the first refresh reads them, without a kept file too
+
+value_time_settings_unread="unread"
+time_settings_read="${value_time_settings_unread}"
 
 # package temperatures only unless the settings ask for the cores
 # package temperatures only unless the settings ask for the cores, block labels hidden unless the settings show them
@@ -2339,7 +2929,7 @@ if [ "${option}" = "block" ] &&
      { [ "${state_block_requested}" != "${state_block_shown}" ] && [ "${state_block_requested}" != "${state_block_hidden}" ]; }; }
 then
 	echo
-	echo -e "Usage: ./${script} -b [${list_blocks[*]}] [${state_block_shown} ${state_block_hidden}]"
+	printf "${format_usage_block}" "${script}" "${list_entries_status[*]}" "${state_block_shown}" "${state_block_hidden}"
 	echo
 	echo -e "Unknown block or state: '${name_block_requested} ${state_block_requested}':"
 	echo -e "Type './${script} -h' for help and usage information."
@@ -2348,9 +2938,37 @@ then
 	exit 1
 fi
 
+if [ "${option}" = "${option_focus}" ] &&
+   [ "${value_focus_requested}" != "${value_focus_stop}" ] &&
+   [ "${value_focus_requested}" != "${value_focus_menu}" ] &&
+   [[ ! "${value_focus_requested}" =~ ${pattern_minutes_focus} ]]
+then
+	printf "${format_usage_focus}" "${script}" "${value_focus_menu}" "${value_focus_stop}" "${value_focus_requested}" "${script}"
+
+	exit 1
+fi
+
+if [ "${option}" = "${option_menu}" ] &&
+   [ -n "${name_block_menu_requested}" ] &&
+   [ -z "${registries_parts_block[${name_block_menu_requested}]}" ]
+then
+	printf "${format_usage_menu}" "${script}" "${!registries_parts_block[*]}" "${name_block_menu_requested}" "${script}"
+
+	exit 1
+fi
+
+# focus started, stopped or picked in its menu, then done
+
+if [ "${option}" = "${option_focus}" ]
+then
+	focus_option_run "${value_focus_requested}"
+
+	exit
+fi
+
 if [ "${option}" = "menu" ]
 then
-	block_menu_show
+	block_menu_show "${name_block_menu_requested}"
 
 elif [ "${option}" = "list" ]
 then

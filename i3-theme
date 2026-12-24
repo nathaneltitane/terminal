@@ -34,6 +34,11 @@ fi
 
 separator="${marker_spc}${marker_hnt}${marker_spc}"
 sink="${sink:-/dev/null}"
+
+# time units shared by the scripts
+
+seconds_minute=60
+milliseconds_per_second=1000
 file_background="${directory_home}/.fehbg"
 command_background="feh"
 list_arguments_background_solid=(
@@ -479,6 +484,8 @@ status_player_stopped="Stopped"
 marker_media_playing="⯈︎"
 marker_media_paused="⏸︎"
 marker_media_stopped="⏹︎"
+marker_media_next="⏭︎"
+marker_media_previous="⏮︎"
 
 # media ticker from the frobulator heads-up display frames ahead of the player symbol, working while playing, waiting while paused or stopped
 # only the status bar sets state_ticker_media, shows stopped players and steps index_frame_media every refresh, the menus keep playing and paused with the symbol alone, as does a missing frobulator

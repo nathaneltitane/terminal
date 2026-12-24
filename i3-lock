@@ -112,7 +112,6 @@ class_window_unlock="i3-unlock"
 count_attempts_locker=50
 seconds_attempt_locker="0.1"
 status_unlocked=0
-milliseconds_per_second=1000
 format_seconds_duration='%d.%03d'
 event_log_unlock="unlock"
 command_fonts="fc-list"

@@ -334,6 +334,11 @@ bindsym XF86Calculator   $execute i3-calculator
 
 bindsym $modifier+Shift+l $execute i3-lock --menu
 
+# [t]imers - timers menu, [f]ocus picked and started or stopped
+
+bindsym $modifier+Control+t $execute i3-status --menu timers
+bindsym $modifier+Control+f $execute i3-status --focus menu
+
 # bindings - windows ───────────────────────────────────────────────────────────
 
 # change focus
