@@ -98,6 +98,8 @@ list_settings=(
 	focus_timer_break
 	focus_timer_break_duration_minutes
 	volume_step_percent
+	picker_format
+	picker_history_count
 	screenshot_folder
 	notes_folder
 )
@@ -165,6 +167,8 @@ declare -A groups_setting=(
 	[focus_timer_break]="timers"
 	[focus_timer_break_duration_minutes]="timers"
 	[volume_step_percent]="audio"
+	[picker_format]="picker"
+	[picker_history_count]="picker"
 	[screenshot_folder]="folders"
 	[notes_folder]="folders"
 )
@@ -240,6 +244,8 @@ declare -A labels_setting=(
 	[focus_timer_break]="break after focus"
 	[focus_timer_break_duration_minutes]="break minutes"
 	[volume_step_percent]="volume step"
+	[picker_format]="format"
+	[picker_history_count]="history"
 	[screenshot_folder]="screenshots"
 	[notes_folder]="notes"
 )
@@ -315,6 +321,8 @@ declare -A choices_setting=(
 	[focus_timer_break]="${choices_switch}"
 	[focus_timer_break_duration_minutes]="5|10|15"
 	[volume_step_percent]="1|2|5|10|20"
+	[picker_format]="hex|rgb"
+	[picker_history_count]="10|20|50|100"
 	[screenshot_folder]="$(directory_pictures_find)"
 	[notes_folder]="${directory_notes_default}"
 )
@@ -346,6 +354,7 @@ declare -A patterns_setting=(
 	[focus_timer_duration_minutes]='^[1-9][0-9]*$'
 	[focus_timer_break_duration_minutes]='^[1-9][0-9]*$'
 	[volume_step_percent]='^([1-9]|[1-4][0-9]|50)$'
+	[picker_history_count]='^[1-9][0-9]*$'
 	[drag_preview_opacity_percent]="${pattern_opacity_percent}"
 	[screenshot_folder]='^/.+'
 	[notes_folder]='^/.+'
@@ -414,6 +423,8 @@ declare -A defaults_setting=(
 	[focus_timer_break]="off"
 	[focus_timer_break_duration_minutes]="5"
 	[volume_step_percent]="5"
+	[picker_format]="hex"
+	[picker_history_count]="20"
 	[screenshot_folder]="$(directory_pictures_find)"
 	[notes_folder]="${directory_notes_default}"
 )
@@ -462,6 +473,8 @@ declare -A scripts_setting=(
 	[unlock_symbol]="i3-lock"
 	[unlock_symbol_duration_milliseconds]="i3-lock"
 	[volume_step_percent]="i3-audio"
+	[picker_format]="i3-picker"
+	[picker_history_count]="i3-picker"
 	[screenshot_folder]="i3-screenshot"
 	[notes_folder]="i3-notes"
 )

@@ -56,6 +56,9 @@ shortcuts='
 
 [ Clipboard ]           Open [c]lipboard history                                @$execute i3-clipboard
 
+[ Picker ]              Pic[k] a colour on screen                               @$execute i3-picker
+                        Open pic[k]ed colours                                   @$execute i3-picker --menu
+
 [ Browser ]             Open web br[o]wser                                      @$execute $browser
                         Open [s]urf address menu                                @$execute i3-surf
 

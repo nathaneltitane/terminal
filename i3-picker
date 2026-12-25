@@ -1,0 +1,308 @@
+#!/bin/bash
+
+script=$(basename -- "${BASH_SOURCE[0]}")
+
+# shared theme
+
+directory_script="$(dirname -- "${BASH_SOURCE[0]}")"
+file_theme="${directory_script}/i3-theme"
+
+if [ -f "${file_theme}" ]
+then
+	source "${file_theme}"
+fi
+
+# version
+
+version="2026-12-25"
+
+# defaults
+
+option_pick="pick"
+option_menu="menu"
+option_clear="clear"
+option="${option_pick}"
+
+# usage
+
+while (( $# ))
+do
+	case "${1}"
+	in
+		-p|--pick)
+			option="${option_pick}"
+		;;
+
+		-m|--menu)
+			option="${option_menu}"
+		;;
+
+		-c|--clear)
+			option="${option_clear}"
+		;;
+
+		-h|--help)
+			echo
+			echo -e "Usage: ./${script} -p | -m | -c | -h"
+			echo
+			echo -e "Options:"
+			echo
+			echo -e "Note:          Without an option, a click picks a colour."
+			echo
+			echo -e "-p, --pick     [P]ick the colour under a click and copy it."
+			echo
+			echo -e "-m, --menu     Open the picked colours [m]enu to copy one again."
+			echo
+			echo -e "-c, --clear    [C]lear the picked colours."
+			echo
+			echo -e "-h, --help     Show [h]elp and usage information."
+			echo
+			echo -e "'${script}' [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
+			echo
+
+			exit
+		;;
+
+		"")
+			# handle empty argument:
+			# use default values specified in script
+
+			:
+		;;
+
+		*)
+			echo
+			echo -e "Usage: ./${script} -p | -m | -c | -h"
+			echo
+			echo -e "Unknown option: '${script} ${1}':"
+			echo -e "Type './${script} -h' for help and usage information."
+			echo
+
+			exit 1
+
+		;;
+
+		esac
+
+	shift
+
+done
+
+# variables
+
+label_prompt="PICKER"
+prompt="${label_prompt}${separator}"
+file_history="${directory_state}/history-picker"
+name_setting_format="picker_format"
+name_setting_history="picker_history_count"
+value_format_rgb="rgb"
+format_default="hex"
+count_history_default=20
+
+# formats of a colour by format name, red green blue as whole numbers
+
+declare -A formats_color=(
+	[hex]="#%02X%02X%02X"
+	[rgb]="rgb(%d, %d, %d)"
+)
+
+format_line='%s\n'
+format_row_color="<span foreground='%s'>${marker_circle_full}</span> %s"
+format_body_notification="<span foreground='%s'>${marker_circle_full}</span> %s"
+format_channels_image='%[fx:int(255*r+0.5)] %[fx:int(255*g+0.5)] %[fx:int(255*b+0.5)]'
+format_image_capture="png"
+name_image_input="png:-"
+name_image_output="info:"
+pattern_channels='^([0-9]+) ([0-9]+) ([0-9]+)$'
+pattern_hexadecimal='^#([0-9A-F]{2})([0-9A-F]{2})([0-9A-F]{2})$'
+pattern_count='^[1-9][0-9]*$'
+pattern_index='^[0-9]+$'
+base_hexadecimal=16
+title_notification="Colour copied"
+icon_notification="color-picker"
+
+# format and history length kept by the settings, the values above without them
+
+settings_current_read
+
+format_color="${settings_current[${name_setting_format}]:-${format_default}}"
+count_history="${settings_current[${name_setting_history}]:-${count_history_default}}"
+
+if [ -z "${formats_color[${format_color}]}" ]
+then
+	format_color="${format_default}"
+fi
+
+if [[ ! "${count_history}" =~ ${pattern_count} ]]
+then
+	count_history="${count_history_default}"
+fi
+
+# functions
+
+pixel_pick () {
+
+	# use to print the red green blue numbers of the pixel under a click, nothing when the pick is cancelled
+
+	local text_channels
+
+	text_channels="$(
+		maim									\
+			--select							\
+			--tolerance 0						\
+			--bordersize 0						\
+			--hidecursor						\
+			--format "${format_image_capture}"	\
+			2> "${sink}"						|
+		convert "${name_image_input}" -format "${format_channels_image}" "${name_image_output}" 2> "${sink}"
+	)"
+
+	if [[ "${text_channels}" =~ ${pattern_channels} ]]
+	then
+		printf "${format_plain_theme}" "${text_channels}"
+	fi
+
+}
+
+color_format () {
+
+	# use to print a colour kept as hex in the format of the settings
+
+	local code_hexadecimal="${1}"
+
+	if [ "${format_color}" = "${value_format_rgb}" ] &&
+	   [[ "${code_hexadecimal}" =~ ${pattern_hexadecimal} ]]
+	then
+		printf "${formats_color[${format_color}]}" "$(( ${base_hexadecimal}#${BASH_REMATCH[1]} ))" "$(( ${base_hexadecimal}#${BASH_REMATCH[2]} ))" "$(( ${base_hexadecimal}#${BASH_REMATCH[3]} ))"
+	else
+		printf "${format_plain_theme}" "${code_hexadecimal}"
+	fi
+
+}
+
+color_copy () {
+
+	# use to copy a colour in the format of the settings and show it in its colour
+
+	local code_hexadecimal="${1}"
+	local text_color
+
+	text_color="$(color_format "${code_hexadecimal}")"
+
+	printf "${format_plain_theme}" "${text_color}" | xsel --input --clipboard
+
+	notify-send														\
+		-i "${icon_notification}"									\
+		"${title_notification}"										\
+		"$(printf "${format_body_notification}" "${code_hexadecimal}" "${text_color}")"
+
+}
+
+history_read () {
+
+	# use to load the picked colours newest first
+
+	list_history=()
+
+	if [ -f "${file_history}" ]
+	then
+		mapfile -t list_history < "${file_history}"
+	fi
+
+}
+
+history_add () {
+
+	# use to put a colour first once and keep the latest ones only
+
+	local code_hexadecimal="${1}"
+	local item_color
+
+	local -a list_kept=( "${code_hexadecimal}" )
+
+	history_read
+
+	for item_color in "${list_history[@]}"
+	do
+		if [ "${item_color}" != "${code_hexadecimal}" ] &&
+		   [ "${#list_kept[@]}" -lt "${count_history}" ]
+		then
+			list_kept+=( "${item_color}" )
+		fi
+	done
+
+	mkdir --parents "${directory_state}"
+
+	printf "${format_line}" "${list_kept[@]}" > "${file_history}"
+
+}
+
+color_pick () {
+
+	# use to copy the colour under a click and keep it
+
+	local text_channels
+	local code_hexadecimal
+
+	text_channels="$(pixel_pick)"
+
+	if [[ ! "${text_channels}" =~ ${pattern_channels} ]]
+	then
+		return
+	fi
+
+	printf -v code_hexadecimal "${formats_color[${format_default}]}" "${BASH_REMATCH[1]}" "${BASH_REMATCH[2]}" "${BASH_REMATCH[3]}"
+
+	history_add "${code_hexadecimal}"
+
+	color_copy "${code_hexadecimal}"
+
+}
+
+history_menu_show () {
+
+	# use to copy a picked colour again, each row in its colour
+
+	local item_color
+	local selection
+	local index_selection
+
+	history_read
+
+	if [ "${#list_history[@]}" -eq 0 ]
+	then
+		return
+	fi
+
+	selection="$(
+		for item_color in "${list_history[@]}"
+		do
+			printf "${format_row_color}${format_line}" "${item_color}" "$(color_format "${item_color}")"
+		done | menu_colors_show
+	)"
+
+	index_selection="${selection%% *}"
+
+	if [[ "${index_selection}" =~ ${pattern_index} ]] &&
+	   [ -n "${list_history[${index_selection}]}" ]
+	then
+		color_copy "${list_history[${index_selection}]}"
+	fi
+
+}
+
+# main
+
+if [ "${option}" = "${option_menu}" ]
+then
+	history_menu_show
+
+elif [ "${option}" = "${option_clear}" ]
+then
+	mkdir --parents "${directory_state}"
+
+	: > "${file_history}"
+
+else
+	color_pick
+fi

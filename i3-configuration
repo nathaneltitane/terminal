@@ -350,6 +350,11 @@ bindsym --release Shift+Print $execute i3-screenshot --area
 
 bindsym $modifier+Shift+c $execute i3-clipboard
 
+# colour picker - pick on key release so the click selects, picked colours menu
+
+bindsym --release $modifier+Shift+k $execute i3-picker
+bindsym $modifier+Control+k $execute i3-picker --menu
+
 # web br[o]wser
 
 bindsym $modifier+Shift+o $execute $browser
