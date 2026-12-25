@@ -37,20 +37,33 @@ fi
 
 list_settings=(
 	gaps_inner
-	gaps_outer
+	gaps_outer_top
+	gaps_outer_bottom
+	gaps_outer_left
+	gaps_outer_right
 	gaps_smart
-	border_tiled
-	border_floating
+	border_tiled_type
+	border_tiled_size_pixels
+	border_floating_type
+	border_floating_size_pixels
 	borders_edge_hidden
+	borders
 	title_align
+	title_icon
+	title_format
+	marks
 	floating_size_minimum
 	floating_size_maximum
+	tiling_drag
+	floating_drag_key
+	urgency_duration_milliseconds
 	focus_follows_mouse
 	mouse_warping
 	focus_wrapping
 	focus_activation
 	workspace_back_forth
 	workspace_layout
+	orientation
 	fullscreen_popup
 	bar_mode
 	bar_position
@@ -91,20 +104,33 @@ list_settings=(
 
 declare -A groups_setting=(
 	[gaps_inner]="gaps"
-	[gaps_outer]="gaps"
+	[gaps_outer_top]="outer gaps"
+	[gaps_outer_bottom]="outer gaps"
+	[gaps_outer_left]="outer gaps"
+	[gaps_outer_right]="outer gaps"
 	[gaps_smart]="gaps"
-	[border_tiled]="borders"
-	[border_floating]="borders"
+	[border_tiled_type]="tiled"
+	[border_tiled_size_pixels]="tiled"
+	[border_floating_type]="floating"
+	[border_floating_size_pixels]="floating"
 	[borders_edge_hidden]="borders"
+	[borders]="borders"
 	[title_align]="windows"
+	[title_icon]="windows"
+	[title_format]="windows"
+	[marks]="windows"
 	[floating_size_minimum]="windows"
 	[floating_size_maximum]="windows"
+	[tiling_drag]="windows"
+	[floating_drag_key]="windows"
+	[urgency_duration_milliseconds]="windows"
 	[focus_follows_mouse]="focus"
 	[mouse_warping]="focus"
 	[focus_wrapping]="focus"
 	[focus_activation]="focus"
 	[workspace_back_forth]="focus"
 	[workspace_layout]="layout"
+	[orientation]="layout"
 	[fullscreen_popup]="fullscreen"
 	[bar_mode]="bar"
 	[bar_position]="bar"
@@ -143,22 +169,43 @@ declare -A groups_setting=(
 	[notes_folder]="folders"
 )
 
+# groups shown inside another group, a row with the values of their settings opens them
+
+declare -A parents_group=(
+	["outer gaps"]="gaps"
+	[tiled]="borders"
+	[floating]="borders"
+)
+
 declare -A labels_setting=(
 	[gaps_inner]="inner gaps"
-	[gaps_outer]="outer gaps"
+	[gaps_outer_top]="top"
+	[gaps_outer_bottom]="bottom"
+	[gaps_outer_left]="left"
+	[gaps_outer_right]="right"
 	[gaps_smart]="smart gaps"
-	[border_tiled]="tiled border"
-	[border_floating]="floating border"
-	[borders_edge_hidden]="hidden edge borders"
+	[border_tiled_type]="type"
+	[border_tiled_size_pixels]="size"
+	[border_floating_type]="type"
+	[border_floating_size_pixels]="size"
+	[borders_edge_hidden]="edge borders"
+	[borders]="border lines"
 	[title_align]="title alignment"
+	[title_icon]="title icon"
+	[title_format]="title text"
+	[marks]="marks"
 	[floating_size_minimum]="floating minimum size"
 	[floating_size_maximum]="floating maximum size"
+	[tiling_drag]="tiling drag"
+	[floating_drag_key]="floating drag key"
+	[urgency_duration_milliseconds]="urgency duration"
 	[focus_follows_mouse]="focus follows mouse"
 	[mouse_warping]="mouse warping"
 	[focus_wrapping]="focus wrapping"
 	[focus_activation]="focus on activation"
 	[workspace_back_forth]="workspace back and forth"
 	[workspace_layout]="workspace layout"
+	[orientation]="orientation"
 	[fullscreen_popup]="popups in fullscreen"
 	[bar_mode]="bar mode"
 	[bar_position]="bar position"
@@ -202,24 +249,39 @@ declare -A labels_setting=(
 choices_answer="yes|no"
 choices_switch="on|off"
 choices_gaps_pixels="0|5|10|15|20|25|30|40|50"
+choices_border_type="normal|pixel"
+choices_border_pixels="0|1|2|5|10"
 choices_symbol="⏣|⌬|⬡|⚇|⚉|◌|${marker_circle_empty}|${marker_circle_full}|◯|none"
 
 declare -A choices_setting=(
 	[gaps_inner]="${choices_gaps_pixels}"
-	[gaps_outer]="${choices_gaps_pixels}"
+	[gaps_outer_top]="${choices_gaps_pixels}"
+	[gaps_outer_bottom]="${choices_gaps_pixels}"
+	[gaps_outer_left]="${choices_gaps_pixels}"
+	[gaps_outer_right]="${choices_gaps_pixels}"
 	[gaps_smart]="off|on|inverse_outer"
-	[border_tiled]="normal 0|normal 1|normal 5|pixel 1|pixel 5|pixel 10|none"
-	[border_floating]="normal 0|normal 1|normal 2|normal 5|pixel 1|pixel 5|pixel 10|none"
+	[border_tiled_type]="${choices_border_type}"
+	[border_tiled_size_pixels]="${choices_border_pixels}"
+	[border_floating_type]="${choices_border_type}"
+	[border_floating_size_pixels]="${choices_border_pixels}"
 	[borders_edge_hidden]="none|vertical|horizontal|both|smart|smart_no_gaps"
+	[borders]="${choices_switch}"
 	[title_align]="left|center|right"
+	[title_icon]="${choices_switch}"
+	[title_format]="%title|%class|%class · %title"
+	[marks]="${choices_answer}"
 	[floating_size_minimum]="400 x 300|600 x 400|800 x 600|1000 x 800|1200 x 900"
 	[floating_size_maximum]="-1 x -1|1600 x 1200|2400 x 1600|3200 x 2000"
+	[tiling_drag]="modifier titlebar|modifier|titlebar|off"
+	[floating_drag_key]="mod4|mod1|control|shift"
+	[urgency_duration_milliseconds]="0|250|500|1000|2000"
 	[focus_follows_mouse]="${choices_answer}"
 	[mouse_warping]="output|none"
 	[focus_wrapping]="yes|no|force|workspace"
 	[focus_activation]="smart|urgent|focus|none"
 	[workspace_back_forth]="${choices_answer}"
 	[workspace_layout]="default|stacking|tabbed"
+	[orientation]="auto|horizontal|vertical"
 	[fullscreen_popup]="smart|ignore|leave_fullscreen"
 	[bar_mode]="dock|hide|invisible"
 	[bar_position]="bottom|top"
@@ -228,7 +290,7 @@ declare -A choices_setting=(
 	[bar_time]="12-hour|24-hour"
 	[bar_date]="month-day-year|day-month-year|year-month-day"
 	[bar_temperature]="grouped|detailed"
-	[bar_labels]="shown|hidden"
+	[bar_labels]="visible|hidden"
 	[font_name]="$(mapfile -t list_fonts_monospace < <(fonts_monospace_find); IFS="${separator_choices}"; printf '%s' "${list_fonts_monospace[*]}")"
 	[font_size]="5|10|15|20|25|30"
 	[pointer_theme]="$(mapfile -t list_themes_cursor < <(cursor_themes_find); IFS="${separator_choices}"; printf '%s' "${list_themes_cursor[*],,}")"
@@ -261,9 +323,13 @@ declare -A choices_setting=(
 
 declare -A patterns_setting=(
 	[gaps_inner]='^[0-9]+$'
-	[gaps_outer]='^[0-9]+$'
-	[border_tiled]='^((normal|pixel) [0-9]+|none)$'
-	[border_floating]='^((normal|pixel) [0-9]+|none)$'
+	[gaps_outer_top]='^[0-9]+$'
+	[gaps_outer_bottom]='^[0-9]+$'
+	[gaps_outer_left]='^[0-9]+$'
+	[gaps_outer_right]='^[0-9]+$'
+	[urgency_duration_milliseconds]='^[0-9]+$'
+	[border_tiled_size_pixels]='^[0-9]+$'
+	[border_floating_size_pixels]='^[0-9]+$'
 	[floating_size_minimum]='^[0-9]+ x [0-9]+$'
 	[floating_size_maximum]='^(-1|[0-9]+) x (-1|[0-9]+)$'
 	[font_size]='^[1-9][0-9]*$'
@@ -287,20 +353,33 @@ declare -A patterns_setting=(
 
 declare -A defaults_setting=(
 	[gaps_inner]="5"
-	[gaps_outer]="0"
+	[gaps_outer_top]="0"
+	[gaps_outer_bottom]="0"
+	[gaps_outer_left]="0"
+	[gaps_outer_right]="0"
 	[gaps_smart]="off"
-	[border_tiled]="normal 0"
-	[border_floating]="normal 2"
+	[border_tiled_type]="normal"
+	[border_tiled_size_pixels]="0"
+	[border_floating_type]="normal"
+	[border_floating_size_pixels]="2"
 	[borders_edge_hidden]="none"
+	[borders]="${borders_default}"
 	[title_align]="center"
+	[title_icon]="off"
+	[title_format]="%title"
+	[marks]="yes"
 	[floating_size_minimum]="800 x 600"
 	[floating_size_maximum]="-1 x -1"
+	[tiling_drag]="modifier titlebar"
+	[floating_drag_key]="mod4"
+	[urgency_duration_milliseconds]="500"
 	[focus_follows_mouse]="yes"
 	[mouse_warping]="output"
 	[focus_wrapping]="yes"
 	[focus_activation]="smart"
 	[workspace_back_forth]="no"
 	[workspace_layout]="default"
+	[orientation]="auto"
 	[fullscreen_popup]="smart"
 	[bar_mode]="hide"
 	[bar_position]="bottom"
@@ -342,14 +421,24 @@ declare -A defaults_setting=(
 # defaults only reach new windows, these commands carry the value to open ones
 
 declare -A commands_setting=(
-	[border_tiled]="[tiling] border %s"
-	[border_floating]="[floating] border %s"
+	[border_tiled_type]="[tiling] border %s %s"
+	[border_floating_type]="[floating] border %s %s"
+	[title_icon]="[all] title_window_icon %s"
+	[title_format]="[all] title_format \"%s\""
+)
+
+# settings whose values fill a command, in order, the setting itself without an entry
+
+declare -A arguments_command_setting=(
+	[border_tiled_type]="border_tiled_type border_tiled_size_pixels"
+	[border_floating_type]="border_floating_type border_floating_size_pixels"
 )
 
 # settings outside i3, applied by their function instead of x resources, counted from the last input
 
 declare -A appliers_setting=(
 	[background_scheme]="background_apply"
+	[borders]="borders_apply"
 	[screensaver]="idle_timers_apply"
 	[screensaver_delay_minutes]="idle_timers_apply"
 	[lock_delay_minutes]="idle_timers_apply"
@@ -401,7 +490,62 @@ declare -A finders_name_setting=(
 	[pointer_theme]="cursor_theme_title_find"
 	[color_scheme]="color_scheme_title_find"
 	[color_highlight]="color_highlight_title_find"
+	[border_tiled_size_pixels]="size_pixels_title_find"
+	[border_floating_size_pixels]="size_pixels_title_find"
 )
+
+# menu names of i3 values, the map of each setting, i3 keeps its own words
+
+declare -A titles_setting=(
+	[border_tiled_type]="titles_border_type"
+	[border_floating_type]="titles_border_type"
+	[borders_edge_hidden]="titles_edges"
+	[title_format]="titles_title_format"
+	[marks]="titles_visibility"
+	[tiling_drag]="titles_tiling_drag"
+	[floating_drag_key]="titles_drag_key"
+)
+
+declare -A titles_border_type=(
+	[normal]="title"
+	[pixel]="plain"
+)
+
+declare -A titles_edges=(
+	[none]="visible"
+	[vertical]="sides hidden"
+	[horizontal]="top bottom hidden"
+	[both]="hidden"
+	[smart]="hidden with one window"
+	[smart_no_gaps]="hidden with one window and no gaps"
+)
+
+declare -A titles_title_format=(
+	[%title]="title"
+	[%class]="application"
+	["%class · %title"]="application and title"
+)
+
+declare -A titles_visibility=(
+	[yes]="visible"
+	[no]="hidden"
+)
+
+declare -A titles_tiling_drag=(
+	["modifier titlebar"]="mod key and title bar"
+	[modifier]="mod key"
+	[titlebar]="title bar"
+	[off]="off"
+)
+
+declare -A titles_drag_key=(
+	[mod4]="super"
+	[mod1]="alt"
+	[control]="control"
+	[shift]="shift"
+)
+
+format_size_pixels="%s px"
 
 # choices that follow the values of other settings, listed by their finder when needed
 
@@ -446,7 +590,7 @@ declare -A cases_kept_setting=(
 	[unlock_symbol]=1
 )
 
-# bar blocks from the status script, one shown or hidden setting each, kept by the status script
+# bar blocks from the status script, one visible or hidden setting each, kept by the status script
 
 name_script_status="i3-status"
 option_status_list="--list"
@@ -454,8 +598,8 @@ option_status_block="--block"
 prefix_setting_block="block_"
 group_blocks="blocks"
 suffix_label_block=" block"
-choices_block="shown|hidden"
-default_block="shown"
+choices_block="visible|hidden"
+default_block="visible"
 store_blocks="blocks"
 format_line_blocks='%s\n'
 
@@ -965,13 +1109,23 @@ settings_windows_apply () {
 	# use to carry the values with a command to the open windows
 
 	local item_setting
+	local item_argument
 	local text_command
+
+	local -a list_arguments
 
 	for item_setting in "${list_settings[@]}"
 	do
 		if [ -n "${commands_setting[${item_setting}]}" ]
 		then
-			printf -v text_command "${commands_setting[${item_setting}]}" "${values_setting[${item_setting}]}"
+			list_arguments=()
+
+			for item_argument in ${arguments_command_setting[${item_setting}]:-${item_setting}}
+			do
+				list_arguments+=( "${values_setting[${item_argument}]}" )
+			done
+
+			printf -v text_command "${commands_setting[${item_setting}]}" "${list_arguments[@]}"
 
 			i3-msg "${text_command}" > "${sink}" 2>&1
 		fi
@@ -1003,6 +1157,24 @@ fonts_apply () {
 	"${directory_script}/${name_script_session}" "${option_session_theme}" "${option_session_color}" "${color_scheme}" > "${sink}" 2>&1
 
 	setsid --fork "${directory_script}/${name_script_notifications}" "${option_notifications_restart}" > "${sink}" 2>&1
+
+}
+
+size_pixels_title_find () {
+
+	# use to print a size with its unit for the menus
+
+	printf "${format_size_pixels}" "${1}"
+
+}
+
+borders_apply () {
+
+	# use to hand i3 the border colour of the kept switch, the settings reload carries it to the windows
+
+	colors_scheme_apply "${color_scheme}"
+
+	colors_resources_load
 
 }
 
@@ -1433,6 +1605,13 @@ value_display_format () {
 		text_value="${text_value:-${2}}"
 	fi
 
+	if [ -n "${titles_setting[${1}]}" ]
+	then
+		local -n titles_value="${titles_setting[${1}]}"
+
+		text_value="${titles_value[${2}]:-${2}}"
+	fi
+
 	if [ -n "${cases_kept_setting[${1}]}" ]
 	then
 		setting_choices_list "${1}"
@@ -1482,11 +1661,11 @@ settings_apply () {
 
 	settings_resources_load
 
+	settings_appliers_run
+
 	i3-msg reload > "${sink}" 2>&1
 
 	settings_windows_apply
-
-	settings_appliers_run
 
 	fonts_apply
 
@@ -1601,13 +1780,16 @@ groups_list () {
 
 	list_groups=()
 
+	local name_group_top
+
 	for item_setting in "${list_settings[@]}"
 	do
 		state_group_listed=0
+		name_group_top="${parents_group[${groups_setting[${item_setting}]}]:-${groups_setting[${item_setting}]}}"
 
 		for item_group in "${list_groups[@]}"
 		do
-			if [ "${item_group}" = "${groups_setting[${item_setting}]}" ]
+			if [ "${item_group}" = "${name_group_top}" ]
 			then
 				state_group_listed=1
 			fi
@@ -1615,7 +1797,7 @@ groups_list () {
 
 		if [ "${state_group_listed}" -eq 0 ]
 		then
-			list_groups+=( "${groups_setting[${item_setting}]}" )
+			list_groups+=( "${name_group_top}" )
 		fi
 	done
 
@@ -1648,6 +1830,64 @@ setting_row_format () {
 
 }
 
+group_path_format () {
+
+	# use to print the menu path of a group, its parent group first
+
+	local name_parent="${parents_group[${1}]}"
+
+	printf "${format_plain_theme}" "${name_parent:+${name_parent^^}${separator}}${1^^}"
+
+}
+
+group_row_format () {
+
+	# use to print one subgroup row, its name then the values of its settings shown
+
+	local item_setting
+	local -a list_values=()
+
+	for item_setting in "${list_settings[@]}"
+	do
+		if [ "${groups_setting[${item_setting}]}" = "${1}" ] &&
+		   setting_shown_check "${item_setting}"
+		then
+			list_values+=( "$(value_display_format "${item_setting}" "${values_setting[${item_setting}]}")" )
+		fi
+	done
+
+	printf "${format_row_setting}" "${width_labels}" "${1^^}" "${list_values[*]}"
+
+}
+
+group_rows_print () {
+
+	# use to print the rows of a group in registry order, its settings and once each subgroup
+
+	local item_setting
+	local name_group_setting
+	local list_subgroups_printed=" "
+
+	for item_setting in "${list_settings[@]}"
+	do
+		name_group_setting="${groups_setting[${item_setting}]}"
+
+		if [ "${name_group_setting}" = "${1}" ] &&
+		   setting_shown_check "${item_setting}"
+		then
+			printf "${format_line}" "$(setting_row_format "${item_setting}")"
+
+		elif [ "${parents_group[${name_group_setting}]}" = "${1}" ] &&
+		     [[ "${list_subgroups_printed}" != *" ${name_group_setting} "* ]]
+		then
+			printf "${format_line}" "$(group_row_format "${name_group_setting}")"
+
+			list_subgroups_printed+="${name_group_setting} "
+		fi
+	done
+
+}
+
 value_row_format () {
 
 	# use to print one value menu row, the current value marked
@@ -1676,7 +1916,7 @@ value_menu_show () {
 
 	setting_choices_list "${name_setting}"
 
-	prompt="${label_prompt}${separator}${groups_setting[${name_setting}]^^}${separator}${labels_setting[${name_setting}]^^}${separator}"
+	prompt="${label_prompt}${separator}$(group_path_format "${groups_setting[${name_setting}]}")${separator}${labels_setting[${name_setting}]^^}${separator}"
 
 	selection="$(
 		for item_choice in "${list_choices[@]}"
@@ -1753,7 +1993,7 @@ value_colors_menu_show () {
 		fi
 	done
 
-	prompt="${label_prompt}${separator}${groups_setting[${name_setting}]^^}${separator}${labels_setting[${name_setting}]^^}${separator}"
+	prompt="${label_prompt}${separator}$(group_path_format "${groups_setting[${name_setting}]}")${separator}${labels_setting[${name_setting}]^^}${separator}"
 
 	selection="$(
 		for item_choice in "${list_choices[@]}"
@@ -1792,12 +2032,13 @@ value_colors_menu_show () {
 
 group_menu_show () {
 
-	# use to pick a setting of one group, the menu opens again with the new value until escape
+	# use to pick a setting or a subgroup of one group, the menu opens again with the new value until escape
 
 	local name_group="${1}"
 	local item_setting
 	local selection
 	local name_setting_picked
+	local name_group_picked
 
 	while :
 	do
@@ -1805,18 +2046,9 @@ group_menu_show () {
 
 		width_labels_measure
 
-		prompt="${label_prompt}${separator}${name_group^^}${separator}"
+		prompt="${label_prompt}${separator}$(group_path_format "${name_group}")${separator}"
 
-		selection="$(
-			for item_setting in "${list_settings[@]}"
-			do
-				if [ "${groups_setting[${item_setting}]}" = "${name_group}" ] &&
-				   setting_shown_check "${item_setting}"
-				then
-					printf "${format_line}" "$(setting_row_format "${item_setting}")"
-				fi
-			done | menu_show
-		)"
+		selection="$(group_rows_print "${name_group}" | menu_show)"
 
 		if [ -z "${selection}" ]
 		then
@@ -1824,6 +2056,7 @@ group_menu_show () {
 		fi
 
 		name_setting_picked=""
+		name_group_picked=""
 
 		for item_setting in "${list_settings[@]}"
 		do
@@ -1832,15 +2065,23 @@ group_menu_show () {
 			   [ "${selection}" = "$(setting_row_format "${item_setting}")" ]
 			then
 				name_setting_picked="${item_setting}"
+
+			elif [ "${parents_group[${groups_setting[${item_setting}]}]}" = "${name_group}" ] &&
+			     [ "${selection}" = "$(group_row_format "${groups_setting[${item_setting}]}")" ]
+			then
+				name_group_picked="${groups_setting[${item_setting}]}"
 			fi
 		done
 
-		if [ -z "${name_setting_picked}" ]
+		if [ -n "${name_group_picked}" ]
+		then
+			group_menu_show "${name_group_picked}"
+
+		elif [ -z "${name_setting_picked}" ]
 		then
 			return
-		fi
 
-		if [ -n "${finders_color_setting[${name_setting_picked}]}" ]
+		elif [ -n "${finders_color_setting[${name_setting_picked}]}" ]
 		then
 			value_colors_menu_show "${name_setting_picked}"
 

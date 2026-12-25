@@ -106,20 +106,32 @@ set_from_resource $color_border              i3.color.border              #22222
 # settings from i3-settings as x resources i3.setting.<name>, registry defaults when i3 starts without them
 
 set_from_resource $setting_gaps_inner            i3.setting.gaps_inner             5
-set_from_resource $setting_gaps_outer            i3.setting.gaps_outer             0
+set_from_resource $setting_gaps_outer_top        i3.setting.gaps_outer_top         0
+set_from_resource $setting_gaps_outer_bottom     i3.setting.gaps_outer_bottom      0
+set_from_resource $setting_gaps_outer_left       i3.setting.gaps_outer_left        0
+set_from_resource $setting_gaps_outer_right      i3.setting.gaps_outer_right       0
 set_from_resource $setting_gaps_smart            i3.setting.gaps_smart             off
-set_from_resource $setting_border_tiled          i3.setting.border_tiled           normal 0
-set_from_resource $setting_border_floating       i3.setting.border_floating        normal 2
+set_from_resource $setting_border_tiled_type             i3.setting.border_tiled_type              normal
+set_from_resource $setting_border_tiled_size_pixels      i3.setting.border_tiled_size_pixels       0
+set_from_resource $setting_border_floating_type          i3.setting.border_floating_type           normal
+set_from_resource $setting_border_floating_size_pixels   i3.setting.border_floating_size_pixels    2
 set_from_resource $setting_borders_edge_hidden   i3.setting.borders_edge_hidden    none
 set_from_resource $setting_title_align           i3.setting.title_align            center
+set_from_resource $setting_title_icon            i3.setting.title_icon             off
+set_from_resource $setting_title_format          i3.setting.title_format           %title
+set_from_resource $setting_marks                 i3.setting.marks                  yes
 set_from_resource $setting_floating_size_minimum i3.setting.floating_size_minimum  800 x 600
 set_from_resource $setting_floating_size_maximum i3.setting.floating_size_maximum  -1 x -1
+set_from_resource $setting_tiling_drag           i3.setting.tiling_drag            modifier titlebar
+set_from_resource $setting_floating_drag_key     i3.setting.floating_drag_key      mod4
+set_from_resource $setting_urgency_duration_milliseconds i3.setting.urgency_duration_milliseconds 500
 set_from_resource $setting_focus_follows_mouse   i3.setting.focus_follows_mouse    yes
 set_from_resource $setting_mouse_warping         i3.setting.mouse_warping          output
 set_from_resource $setting_focus_wrapping        i3.setting.focus_wrapping         yes
 set_from_resource $setting_focus_activation      i3.setting.focus_activation       smart
 set_from_resource $setting_workspace_back_forth  i3.setting.workspace_back_forth   no
 set_from_resource $setting_workspace_layout      i3.setting.workspace_layout       default
+set_from_resource $setting_orientation           i3.setting.orientation            auto
 set_from_resource $setting_fullscreen_popup      i3.setting.fullscreen_popup       smart
 set_from_resource $setting_bar_mode              i3.setting.bar_mode               hide
 set_from_resource $setting_bar_position          i3.setting.bar_position           bottom
@@ -152,9 +164,14 @@ font pango:$setting_font_name $setting_font_style $setting_font_size
 
 # window border - tiled, floating, edges hidden
 
-default_border            $setting_border_tiled
-default_floating_border   $setting_border_floating
+default_border            $setting_border_tiled_type $setting_border_tiled_size_pixels
+default_floating_border   $setting_border_floating_type $setting_border_floating_size_pixels
 hide_edge_borders         $setting_borders_edge_hidden
+
+# window title icon and text - every window
+
+for_window [all] title_window_icon $setting_title_icon
+for_window [all] title_format "$setting_title_format"
 
 # masked input window - top edge, full width
 
@@ -169,6 +186,10 @@ for_window [instance="^i3-screensaver$"] fullscreen enable
 
 title_align $setting_title_align
 
+# window marks in the title - yes | no
+
+show_marks $setting_marks
+
 # window size - floating
 
 floating_minimum_size $setting_floating_size_minimum
@@ -176,15 +197,23 @@ floating_maximum_size $setting_floating_size_maximum
 
 # window modifier - floating - mouse drag
 
-floating_modifier $modifier
+floating_modifier $setting_floating_drag_key
+
+# tiled windows - mouse drag
+
+tiling_drag $setting_tiling_drag
+
+# urgent windows - highlight duration
+
+force_display_urgency_hint $setting_urgency_duration_milliseconds ms
 
 # gaps - sizes in pixels shared by the defaults and the gaps toggle
 
 gaps inner      $setting_gaps_inner
-gaps outer      $setting_gaps_outer
-
-gaps horizontal $setting_gaps_outer
-gaps vertical   $setting_gaps_outer
+gaps top        $setting_gaps_outer_top
+gaps bottom     $setting_gaps_outer_bottom
+gaps left       $setting_gaps_outer_left
+gaps right      $setting_gaps_outer_right
 
 smart_gaps $setting_gaps_smart
 
@@ -199,6 +228,10 @@ workspace_auto_back_and_forth $setting_workspace_back_forth
 # layout of new workspaces
 
 workspace_layout $setting_workspace_layout
+
+# split direction of new windows - auto | horizontal | vertical
+
+default_orientation $setting_orientation
 
 # popups of fullscreen windows
 
@@ -498,7 +531,7 @@ bindsym $modifier+Shift+g mode "$mode_gaps"
 
 # gaps on or off on every workspace
 
-bindsym $modifier+Control+g gaps inner all toggle $setting_gaps_inner; gaps outer all toggle $setting_gaps_outer
+bindsym $modifier+Control+g gaps inner all toggle $setting_gaps_inner; gaps top all toggle $setting_gaps_outer_top; gaps bottom all toggle $setting_gaps_outer_bottom; gaps left all toggle $setting_gaps_outer_left; gaps right all toggle $setting_gaps_outer_right
 
 mode "$mode_gaps" {
 	bindsym o      mode "$mode_gaps_outer"

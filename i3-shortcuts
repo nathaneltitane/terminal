@@ -86,7 +86,7 @@ shortcuts='
 [ Scratchpad ]          Search scratchpad windows - show                        @$execute i3-windows --scratchpad
                         Move focused window to scratchpad                       @move scratchpad
 
-[ Window Layout ]       Move floating window                                    Modifier + Mouse
+[ Window Layout ]       Move floating window                                    @floating_modifier
 
                         Toggle [f]ullscreen windows                             @fullscreen toggle
                         Toggle floating [w]indows                               @floating toggle
@@ -128,7 +128,7 @@ shortcuts='
                         Move workspace to [o]utput                              @$execute i3-outputs
 
 [ Gaps ]                Enter [g]aps management mode                            @mode "$mode_gaps"
-                        Toggle [g]aps on every workspace                        @gaps inner all toggle $setting_gaps_inner; gaps outer all toggle $setting_gaps_outer
+                        Toggle [g]aps on every workspace                        @gaps inner all toggle $setting_gaps_inner; gaps top all toggle $setting_gaps_outer_top; gaps bottom all toggle $setting_gaps_outer_bottom; gaps left all toggle $setting_gaps_outer_left; gaps right all toggle $setting_gaps_outer_right
 
 [ Resize Mode ]         Enter tile resi[z]e mode                                @mode "resize"
 
@@ -169,6 +169,11 @@ file_configuration="${directory_configuration}/i3/config"
 pattern_binding='^[[:space:]]*bindsym[[:space:]]+(--release[[:space:]]+)?([^[:space:]]+)[[:space:]]+(.+)$'
 pattern_mode_start='^[[:space:]]*mode[[:space:]].*\{[[:space:]]*$'
 pattern_mode_end='^[[:space:]]*\}[[:space:]]*$'
+pattern_resource='^[[:space:]]*set_from_resource[[:space:]]+([$][^[:space:]]+)[[:space:]]+([^[:space:]]+)[[:space:]]+(.+)$'
+pattern_floating_modifier='^[[:space:]]*floating_modifier[[:space:]]+([^[:space:]]+)'
+pattern_resource_query=$'^([^:]+):\t(.*)$'
+name_command_floating_modifier="floating_modifier"
+key_mouse="Mouse"
 
 # key names shown in words
 
@@ -177,9 +182,16 @@ declare -A map_key_names=(
 	[space]="Space"
 	[minus]="Minus"
 	[grave]="\`"
+	[mod4]="${name_modifier}"
+	[mod1]="Alt"
 )
 
 declare -A map_keys
+
+# resource variables of the configuration, the loaded resource over the configuration fallback
+
+declare -A map_values_variable
+declare -A map_resources_variable
 
 # functions
 
@@ -198,6 +210,7 @@ keys_format () {
 
 	for item_key in "${list_keys[@]}"
 	do
+		item_key="${map_values_variable[${item_key}]:-${item_key}}"
 		text_name="${map_key_names[${item_key}]:-${item_key^}}"
 
 		if [ -n "${text_chord}" ]
@@ -218,7 +231,10 @@ bindings_read () {
 
 	local text_configuration
 	local line_configuration
+	local line_resource
 	local depth_mode=0
+
+	local -A map_variables_resource
 
 	# loaded configuration first then the file
 
@@ -232,7 +248,30 @@ bindings_read () {
 
 	while IFS= read -r line_configuration
 	do
-		if [[ "${line_configuration}" =~ ${pattern_mode_start} ]]
+		if [[ "${line_configuration}" =~ ${pattern_resource} ]]
+		then
+			map_values_variable[${BASH_REMATCH[1]}]="${BASH_REMATCH[3]}"
+			map_variables_resource[${BASH_REMATCH[2]}]="${BASH_REMATCH[1]}"
+		fi
+	done <<< "${text_configuration}"
+
+	while IFS= read -r line_resource
+	do
+		if [[ "${line_resource}" =~ ${pattern_resource_query} ]] &&
+		   [ -n "${map_variables_resource[${BASH_REMATCH[1]}]}" ]
+		then
+			map_values_variable[${map_variables_resource[${BASH_REMATCH[1]}]}]="${BASH_REMATCH[2]}"
+		fi
+	done < <("${name_resources}" -query < /dev/null 2> "${sink}")
+
+	while IFS= read -r line_configuration
+	do
+		if [[ "${line_configuration}" =~ ${pattern_floating_modifier} ]] &&
+		   [ "${depth_mode}" -eq 0 ]
+		then
+			map_keys[${name_command_floating_modifier}]="$(keys_format "${BASH_REMATCH[1]}+${key_mouse}")"
+
+		elif [[ "${line_configuration}" =~ ${pattern_mode_start} ]]
 		then
 			(( depth_mode ++ ))
 

@@ -25,7 +25,7 @@ label_prompt="INPUT${separator}"
 
 list_modes_input=(
 	hidden
-	shown
+	visible
 )
 
 mode_input="${list_modes_input[0]}"
@@ -135,7 +135,7 @@ fi
 # variables
 
 prompt="${label_prompt}"
-mode_input_shown="shown"
+mode_input_visible="visible"
 suffix_label_mode_input=" INPUT"
 name_terminal_prompt="stterm"
 title_window="i3-prompt"
@@ -198,7 +198,7 @@ input_read () {
 		else
 			text_input+="${character}"
 
-			if [ "${mode_input}" = "${mode_input_shown}" ]
+			if [ "${mode_input}" = "${mode_input_visible}" ]
 			then
 				printf '%s' "${character}"
 			else

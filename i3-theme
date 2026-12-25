@@ -56,6 +56,12 @@ name_setting_background_scheme="background_scheme"
 value_background_scheme_on="on"
 background_scheme_default="off"
 
+# window borders in the scheme border colour, off draws them in the window background
+
+name_setting_borders="borders"
+value_borders_on="on"
+borders_default="on"
+
 # opacity of the tiling drag preview, kept by the settings, drawn by the compositor
 
 name_setting_opacity_drag="drag_preview_opacity_percent"
@@ -1041,6 +1047,11 @@ colors_scheme_apply () {
 	do
 		printf -v "color_${item_color}" '%s' "${colors_scheme[${item_color}]}"
 	done
+
+	if [ "$(setting_saved_value_read "${name_setting_borders}" "${borders_default}")" != "${value_borders_on}" ]
+	then
+		color_border="${color_background}"
+	fi
 
 	variant_color_scheme="${colors_scheme[variant]}"
 	name_icons="${names_icons_variant[${variant_color_scheme}]}"

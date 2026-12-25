@@ -36,7 +36,7 @@ list_blocks=(
 	media
 )
 
-# idle timers of the timers block in bar order, each shown or hidden on its own
+# idle timers of the timers block in bar order, each visible or hidden on its own
 
 list_timers=(
 	screensaver
@@ -181,9 +181,9 @@ prompt="${label_prompt}${separator}"
 prefix_function_block="status_"
 suffix_function_block="_build"
 file_blocks_hidden="${directory_state}/status-hidden"
-marker_block_shown="${marker_circle_full}"
+marker_block_visible="${marker_circle_full}"
 marker_block_hidden="${marker_circle_empty}"
-state_block_shown="shown"
+state_block_visible="visible"
 state_block_hidden="hidden"
 format_block_state="%s %s\n"
 format_block_row="%s %s\n"
@@ -228,7 +228,7 @@ name_setting_date="bar_date"
 name_setting_temperature="bar_temperature"
 value_temperature_detailed="detailed"
 name_setting_labels="bar_labels"
-value_labels_shown="shown"
+value_labels_visible="visible"
 
 declare -A formats_time=(
 	[12-hour]="%r"
@@ -2051,7 +2051,7 @@ focus_row_pick () {
 
 			if [ "${item_minutes}" = "${settings_current[${name_setting_focus_timer_duration_minutes}]}" ]
 			then
-				marker_minutes="${marker_block_shown}"
+				marker_minutes="${marker_block_visible}"
 			fi
 
 			printf "${format_row_minutes}" "${marker_minutes}" "${item_minutes}"
@@ -2584,7 +2584,7 @@ block_label_format () {
 
 block_toggle () {
 
-	# use to flip one block between shown and hidden
+	# use to flip one block between visible and hidden
 
 	local name_block="${1}"
 	local item_hidden
@@ -2638,10 +2638,10 @@ block_known_check () {
 
 block_state_set () {
 
-	# use to set one block shown or hidden, a block already in that state is left as it is
+	# use to set one block visible or hidden, a block already in that state is left as it is
 
 	if { [ "${2}" = "${state_block_hidden}" ] && ! block_hidden_check "${1}"; } ||
-	   { [ "${2}" = "${state_block_shown}" ] && block_hidden_check "${1}"; }
+	   { [ "${2}" = "${state_block_visible}" ] && block_hidden_check "${1}"; }
 	then
 		block_toggle "${1}"
 	fi
@@ -2657,7 +2657,7 @@ blocks_list () {
 
 	for item_block in "${list_entries_status[@]}"
 	do
-		state_block="${state_block_shown}"
+		state_block="${state_block_visible}"
 
 		if block_hidden_check "${item_block}"
 		then
@@ -2712,7 +2712,7 @@ settings_bar_read () {
 		state_temperature_detailed=1
 	fi
 
-	if [ "${settings_current[${name_setting_labels}]}" = "${value_labels_shown}" ]
+	if [ "${settings_current[${name_setting_labels}]}" = "${value_labels_visible}" ]
 	then
 		state_labels_shown=1
 	fi
@@ -2783,7 +2783,7 @@ block_menu_show () {
 			{
 				for item_block in "${list_items_menu[@]}"
 				do
-					marker_block="${marker_block_shown}"
+					marker_block="${marker_block_visible}"
 
 					if { [ -z "${name_block_parent}" ] && ! block_shown_check "${item_block}"; } ||
 					   block_hidden_check "${prefix_entry}${item_block}"
@@ -2813,7 +2813,7 @@ block_menu_show () {
 
 		for item_block in "${list_items_menu[@]}"
 		do
-			if { [[ "${selection}" == "${marker_block_shown} "* ]] || [[ "${selection}" == "${marker_block_hidden} "* ]]; } &&
+			if { [[ "${selection}" == "${marker_block_visible} "* ]] || [[ "${selection}" == "${marker_block_hidden} "* ]]; } &&
 			   [ "${selection#* }" = "$(block_label_format "${item_block}")" ]
 			then
 				name_block_selected="${item_block}"
@@ -2851,7 +2851,7 @@ block_menu_show () {
 		if [ -n "${name_block_parent}" ] &&
 		   ! block_hidden_check "${prefix_entry}${name_block_selected}"
 		then
-			block_state_set "${name_block_parent}" "${state_block_shown}"
+			block_state_set "${name_block_parent}" "${state_block_visible}"
 		fi
 	done
 
@@ -2926,10 +2926,10 @@ state_labels_shown=0
 
 if [ "${option}" = "block" ] &&
    { ! block_known_check "${name_block_requested}" ||
-     { [ "${state_block_requested}" != "${state_block_shown}" ] && [ "${state_block_requested}" != "${state_block_hidden}" ]; }; }
+     { [ "${state_block_requested}" != "${state_block_visible}" ] && [ "${state_block_requested}" != "${state_block_hidden}" ]; }; }
 then
 	echo
-	printf "${format_usage_block}" "${script}" "${list_entries_status[*]}" "${state_block_shown}" "${state_block_hidden}"
+	printf "${format_usage_block}" "${script}" "${list_entries_status[*]}" "${state_block_visible}" "${state_block_hidden}"
 	echo
 	echo -e "Unknown block or state: '${name_block_requested} ${state_block_requested}':"
 	echo -e "Type './${script} -h' for help and usage information."
