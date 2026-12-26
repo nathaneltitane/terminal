@@ -346,14 +346,14 @@ bindsym Print                $execute i3-screenshot
 bindsym $modifier+Print      $execute i3-screenshot --window
 bindsym --release Shift+Print $execute i3-screenshot --area
 
-# [c]lipboard history
+# clipboard history
 
-bindsym $modifier+Shift+c $execute i3-clipboard
+bindsym $modifier+Control+v $execute i3-clipboard
 
 # colour picker - pick on key release so the click selects, picked colours menu
 
-bindsym --release $modifier+Shift+k $execute i3-picker
-bindsym $modifier+Control+k $execute i3-picker --menu
+bindsym --release $modifier+Shift+c $execute i3-picker
+bindsym $modifier+Control+c $execute i3-picker --menu
 
 # web br[o]wser
 

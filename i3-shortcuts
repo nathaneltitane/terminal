@@ -54,10 +54,10 @@ shortcuts='
                         Capture focused window                                  @$execute i3-screenshot --window
                         Capture selected area                                   @$execute i3-screenshot --area
 
-[ Clipboard ]           Open [c]lipboard history                                @$execute i3-clipboard
+[ Clipboard ]           Open clipboard history                                  @$execute i3-clipboard
 
-[ Picker ]              Pic[k] a colour on screen                               @$execute i3-picker
-                        Open pic[k]ed colours                                   @$execute i3-picker --menu
+[ Picker ]              Pi[c]k a colour on screen                               @$execute i3-picker
+                        Open pi[c]ked colours                                   @$execute i3-picker --menu
 
 [ Browser ]             Open web br[o]wser                                      @$execute $browser
                         Open [s]urf address menu                                @$execute i3-surf
