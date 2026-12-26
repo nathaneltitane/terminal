@@ -723,7 +723,7 @@ audio_combine_watch_stop () {
 		pkill -P "${id_process_watch}" 2> "${sink}"
 		kill "${id_process_watch}" 2> "${sink}"
 
-		gio trash --force -- "${file_id_process_watch}"
+		rm --force "${file_id_process_watch}"
 	fi
 }
 
