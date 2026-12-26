@@ -1576,20 +1576,33 @@ options_title_set () {
 
 }
 
+menu_arguments_build () {
+
+	# use to set list_arguments_menu to the dmenu arguments of menu_show, the given arguments follow the appearance
+
+	list_arguments_menu=(
+		-i
+		-l "${lines}"
+		-p "${prompt}"
+		-fn "${font}"
+		-nb "${color_background}"
+		-nf "${color_foreground}"
+		-sb "${color_selected_background}"
+		-sf "${color_selected_foreground}"
+		"${@}"
+	)
+
+}
+
 menu_show () {
 
 	# use to show a menu from standard input
 
-	dmenu									\
-		-i									\
-		-l "${lines}"						\
-		-p "${prompt}"						\
-		-fn "${font}"						\
-		-nb "${color_background}"			\
-		-nf "${color_foreground}"			\
-		-sb "${color_selected_background}"	\
-		-sf "${color_selected_foreground}"	\
-		"${@}"
+	local -a list_arguments_menu
+
+	menu_arguments_build "${@}"
+
+	dmenu "${list_arguments_menu[@]}"
 
 }
 

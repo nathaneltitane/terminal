@@ -2,19 +2,12 @@
 
 script=$(basename -- "${BASH_SOURCE[0]}")
 
-# shared theme
-
 directory_script="$(dirname -- "${BASH_SOURCE[0]}")"
 file_theme="${directory_script}/i3-theme"
 
-if [ -f "${file_theme}" ]
-then
-	source "${file_theme}"
-fi
-
 # version
 
-version="2026-12-24"
+version="2026-12-26"
 
 # defaults
 
@@ -43,25 +36,7 @@ do
 		;;
 
 		-h|--help)
-			echo
-			echo -e "Usage: ./${script} -a | -c | -f <type> | -h"
-			echo
-			echo -e "Options:"
-			echo
-			echo -e "Note:                 Without an option, applications are listed."
-			echo
-			echo -e "-a, --applications    Launch installed [a]pplications."
-			echo
-			echo -e "-c, --commands        Run [c]ommands found in the path."
-			echo
-			echo -e "-f, --filter <type>   [F]ilter a launcher list (internal)."
-			echo
-			echo -e "-h, --help            Show [h]elp and usage information."
-			echo
-			echo -e "'${script}'           [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
-			echo
-
-			exit
+			option="help"
 		;;
 
 		"")
@@ -89,12 +64,88 @@ do
 
 done
 
+# early menu
+
+# dmenu takes the keyboard before the theme loads, with the menu arguments the last launch of the same type saved
+# the list reaches it through a channel, a changed appearance replaces it with the menu of the current one
+
+directory_runtime="${XDG_RUNTIME_DIR:-/tmp}"
+name_user="${USER}"
+name_arguments_kept="i3-launch-arguments"
+name_channel_menu="i3-launch-menu"
+name_channel_pick="i3-launch-pick"
+mode_channel="600"
+type_applications="applications"
+type_commands="commands"
+type_menu_early=""
+
+if [ "${option}" = "${type_applications}" ] || [ "${option}" = "${type_commands}" ]
+then
+	type_menu_early="${option}"
+fi
+
+path_arguments_kept="${directory_runtime}/${name_arguments_kept}-${type_menu_early}-${name_user}"
+path_channel_menu="${directory_runtime}/${name_channel_menu}-${name_user}"
+path_channel_pick="${directory_runtime}/${name_channel_pick}-${name_user}"
+
+list_arguments_early=()
+id_menu_early=""
+
+if [ -n "${type_menu_early}" ] && [ -f "${path_arguments_kept}" ]
+then
+	mapfile -d '' -t list_arguments_early < "${path_arguments_kept}"
+
+	for path_channel in "${path_channel_menu}" "${path_channel_pick}"
+	do
+		if [ ! -p "${path_channel}" ]
+		then
+			mkfifo --mode="${mode_channel}" "${path_channel}"
+		fi
+	done
+
+	# each channel opens in its own process, the menu starts without waiting for the list or the reader
+
+	(
+		cat "${path_channel_menu}" | dmenu "${list_arguments_early[@]}" | cat > "${path_channel_pick}"
+	) &
+
+	id_menu_early=$!
+fi
+
+# shared theme
+
+if [ -f "${file_theme}" ]
+then
+	source "${file_theme}"
+fi
+
+if [ "${option}" = "help" ]
+then
+	echo
+	echo -e "Usage: ./${script} -a | -c | -f <type> | -h"
+	echo
+	echo -e "Options:"
+	echo
+	echo -e "Note:                 Without an option, applications are listed."
+	echo
+	echo -e "-a, --applications    Launch installed [a]pplications."
+	echo
+	echo -e "-c, --commands        Run [c]ommands found in the path."
+	echo
+	echo -e "-f, --filter <type>   [F]ilter a launcher list (internal)."
+	echo
+	echo -e "-h, --help            Show [h]elp and usage information."
+	echo
+	echo -e "'${script}'           [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
+	echo
+
+	exit
+fi
+
 # variables
 
 name_prompt_applications="LAUNCH"
 name_prompt_commands="LOOKUP"
-type_applications="applications"
-type_commands="commands"
 path_script="${directory_script}/${script}"
 format_line='%s\n'
 option_menu_bottom="-b"
@@ -102,7 +153,6 @@ name_channel_entries="i3-launch-entries"
 name_channel_selection="i3-launch-selection"
 name_entries_kept="i3-launch-entries-kept"
 seconds_channel_timeout=10
-mode_channel="600"
 signal_existence=0
 status_menu_cancel=3
 
@@ -122,11 +172,47 @@ script_channel_release=': > "${1}"'
 
 option_menu_grab="-f"
 
+# saved arguments are written beside the file and moved over it
+
+extension_temporary="partial"
+
+# saved arguments end with a null byte each, read back with mapfile -d ''
+
+format_argument_kept='%s\0'
+
 # launcher bar keeps a single row
 
 lines=0
 
 # functions
+
+menu_early_stop () {
+
+	# use to stop the early menu and its channel processes
+
+	if [ -n "${id_menu_early}" ]
+	then
+		pkill -P "${id_menu_early}" 2> "${sink}"
+		kill "${id_menu_early}" 2> "${sink}"
+	fi
+
+}
+
+menu_arguments_keep () {
+
+	# use to save the current menu arguments for the early menu of the next launch of this type, replaced whole
+
+	local path_arguments_temporary="${path_arguments_kept}.${extension_temporary}"
+
+	if [ -z "${type_menu_early}" ]
+	then
+		return
+	fi
+
+	printf "${format_argument_kept}" "${list_arguments_menu[@]}" > "${path_arguments_temporary}" &&
+		mv -f "${path_arguments_temporary}" "${path_arguments_kept}"
+
+}
 
 list_filter () {
 
@@ -158,13 +244,33 @@ list_filter () {
 
 	tab_entry_add
 
-	selection="$(
+	menu_arguments_build "${option_menu_bottom}" "${option_menu_grab}"
+
+	# the early menu takes the list while it runs with the current arguments, otherwise it stops and the menu opens now
+
+	if [ -n "${id_menu_early}" ] && kill -n "${signal_existence}" "${id_menu_early}" 2> "${sink}" &&
+	   [ "$(printf "${format_line}" "${list_arguments_early[@]}")" = "$(printf "${format_line}" "${list_arguments_menu[@]}")" ]
+	then
 		{
 			tee "${path_entries_kept}"
 
 			options_show "${list_options[@]}"
-		} | menu_show "${option_menu_bottom}" "${option_menu_grab}"
-	)"
+		} > "${path_channel_menu}"
+
+		selection="$(cat "${path_channel_pick}")"
+	else
+		menu_early_stop
+
+		menu_arguments_keep
+
+		selection="$(
+			{
+				tee "${path_entries_kept}"
+
+				options_show "${list_options[@]}"
+			} | menu_show "${option_menu_bottom}" "${option_menu_grab}"
+		)"
+	fi
 
 	if [ "${selection}" = "${label_tab}" ]
 	then
