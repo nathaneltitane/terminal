@@ -46,29 +46,39 @@ list_applications_screensaver=(
 	studworx
 	xscreensaver
 	feh
+	cryptograph
 )
 
 # options of each application, each one setting screensaver_<application>_<option> of i3-settings, shown there under the application while it is picked
 # an option is the array, or the function printing the same lines, axis_<application>_<option> of "choice<tab>parameter<tab>parameter", its first choice the default
 # an option with a range also takes a typed number in it, the parameters then from its format, an empty maximum leaves it open
-# the label of an option is its name with spaces
+# the label of an option is its label in labels_option, else its name with spaces
 
 declare -A options_application=(
 	[studworx]="rotation screens turn_seconds frame_rate"
 	[xscreensaver]="effect"
 	[feh]="scaling order direction slide_seconds"
+	[cryptograph]="characters characters_per_second font font_size color"
+)
+
+declare -A labels_option=(
+	[cryptograph_characters_per_second]="speed"
 )
 
 declare -A formats_option=(
 	[studworx_turn_seconds]=$'--turntable-turn-time\t%s'
 	[studworx_frame_rate]=$'--turntable-frame-rate\t%s'
 	[feh_slide_seconds]=$'--slideshow-delay\t%s'
+	[cryptograph_characters_per_second]=$'--speed\t%s'
+	[cryptograph_font_size]=$'--size\t%s'
 )
 
 declare -A ranges_option=(
 	[studworx_turn_seconds]="5 600"
 	[studworx_frame_rate]="5 120"
 	[feh_slide_seconds]="1 "
+	[cryptograph_characters_per_second]="1 1000"
+	[cryptograph_font_size]="10 "
 )
 
 axis_studworx_rotation=(
@@ -111,6 +121,24 @@ axis_feh_direction=(
 
 axis_feh_slide_seconds=( 30 5 10 15 20 45 60 120 300 )
 
+axis_cryptograph_characters=(
+	$'base64\t--characters\tbase64'
+	$'hexadecimal\t--characters\thexadecimal'
+	$'all\t--characters\tall'
+	$'letters\t--characters\tletters'
+	$'digits\t--characters\tdigits'
+	$'symbols\t--characters\tsymbols'
+)
+
+axis_cryptograph_characters_per_second=( 30 10 20 60 120 )
+
+axis_cryptograph_font_size=( 50 10 20 30 40 60 70 80 90 100 )
+
+axis_cryptograph_color=(
+	$'scheme\t--color\tscheme'
+	$'highlight\t--color\thighlight'
+)
+
 # options left out on purpose
 # studworx folder, order, change and models options play a folder, this script picks one model not shown before each run
 # xscreensaver effect parameters, the effects run with their own defaults
@@ -130,6 +158,329 @@ list_parameters_feh=(
 	--hide-pointer
 	--recursive
 )
+
+# cryptograph, a window over every monitor generating a key in reading order between begin and end lines, each row scrambling until its characters settle, a new key once full
+# each character is drawn once in the font and colours into an equal cell of a strip, kept per key, that the window copies from
+
+list_programs_cryptograph=(
+	python3
+	convert
+	fc-match
+	xrandr
+)
+characters_cryptograph_hexadecimal="0123456789abcdef"
+characters_cryptograph_base64="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+characters_cryptograph_letters="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz"
+characters_cryptograph_digits="0123456789"
+characters_cryptograph_symbols='!"#$%&'"'"'()*+,-./:;<=>?@[\]^_`{|}~'
+
+declare -A characters_cryptograph=(
+	[hexadecimal]="${characters_cryptograph_hexadecimal}"
+	[base64]="${characters_cryptograph_base64}"
+	[all]="${characters_cryptograph_letters}${characters_cryptograph_digits}${characters_cryptograph_symbols}"
+	[letters]="${characters_cryptograph_letters}"
+	[digits]="${characters_cryptograph_digits}"
+	[symbols]="${characters_cryptograph_symbols}"
+)
+
+name_program_python="python3"
+command_image="convert"
+command_font="fc-match"
+command_display="xrandr"
+argument_monitors_display="--listmonitors"
+argument_screen_display="--current"
+pattern_monitor_display="([0-9]+)/[0-9]+x([0-9]+)/[0-9]+\+([0-9]+)\+([0-9]+)"
+pattern_screen_display="current ([0-9]+) x ([0-9]+)"
+format_font_file="%{file}"
+format_font_style="%s:style=%s"
+format_size_image="%w %h"
+format_image_raw="BGRA"
+format_path_image='%s:%s'
+depth_image_raw=8
+character_cell_measure="M"
+# a space has no label, its cell is the plain fill
+character_space=" "
+prefix_canvas_fill="xc:"
+format_geometry_cell="%sx%s"
+# option parameters come as name and value
+count_fields_parameter=2
+directory_cells_cryptograph="${directory_runtime}"
+prefix_cells_cryptograph="i3-screensaver-cryptograph"
+extension_cells_cryptograph=".bgra"
+parameter_characters="--characters"
+parameter_speed="--speed"
+parameter_font="--font"
+parameter_size="--size"
+parameter_color="--color"
+text_begin_cryptograph="-----BEGIN PRIVATE KEY-----"
+text_end_cryptograph="-----END PRIVATE KEY-----"
+# end line kept for the unlock symbol duration of the lock
+name_setting_duration_unlock="unlock_symbol_duration_milliseconds"
+command_trash="gio"
+list_arguments_trash=(
+	trash
+	--force
+)
+
+# text colour of each color choice, the scheme text or the highlight, the fill follows the background either way
+
+declare -A colors_text_cryptograph=(
+	[scheme]="${color_foreground}"
+	[highlight]="${color_selected_background}"
+)
+
+# label text escapes of the image program, its percent and backslash sequences
+
+declare -A escapes_label=(
+	['\']='\\'
+	['%']='%%'
+)
+
+# cryptograph window program, run by python with the cells file, screen and cell sizes, speed, background colour, window class, the characters of the cells, the count of key characters first among them,
+# the begin and end lines, the end line duration and the monitors as width height x y
+
+program_window_cryptograph='
+import ctypes
+import random
+import signal
+import sys
+import time
+
+library_x = ctypes.CDLL("libX11.so.6")
+
+mask_back_pixel = 1 << 1
+mask_backing_store = 1 << 6
+mask_override_redirect = 1 << 9
+mask_cursor = 1 << 14
+store_backing_always = 2
+class_input_output = 1
+format_image_z = 2
+size_pad_bits = 32
+depth_cursor = 1
+size_cursor_pixels = 1
+count_bytes_pixel = 4
+base_color = 16
+count_fields_monitor = 4
+seconds_idle = 0.01
+frames_per_second = 30
+seconds_hold = 3
+milliseconds_second = 1000
+# begin and end line rows around the key
+count_rows_frame = 2
+# key rows start after the begin line
+offset_row_key = 1
+divisor_centre = 2
+count_rows_minimum = count_rows_frame + 1
+duration_end_default_milliseconds = 0
+signals_interruption = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)
+
+class AttributesSet(ctypes.Structure):
+	_fields_ = [
+		("background_pixmap", ctypes.c_ulong),
+		("background_pixel", ctypes.c_ulong),
+		("border_pixmap", ctypes.c_ulong),
+		("border_pixel", ctypes.c_ulong),
+		("bit_gravity", ctypes.c_int),
+		("win_gravity", ctypes.c_int),
+		("backing_store", ctypes.c_int),
+		("backing_planes", ctypes.c_ulong),
+		("backing_pixel", ctypes.c_ulong),
+		("save_under", ctypes.c_int),
+		("event_mask", ctypes.c_long),
+		("do_not_propagate_mask", ctypes.c_long),
+		("override_redirect", ctypes.c_int),
+		("colormap", ctypes.c_ulong),
+		("cursor", ctypes.c_ulong),
+	]
+
+class ColorX(ctypes.Structure):
+	_fields_ = [
+		("pixel", ctypes.c_ulong),
+		("red", ctypes.c_ushort),
+		("green", ctypes.c_ushort),
+		("blue", ctypes.c_ushort),
+		("flags", ctypes.c_char),
+		("pad", ctypes.c_char),
+	]
+
+class HintClass(ctypes.Structure):
+	_fields_ = [
+		("res_name", ctypes.c_char_p),
+		("res_class", ctypes.c_char_p),
+	]
+
+library_x.XOpenDisplay.restype = ctypes.c_void_p
+library_x.XOpenDisplay.argtypes = [ctypes.c_char_p]
+library_x.XDefaultScreen.argtypes = [ctypes.c_void_p]
+library_x.XDefaultRootWindow.restype = ctypes.c_ulong
+library_x.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
+library_x.XDefaultVisual.restype = ctypes.c_void_p
+library_x.XDefaultVisual.argtypes = [ctypes.c_void_p, ctypes.c_int]
+library_x.XDefaultDepth.argtypes = [ctypes.c_void_p, ctypes.c_int]
+library_x.XCreatePixmap.restype = ctypes.c_ulong
+library_x.XCreatePixmap.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_uint, ctypes.c_uint, ctypes.c_uint]
+library_x.XCreatePixmapCursor.restype = ctypes.c_ulong
+library_x.XCreatePixmapCursor.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_ulong, ctypes.POINTER(ColorX), ctypes.POINTER(ColorX), ctypes.c_uint, ctypes.c_uint]
+library_x.XCreateGC.restype = ctypes.c_void_p
+library_x.XCreateGC.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_void_p]
+library_x.XSetForeground.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_ulong]
+library_x.XFillRectangle.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_uint, ctypes.c_uint]
+library_x.XCreateImage.restype = ctypes.c_void_p
+library_x.XCreateImage.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint, ctypes.c_int, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint, ctypes.c_uint, ctypes.c_int, ctypes.c_int]
+library_x.XPutImage.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_uint, ctypes.c_uint]
+library_x.XCreateWindow.restype = ctypes.c_ulong
+library_x.XCreateWindow.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_int, ctypes.c_uint, ctypes.c_uint, ctypes.c_uint, ctypes.c_int, ctypes.c_uint, ctypes.c_void_p, ctypes.c_ulong, ctypes.POINTER(AttributesSet)]
+library_x.XSetClassHint.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.POINTER(HintClass)]
+library_x.XMapRaised.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+library_x.XFlush.argtypes = [ctypes.c_void_p]
+library_x.XSync.argtypes = [ctypes.c_void_p, ctypes.c_int]
+
+path_cells = sys.argv[1]
+width_screen = int(sys.argv[2])
+height_screen = int(sys.argv[3])
+width_cell = int(sys.argv[4])
+height_cell = int(sys.argv[5])
+characters_per_second = int(sys.argv[6])
+pixel_background = int(sys.argv[7].lstrip("#"), base_color)
+name_class_window = sys.argv[8].encode()
+characters_cells = sys.argv[9]
+count_characters_key = int(sys.argv[10])
+text_begin = sys.argv[11]
+text_end = sys.argv[12]
+duration_end_milliseconds = int(sys.argv[13] or duration_end_default_milliseconds)
+values_monitors = [int(value_monitor) for value_monitor in sys.argv[14:]]
+indexes_character = {character_cell: index_cell for index_cell, character_cell in enumerate(characters_cells)}
+
+pixels_cells = open(path_cells, "rb").read()
+count_cells = len(pixels_cells) // (width_cell * height_cell * count_bytes_pixel)
+
+if count_cells != len(characters_cells) or not count_characters_key:
+	sys.exit(1)
+
+display = library_x.XOpenDisplay(None)
+
+if not display:
+	sys.exit(1)
+
+number_screen = library_x.XDefaultScreen(display)
+window_root = library_x.XDefaultRootWindow(display)
+depth_screen = library_x.XDefaultDepth(display, number_screen)
+
+buffer_cells = ctypes.create_string_buffer(pixels_cells, len(pixels_cells))
+image_cells = library_x.XCreateImage(display, library_x.XDefaultVisual(display, number_screen), depth_screen, format_image_z, 0, buffer_cells, width_cell * count_cells, height_cell, size_pad_bits, 0)
+
+# empty cursor, the pointer stays hidden over the window
+
+pixmap_cursor = library_x.XCreatePixmap(display, window_root, size_cursor_pixels, size_cursor_pixels, depth_cursor)
+color_cursor = ColorX()
+cursor_empty = library_x.XCreatePixmapCursor(display, pixmap_cursor, pixmap_cursor, ctypes.byref(color_cursor), ctypes.byref(color_cursor), 0, 0)
+
+# override redirect like the lock windows, out of the window manager, over every monitor
+
+attributes_set = AttributesSet()
+attributes_set.background_pixel = pixel_background
+attributes_set.backing_store = store_backing_always
+attributes_set.override_redirect = 1
+attributes_set.cursor = cursor_empty
+window_cryptograph = library_x.XCreateWindow(display, window_root, 0, 0, width_screen, height_screen, 0, depth_screen, class_input_output, None, mask_back_pixel | mask_backing_store | mask_override_redirect | mask_cursor, ctypes.byref(attributes_set))
+hint_class = HintClass(name_class_window, name_class_window)
+library_x.XSetClassHint(display, window_cryptograph, ctypes.byref(hint_class))
+context_cryptograph = library_x.XCreateGC(display, window_cryptograph, 0, None)
+library_x.XMapRaised(display, window_cryptograph)
+
+# a grid of whole cells centred on each monitor, the begin line on its first row, the key rows after it and the end line after the key
+
+class GridMonitor:
+	def __init__(self, x, y, columns, rows):
+		self.x = x
+		self.y = y
+		self.columns = columns
+		self.rows = rows
+		self.cells_key = columns * (rows - count_rows_frame)
+		self.seconds_start = 0
+		self.ended = False
+
+grids_monitor = []
+
+for index_monitor in range(0, len(values_monitors) - count_fields_monitor + 1, count_fields_monitor):
+	width_monitor, height_monitor, x_monitor, y_monitor = values_monitors[index_monitor:index_monitor + count_fields_monitor]
+	count_columns = max(1, width_monitor // width_cell)
+	count_rows = max(count_rows_minimum, height_monitor // height_cell)
+	grids_monitor.append(GridMonitor(x_monitor + (width_monitor - count_columns * width_cell) // divisor_centre, y_monitor + (height_monitor - count_rows * height_cell) // divisor_centre, count_columns, count_rows))
+
+def cell_draw(grid_monitor, index_row, index_column, index_strip):
+	library_x.XPutImage(display, window_cryptograph, context_cryptograph, image_cells, index_strip * width_cell, 0, grid_monitor.x + index_column * width_cell, grid_monitor.y + index_row * height_cell, width_cell, height_cell)
+
+def cells_clear(grid_monitor, index_row, index_column, count_rows_cleared, count_columns_cleared):
+	library_x.XSetForeground(display, context_cryptograph, pixel_background)
+	library_x.XFillRectangle(display, window_cryptograph, context_cryptograph, grid_monitor.x + index_column * width_cell, grid_monitor.y + index_row * height_cell, count_columns_cleared * width_cell, count_rows_cleared * height_cell)
+
+def line_draw(grid_monitor, index_row, text_line):
+	for index_column, character_line in enumerate(text_line[:grid_monitor.columns]):
+		cell_draw(grid_monitor, index_row, index_column, indexes_character[character_line])
+
+def key_start(grid_monitor, seconds_now):
+	cells_clear(grid_monitor, 0, 0, grid_monitor.rows, grid_monitor.columns)
+	line_draw(grid_monitor, 0, text_begin)
+	grid_monitor.seconds_start = seconds_now
+	grid_monitor.ended = False
+
+def key_settled_count(grid_monitor, seconds_now):
+	return min(grid_monitor.cells_key, int((seconds_now - grid_monitor.seconds_start) * characters_per_second))
+
+# the settled characters grow with the elapsed time, the rest of their row scrambles each frame until settled
+# a full key gets its end line and holds, then the next key starts
+
+def key_frame_draw(grid_monitor, seconds_now):
+	count_settled = key_settled_count(grid_monitor, seconds_now)
+	if count_settled == grid_monitor.cells_key:
+		if not grid_monitor.ended:
+			line_draw(grid_monitor, grid_monitor.rows - 1, text_end)
+			grid_monitor.ended = True
+		if seconds_now - grid_monitor.seconds_start >= grid_monitor.cells_key / characters_per_second + seconds_hold:
+			key_start(grid_monitor, seconds_now)
+		return
+	index_row_key, index_column_settled = divmod(count_settled, grid_monitor.columns)
+	for index_column in range(index_column_settled, grid_monitor.columns):
+		cell_draw(grid_monitor, index_row_key + offset_row_key, index_column, random.randrange(count_characters_key))
+
+# an interruption cuts the key at its settled characters, the end line follows on the next row and stays for the unlock symbol duration
+
+def key_interrupt(grid_monitor, seconds_now):
+	if grid_monitor.ended:
+		return
+	index_row_key, index_column_settled = divmod(key_settled_count(grid_monitor, seconds_now), grid_monitor.columns)
+	cells_clear(grid_monitor, index_row_key + offset_row_key, index_column_settled, 1, grid_monitor.columns - index_column_settled)
+	line_draw(grid_monitor, index_row_key + offset_row_key + 1, text_end)
+
+class InterruptionReceived(Exception):
+	pass
+
+def interruption_raise(number_signal, frame_current):
+	raise InterruptionReceived()
+
+for number_signal in signals_interruption:
+	signal.signal(number_signal, interruption_raise)
+
+try:
+	seconds_frame = time.monotonic()
+	for grid_monitor in grids_monitor:
+		key_start(grid_monitor, seconds_frame)
+	while True:
+		seconds_frame = time.monotonic()
+		for grid_monitor in grids_monitor:
+			key_frame_draw(grid_monitor, seconds_frame)
+		library_x.XFlush(display)
+		time.sleep(max(seconds_idle, 1 / frames_per_second - (time.monotonic() - seconds_frame)))
+except InterruptionReceived:
+	for number_signal in signals_interruption:
+		signal.signal(number_signal, signal.SIG_IGN)
+	seconds_frame = time.monotonic()
+	for grid_monitor in grids_monitor:
+		key_interrupt(grid_monitor, seconds_frame)
+	library_x.XSync(display, 0)
+	time.sleep(duration_end_milliseconds / milliseconds_second)
+'
 
 # folders searched after the path, games install outside it
 
@@ -217,6 +568,7 @@ do
 			echo -e "                  Applications: ${list_applications_screensaver[*]}"
 			echo -e "                  studworx shows every model of ${directory_models} once before repeating."
 			echo -e "                  xscreensaver shows the picked or a random effect, feh the pictures folder."
+			echo -e "                  cryptograph generates keys over every monitor, closing on its end line."
 			echo
 			echo -e "-s, --start       [S]tart the screensaver."
 			echo
@@ -409,7 +761,7 @@ options_list () {
 				read -r minimum_option maximum_option <<< "${ranges_option[${key_option}]}"
 			fi
 
-			printf "${format_line}" "${prefix_setting_option}${key_option}${separator_field}${name_application}${separator_field}${name_option//${separator_setting}/${separator_label}}${separator_field}${minimum_option}${separator_field}${maximum_option}${text_choices}"
+			printf "${format_line}" "${prefix_setting_option}${key_option}${separator_field}${name_application}${separator_field}${labels_option[${key_option}]:-${name_option//${separator_setting}/${separator_label}}}${separator_field}${minimum_option}${separator_field}${maximum_option}${text_choices}"
 		done
 	done
 
@@ -706,6 +1058,248 @@ screensaver_feh_command () {
 		"${list_parameters_feh[@]}"
 		"${@}"
 		"$(directory_pictures_find)"
+	)
+
+}
+
+screensaver_cryptograph_available () {
+
+	# use to succeed when every program the cryptograph window needs is installed
+
+	local name_program
+
+	for name_program in "${list_programs_cryptograph[@]}"
+	do
+		if ! command -v "${name_program}" > "${sink}"
+		then
+			return 1
+		fi
+	done
+
+}
+
+axis_cryptograph_font () {
+
+	# use to print the appearance font first without parameters so it follows that setting, then every other installed monospace family as "family<tab>parameter<tab>family"
+
+	local name_family
+
+	printf "${format_line}" "${name_font}"
+
+	while IFS= read -r name_family
+	do
+		if [ "${name_family,,}" = "${name_font,,}" ]
+		then
+			continue
+		fi
+
+		printf "${format_line}" "${name_family}${separator_field}${parameter_font}${separator_field}${name_family}"
+	done < <(fonts_monospace_find)
+
+}
+
+cryptograph_cells_create () {
+
+	# use to print "path<tab>width<tab>height" of the strip of cells, each character of the second argument in the font file of the first at the size of the third
+	# drawn in the foreground of the fourth on the background of the fifth, the strip kept per key and made again only when one of them changes
+
+	local file_font="${1}"
+	local text_characters="${2}"
+	local size_pixels="${3}"
+	local color_text="${4}"
+	local color_fill="${5}"
+	local character_cell
+	local index_character
+	local key_cells
+	local path_cells
+	local path_cells_temporary
+	local path_image_raw
+	local width_cell
+	local height_cell
+	local geometry_cell
+	local list_labels=()
+
+	read -r width_cell height_cell < <("${command_image}" -font "${file_font}" -pointsize "${size_pixels}" label:"${character_cell_measure}" -format "${format_size_image}" info: 2> "${sink}")
+
+	if [[ ! "${width_cell}" =~ ${pattern_number_whole} ]] ||
+	   [[ ! "${height_cell}" =~ ${pattern_number_whole} ]]
+	then
+		return 1
+	fi
+
+	printf -v geometry_cell "${format_geometry_cell}" "${width_cell}" "${height_cell}"
+
+	for (( index_character = 0; index_character < ${#text_characters}; index_character++ ))
+	do
+		character_cell="${text_characters:index_character:1}"
+
+		if [ "${character_cell}" = "${character_space}" ]
+		then
+			list_labels+=(
+				"("
+					-size "${geometry_cell}"
+					"${prefix_canvas_fill}${color_fill}"
+				")"
+			)
+
+			continue
+		fi
+
+		list_labels+=(
+			"("
+				label:"${escapes_label[${character_cell}]:-${character_cell}}"
+				-extent "${geometry_cell}"
+			")"
+		)
+	done
+
+	key_cells="$(printf "${format_text}" "${file_font} ${text_characters} ${size_pixels} ${color_text} ${color_fill}" | md5sum)"
+	path_cells="${directory_cells_cryptograph}/${prefix_cells_cryptograph}-${key_cells%% *}${extension_cells_cryptograph}"
+
+	if [ ! -s "${path_cells}" ]
+	then
+		path_cells_temporary="${path_cells%"${extension_cells_cryptograph}"}.${BASHPID}${extension_cells_cryptograph}"
+
+		printf -v path_image_raw "${format_path_image}" "${format_image_raw}" "${path_cells_temporary}"
+
+		if ! "${command_image}"						\
+			-background "${color_fill}"				\
+			-fill "${color_text}"					\
+			-font "${file_font}"					\
+			-pointsize "${size_pixels}"				\
+			"${list_labels[@]}"						\
+			+append									\
+			-depth "${depth_image_raw}"				\
+			"${path_image_raw}" 2> "${sink}"
+		then
+			"${command_trash}" "${list_arguments_trash[@]}" "${path_cells_temporary}" 2> "${sink}"
+
+			return 1
+		fi
+
+		mv -f -- "${path_cells_temporary}" "${path_cells}"
+	fi
+
+	printf "${format_line}" "${path_cells}${separator_field}${width_cell}${separator_field}${height_cell}"
+
+}
+
+screensaver_cryptograph_command () {
+
+	# use to fill list_command_screensaver with the cryptograph window from the option parameters, the appearance font without a font of its own
+
+	local -A parameters_cryptograph=()
+	local text_characters
+	local pattern_font
+	local file_font
+	local color_text
+	local color_fill
+	local path_cells
+	local width_cell
+	local height_cell
+	local characters_cells
+	local character_frame
+	local index_character
+	local text_frame="${text_begin_cryptograph}${text_end_cryptograph}"
+	local text_screen
+	local line_monitor
+	local width_screen
+	local height_screen
+	local list_monitors=()
+
+	while (( $# >= count_fields_parameter ))
+	do
+		parameters_cryptograph[${1}]="${2}"
+
+		shift "${count_fields_parameter}"
+	done
+
+	text_characters="${characters_cryptograph[${parameters_cryptograph[${parameter_characters}]}]:-${characters_cryptograph[base64]}}"
+
+	pattern_font="${parameters_cryptograph[${parameter_font}]}"
+
+	if [ -z "${pattern_font}" ]
+	then
+		pattern_font="${name_font}"
+
+		if [ -n "${style_font}" ]
+		then
+			printf -v pattern_font "${format_font_style}" "${name_font}" "${style_font}"
+		fi
+	fi
+
+	file_font="$("${command_font}" -f "${format_font_file}" "${pattern_font}" 2> "${sink}")"
+
+	if [ ! -f "${file_font}" ]
+	then
+		return 1
+	fi
+
+	color_text="${colors_text_cryptograph[${parameters_cryptograph[${parameter_color}]}]:-${color_foreground}}"
+	color_fill="$(background_fill_color_find)"
+
+	# the key characters first, then each other character of the begin and end lines once
+
+	characters_cells="${text_characters}"
+
+	for (( index_character = 0; index_character < ${#text_frame}; index_character++ ))
+	do
+		character_frame="${text_frame:index_character:1}"
+
+		if [[ "${characters_cells}" != *"${character_frame}"* ]]
+		then
+			characters_cells+="${character_frame}"
+		fi
+	done
+
+	IFS="${separator_field}" read -r path_cells width_cell height_cell < <(cryptograph_cells_create "${file_font}" "${characters_cells}" "${parameters_cryptograph[${parameter_size}]}" "${color_text}" "${color_fill}")
+
+	if [ ! -s "${path_cells}" ]
+	then
+		return 1
+	fi
+
+	text_screen="$("${command_display}" "${argument_screen_display}" 2> "${sink}")"
+
+	if [[ ! "${text_screen}" =~ ${pattern_screen_display} ]]
+	then
+		return 1
+	fi
+
+	width_screen="${BASH_REMATCH[1]}"
+	height_screen="${BASH_REMATCH[2]}"
+
+	while read -r line_monitor
+	do
+		if [[ "${line_monitor}" =~ ${pattern_monitor_display} ]]
+		then
+			list_monitors+=( "${BASH_REMATCH[@]:1:4}" )
+		fi
+	done < <("${command_display}" "${argument_monitors_display}" 2> "${sink}")
+
+	if (( ! ${#list_monitors[@]} ))
+	then
+		list_monitors=( "${width_screen}" "${height_screen}" 0 0 )
+	fi
+
+	list_command_screensaver=(
+		"${name_program_python}"
+		-I
+		-c "${program_window_cryptograph}"
+		"${path_cells}"
+		"${width_screen}"
+		"${height_screen}"
+		"${width_cell}"
+		"${height_cell}"
+		"${parameters_cryptograph[${parameter_speed}]}"
+		"${color_fill}"
+		"${name_window_screensaver}"
+		"${characters_cells}"
+		"${#text_characters}"
+		"${text_begin_cryptograph}"
+		"${text_end_cryptograph}"
+		"${settings_current[${name_setting_duration_unlock}]}"
+		"${list_monitors[@]}"
 	)
 
 }
