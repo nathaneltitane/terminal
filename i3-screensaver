@@ -34,6 +34,7 @@ name_option_cryptograph="cryptograph"
 
 mode_cryptograph_window="window"
 mode_cryptograph="${mode_cryptograph_window}"
+status_cryptograph_broken=2
 name_application_cryptograph="cryptograph"
 
 # functions an application may bring, screensaver_<application>_available and screensaver_<application>_command
@@ -240,6 +241,7 @@ import signal
 import subprocess
 import sys
 import time
+import traceback
 
 library_x = ctypes.CDLL("libX11.so.6")
 
@@ -289,6 +291,12 @@ name_protocol_default = "authproto_pam"
 separator_path = "/"
 status_authenticated = 0
 status_cancelled = 1
+
+# a program fault ends with a status of its own, the authentication module then hands over to the stock password prompt of the locker
+
+status_broken = 2
+text_fault_protocol = "x protocol error\n"
+text_fault_connection = "x connection lost\n"
 
 # keys as the locker hands them over, one byte each
 
@@ -422,6 +430,29 @@ pixels_cells = pixels_read(path_cells)
 
 if not count_characters_key:
 	sys.exit(1)
+
+# faults end with the fault status and the report on the error output, the locker records it: exceptions, x protocol and connection errors
+
+def fault_exit(type_fault, value_fault, trace_fault):
+	traceback.print_exception(type_fault, value_fault, trace_fault)
+	sys.stderr.flush()
+	os._exit(status_broken)
+
+def error_x_report(display_error, event_error):
+	sys.stderr.write(text_fault_protocol)
+	sys.stderr.flush()
+	os._exit(status_broken)
+
+def error_connection_report(display_error):
+	sys.stderr.write(text_fault_connection)
+	sys.stderr.flush()
+	os._exit(status_broken)
+
+sys.excepthook = fault_exit
+handler_error_x = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p, ctypes.c_void_p)(error_x_report)
+handler_error_connection = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.c_void_p)(error_connection_report)
+library_x.XSetErrorHandler(handler_error_x)
+library_x.XSetIOErrorHandler(handler_error_connection)
 
 display = library_x.XOpenDisplay(None)
 
@@ -1831,10 +1862,12 @@ then
 	if ! screensaver_cryptograph_available ||
 	   ! screensaver_cryptograph_command "${list_parameters_options[@]}"
 	then
-		exit 1
+		exit "${status_cryptograph_broken}"
 	fi
 
-	exec "${list_command_screensaver[@]}" > "${sink}" 2>&1
+	# the locker records the error output of its saver and authentication windows
+
+	exec "${list_command_screensaver[@]}" > "${sink}"
 fi
 
 settings_current_read

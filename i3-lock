@@ -120,6 +120,10 @@ directory_modules_lock="${directory_runtime}/i3-lock-modules"
 name_module_saver="saver_i3-cryptograph"
 name_module_authentication="auth_i3-cryptograph"
 format_module_lock='#!/bin/sh\nexec "%s" %s %s\n'
+# the authentication module hands a fault of the cryptograph, any status beyond cancelled, to the stock password prompt, a broken window never locks out
+format_module_authentication='#!/bin/sh\n"%s" %s %s\nstatus=$?\n[ "${status}" -le %s ] && exit "${status}"\nexec "%s"\n'
+status_module_cancelled=1
+path_authentication_fallback="/usr/libexec/xsecurelock/auth_x11"
 permissions_module_lock="700"
 pattern_window_secure='"xsecurelock"\)'
 variable_secure_saver="XSECURELOCK_GLOBAL_SAVER"
@@ -621,7 +625,12 @@ lock_modules_write () {
 	do
 		path_module="${directory_modules_lock}/${name_module}"
 
-		printf "${format_module_lock}" "${path_screensaver_absolute}" "${argument_cryptograph}" "${modes_module[${name_module}]}" > "${path_module}${extension_partial}"
+		if [ "${name_module}" = "${name_module_authentication}" ]
+		then
+			printf "${format_module_authentication}" "${path_screensaver_absolute}" "${argument_cryptograph}" "${modes_module[${name_module}]}" "${status_module_cancelled}" "${path_authentication_fallback}" > "${path_module}${extension_partial}"
+		else
+			printf "${format_module_lock}" "${path_screensaver_absolute}" "${argument_cryptograph}" "${modes_module[${name_module}]}" > "${path_module}${extension_partial}"
+		fi
 		chmod "${permissions_module_lock}" "${path_module}${extension_partial}"
 		mv -f -- "${path_module}${extension_partial}" "${path_module}"
 	done

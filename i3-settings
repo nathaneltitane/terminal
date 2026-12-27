@@ -429,7 +429,7 @@ declare -A defaults_setting=(
 	[screensaver]="off"
 	[screensaver_application]="${list_applications_screensaver[0]}"
 	[screensaver_delay_minutes]="5"
-	[lock_delay_minutes]="5"
+	[lock_delay_minutes]="10"
 	[lock_screen]="cryptograph"
 	[lock_symbol]="⏣"
 	[lock_symbol_size_percent]="25"
@@ -600,9 +600,15 @@ declare -A followers_setting=(
 
 declare -A parents_setting=(
 	[focus_timer_break_duration_minutes]="focus_timer_break"
+	[lock_symbol]="lock_screen"
+	[lock_symbol_size_percent]="lock_screen"
+	[unlock_symbol]="lock_screen"
 )
 declare -A values_parent_setting=(
 	[focus_timer_break_duration_minutes]="on"
+	[lock_symbol]="symbol"
+	[lock_symbol_size_percent]="symbol"
+	[unlock_symbol]="symbol"
 )
 
 # whole numbers typed beyond the choices, "minimum maximum", an empty maximum leaves it open
@@ -975,6 +981,8 @@ name_command_confirmed="true"
 name_program_idle="xset"
 option_screensaver_available="--available"
 value_screensaver_off="off"
+# a lock not later than the screensaver moves this many minutes after it, the screensaver always gets its turn
+minutes_lock_after_screensaver=5
 value_standby_none="none"
 file_fonts_applied="${directory_state}/fonts-applied"
 name_script_compositor="i3-compositor"
@@ -1332,8 +1340,21 @@ idle_timers_apply () {
 	# use to set the x screensaver that xss-lock follows, the screensaver runs for the cycle before the lock, and the standby
 	# the standby counts from the last input like the screensaver, so a shortened chain keeps the lock to standby interval
 
-	local seconds_screensaver=$(( values_setting[screensaver_delay_minutes] * seconds_minute ))
-	local seconds_lock=$(( values_setting[lock_delay_minutes] * seconds_minute ))
+	local seconds_screensaver
+	local seconds_lock
+
+	# with the screensaver on, a lock at or before it moves after it and is kept, shown so in the menu
+
+	if [ "${values_setting[screensaver]}" != "${value_screensaver_off}" ] &&
+	   [ "${values_setting[lock_delay_minutes]}" -le "${values_setting[screensaver_delay_minutes]}" ]
+	then
+		values_setting[lock_delay_minutes]=$(( values_setting[screensaver_delay_minutes] + minutes_lock_after_screensaver ))
+
+		settings_saved_write
+	fi
+
+	seconds_screensaver=$(( values_setting[screensaver_delay_minutes] * seconds_minute ))
+	seconds_lock=$(( values_setting[lock_delay_minutes] * seconds_minute ))
 	local seconds_standby=0
 	local seconds_cycle=$(( seconds_lock - seconds_screensaver ))
 
