@@ -69,6 +69,8 @@ list_settings=(
 	bar_position
 	bar_workspace_buttons
 	bar_mode_indicator
+	bar_workspace_width_pixels
+	bar_tray_padding_pixels
 	bar_time
 	bar_date
 	bar_temperature
@@ -138,6 +140,8 @@ declare -A groups_setting=(
 	[bar_position]="bar"
 	[bar_workspace_buttons]="bar"
 	[bar_mode_indicator]="bar"
+	[bar_workspace_width_pixels]="bar"
+	[bar_tray_padding_pixels]="bar"
 	[bar_time]="bar"
 	[bar_date]="bar"
 	[bar_temperature]="bar"
@@ -215,6 +219,8 @@ declare -A labels_setting=(
 	[bar_position]="bar position"
 	[bar_workspace_buttons]="bar workspace buttons"
 	[bar_mode_indicator]="bar mode indicator"
+	[bar_workspace_width_pixels]="bar workspace width"
+	[bar_tray_padding_pixels]="bar tray padding"
 	[bar_time]="bar time"
 	[bar_date]="bar date"
 	[bar_temperature]="bar temperature"
@@ -257,7 +263,7 @@ choices_switch="on|off"
 choices_gaps_pixels="0|5|10|15|20|25|30|40|50"
 choices_border_type="normal|pixel"
 choices_border_pixels="0|1|2|5|10"
-choices_symbol="⏣|⌬|⬡|⚇|⚉|◌|${marker_circle_empty}|${marker_circle_full}|◯|none"
+choices_symbol="⏣|⌬|${marker_empty}|${marker_full}|${symbol_hexagon_flat}|none"
 
 declare -A choices_setting=(
 	[gaps_inner]="${choices_gaps_pixels}"
@@ -293,6 +299,8 @@ declare -A choices_setting=(
 	[bar_position]="bottom|top"
 	[bar_workspace_buttons]="${choices_answer}"
 	[bar_mode_indicator]="${choices_answer}"
+	[bar_workspace_width_pixels]="0|20|40|60|80"
+	[bar_tray_padding_pixels]="${choices_border_pixels}"
 	[bar_time]="12-hour|24-hour"
 	[bar_date]="month-day-year|day-month-year|year-month-day"
 	[bar_temperature]="grouped|detailed"
@@ -336,6 +344,8 @@ declare -A patterns_setting=(
 	[gaps_outer_left]='^[0-9]+$'
 	[gaps_outer_right]='^[0-9]+$'
 	[urgency_duration_milliseconds]='^[0-9]+$'
+	[bar_workspace_width_pixels]='^[0-9]+$'
+	[bar_tray_padding_pixels]='^[0-9]+$'
 	[border_tiled_size_pixels]='^[0-9]+$'
 	[border_floating_size_pixels]='^[0-9]+$'
 	[floating_size_minimum]='^[0-9]+ x [0-9]+$'
@@ -394,6 +404,8 @@ declare -A defaults_setting=(
 	[bar_position]="bottom"
 	[bar_workspace_buttons]="yes"
 	[bar_mode_indicator]="yes"
+	[bar_workspace_width_pixels]="20"
+	[bar_tray_padding_pixels]="0"
 	[bar_time]="12-hour"
 	[bar_date]="month-day-year"
 	[bar_temperature]="grouped"
@@ -603,7 +615,16 @@ declare -A cases_kept_setting=(
 	[unlock_symbol]=1
 )
 
-# bar blocks from the status script, one visible or hidden setting each, kept by the status script
+# bars by identifier, the second bar named by the bar position as the bar configuration names it
+
+type_message_bar="get_bar_config"
+prefix_identifier_bar="bar-"
+suffix_identifier_bar_second="-second"
+name_setting_bar_position="bar_position"
+command_i3_reload="reload"
+command_i3_restart="restart"
+
+# bar blocks from the status script, one setting each with the states the status script lists for it, kept by the status script
 
 name_script_status="i3-status"
 option_status_list="--list"
@@ -626,6 +647,7 @@ blocks_settings_add () {
 
 	local name_block
 	local state_block
+	local choices_states
 	local name_setting
 
 	if [ ! -x "${directory_script}/${name_script_status}" ]
@@ -635,19 +657,137 @@ blocks_settings_add () {
 
 	mapfile -t lines_blocks_status < <("${directory_script}/${name_script_status}" "${option_status_list}" 2> "${sink}")
 
-	while read -r name_block state_block
+	while read -r name_block state_block choices_states
 	do
 		name_setting="${prefix_setting_block}${name_block}"
 
 		list_settings+=( "${name_setting}" )
 		groups_setting[${name_setting}]="${group_blocks}"
 		labels_setting[${name_setting}]="${name_block//_/ }${suffix_label_block}"
-		choices_setting[${name_setting}]="${choices_block}"
+		choices_setting[${name_setting}]="${choices_states:-${choices_block}}"
 		defaults_setting[${name_setting}]="${default_block}"
 		stores_setting[${name_setting}]="${store_blocks}"
 	done < <(printf "${format_line_blocks}" "${lines_blocks_status[@]}")
 
 }
+
+# processor governor and energy preference, the values the driver lists, set as root by the helper the sudo rule allows
+# system leaves the value of the driver, the settings exist only where the driver lists values
+
+directory_processors="/sys/devices/system/cpu"
+directory_frequency_first="${directory_processors}/cpu0/cpufreq"
+path_helper_governor="/usr/local/sbin/i3-governor-write"
+group_processor="processor"
+value_processor_system="system"
+format_choice_processor="${separator_choices}%s"
+applier_processor="processor_apply"
+format_value_processor='%s'
+setting_governor_pinning="processor_governor"
+setting_preference_pinnable="processor_preference"
+governor_preference_pinned="performance"
+
+list_settings_processor=(
+	processor_governor
+	processor_preference
+)
+
+declare -A labels_processor=(
+	[processor_governor]="processor governor"
+	[processor_preference]="processor energy"
+)
+
+declare -A kinds_processor=(
+	[processor_governor]="governor"
+	[processor_preference]="preference"
+)
+
+declare -A files_available_processor=(
+	[processor_governor]="scaling_available_governors"
+	[processor_preference]="energy_performance_available_preferences"
+)
+
+declare -A files_current_processor=(
+	[processor_governor]="scaling_governor"
+	[processor_preference]="energy_performance_preference"
+)
+
+processor_settings_add () {
+
+	# use to add a setting for each processor value the driver lists, none without the driver files
+
+	local item_setting
+	local -a list_available
+
+	for item_setting in "${list_settings_processor[@]}"
+	do
+		if [ ! -r "${directory_frequency_first}/${files_available_processor[${item_setting}]}" ]
+		then
+			continue
+		fi
+
+		read -r -a list_available < "${directory_frequency_first}/${files_available_processor[${item_setting}]}"
+
+		if [ "${#list_available[@]}" -eq 0 ]
+		then
+			continue
+		fi
+
+		list_settings+=( "${item_setting}" )
+		groups_setting[${item_setting}]="${group_processor}"
+		labels_setting[${item_setting}]="${labels_processor[${item_setting}]}"
+		choices_setting[${item_setting}]="${value_processor_system}$(printf "${format_choice_processor}" "${list_available[@]}")"
+		defaults_setting[${item_setting}]="${value_processor_system}"
+		appliers_setting[${item_setting}]="${applier_processor}"
+	done
+
+}
+
+processor_value_read () {
+
+	# use to print the value the driver holds for a processor setting
+
+	local value_held
+
+	read -r value_held < "${directory_frequency_first}/${files_current_processor[${1}]}"
+
+	printf "${format_value_processor}" "${value_held}"
+
+}
+
+processor_apply () {
+
+	# use to hand each processor value other than system to the helper through sudo, a value the driver already holds is left as it is
+
+	local item_setting
+	local value_current
+
+	for item_setting in "${list_settings_processor[@]}"
+	do
+		if ! setting_known_check "${item_setting}" ||
+		   [ "${values_setting[${item_setting}]}" = "${value_processor_system}" ]
+		then
+			continue
+		fi
+
+		# the performance governor pins the energy preference, the kept preference waits for another governor
+
+		if [ "${item_setting}" = "${setting_preference_pinnable}" ] &&
+		   [ "$(processor_value_read "${setting_governor_pinning}")" = "${governor_preference_pinned}" ]
+		then
+			continue
+		fi
+
+		value_current="$(processor_value_read "${item_setting}")"
+
+		if [ "${value_current}" != "${values_setting[${item_setting}]}" ]
+		then
+			sudo --non-interactive "${path_helper_governor}" "${kinds_processor[${item_setting}]}" "${values_setting[${item_setting}]}" > "${sink}" 2>&1
+		fi
+	done
+
+}
+
+processor_settings_add
 
 blocks_settings_add
 
@@ -823,8 +963,8 @@ done
 label_prompt="SETTINGS"
 label_reset="[ Reset All ]"
 label_prompt_reset="RESET ALL SETTINGS?"
-marker_value_current="${marker_circle_full}"
-marker_value_other="${marker_circle_empty}"
+marker_value_current="${marker_full}"
+marker_value_other="${marker_empty}"
 format_row_value="%s %s"
 format_row_setting="%-*s %s"
 format_line='%s\n'
@@ -1540,7 +1680,7 @@ blocks_store_read () {
 	local name_block
 	local state_block
 
-	while read -r name_block state_block
+	while read -r name_block state_block _
 	do
 		if setting_known_check "${prefix_setting_block}${name_block}"
 		then
@@ -1552,7 +1692,7 @@ blocks_store_read () {
 
 blocks_store_write () {
 
-	# use to show or hide one bar block through the status script, the bar reads it again on its next refresh
+	# use to show, hide or move one bar block through the status script, the bars read it again on their next refresh
 
 	"${directory_script}/${name_script_status}" "${option_status_block}" "${1#"${prefix_setting_block}"}" "${2}" > "${sink}" 2>&1
 
@@ -1666,17 +1806,38 @@ settings_appliers_run () {
 
 }
 
+bars_restart_check () {
+
+	# use to test whether i3 runs bars other than the bar position names, a reload keeps running bars and starts none for a new identifier
+	# no answer from i3 keeps the reload
+
+	local text_bars
+
+	text_bars="$(i3-msg -t "${type_message_bar}" 2> "${sink}")"
+
+	[[ "${text_bars}" == "["*"]" ]] &&
+	[[ "${text_bars}" != *"\"${prefix_identifier_bar}${values_setting[${name_setting_bar_position}]}${suffix_identifier_bar_second}\""* ]]
+
+}
+
 settings_apply () {
 
-	# use to keep the values and reload i3 with them
+	# use to keep the values and reload i3 with them, restarted in place when the bars change identifier
+
+	local command_i3_load="${command_i3_reload}"
 
 	settings_saved_write
+
+	if bars_restart_check
+	then
+		command_i3_load="${command_i3_restart}"
+	fi
 
 	settings_resources_load
 
 	settings_appliers_run
 
-	i3-msg reload > "${sink}" 2>&1
+	i3-msg "${command_i3_load}" > "${sink}" 2>&1
 
 	settings_windows_apply
 

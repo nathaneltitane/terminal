@@ -107,8 +107,8 @@ declare -A formats_color=(
 )
 
 format_line='%s\n'
-format_row_color="<span foreground='%s'>${marker_circle_full}</span> %s"
-format_body_notification="<span foreground='%s'>${marker_circle_full}</span> %s"
+format_row_color="<span foreground='%s'>${marker_full}</span> %s"
+format_body_notification="<span foreground='%s'>${marker_full}</span> %s"
 format_channels_image='%[fx:int(255*r+0.5)] %[fx:int(255*g+0.5)] %[fx:int(255*b+0.5)]'
 format_image_capture="png"
 name_image_input="png:-"
@@ -119,6 +119,7 @@ pattern_count='^[1-9][0-9]*$'
 pattern_index='^[0-9]+$'
 base_hexadecimal=16
 title_notification="Colour copied"
+name_application_notification="Colour picker"
 icon_notification="color-picker"
 
 # format and history length kept by the settings, the values above without them
@@ -192,6 +193,7 @@ color_copy () {
 	printf "${format_plain_theme}" "${text_color}" | xsel --input --clipboard
 
 	notify-send														\
+		-a "${name_application_notification}"						\
 		-i "${icon_notification}"									\
 		"${title_notification}"										\
 		"$(printf "${format_body_notification}" "${code_hexadecimal}" "${text_color}")"

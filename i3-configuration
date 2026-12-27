@@ -97,7 +97,7 @@ $execute i3-clipboard --watch
 set_from_resource $color_background          i3.color.background          #000000
 set_from_resource $color_foreground          i3.color.foreground          #FFFFFF
 set_from_resource $color_selected_background i3.color.selected_background #666666
-set_from_resource $color_selected_foreground i3.color.selected_foreground #000000
+set_from_resource $color_selected_foreground i3.color.selected_foreground #FFFFFF
 set_from_resource $color_secondary           i3.color.secondary           #666666
 set_from_resource $color_urgent              i3.color.urgent              #FF0000
 set_from_resource $color_placeholder         i3.color.placeholder         #815FA3
@@ -137,6 +137,8 @@ set_from_resource $setting_bar_mode              i3.setting.bar_mode            
 set_from_resource $setting_bar_position          i3.setting.bar_position           bottom
 set_from_resource $setting_bar_workspace_buttons i3.setting.bar_workspace_buttons  yes
 set_from_resource $setting_bar_mode_indicator    i3.setting.bar_mode_indicator     yes
+set_from_resource $setting_bar_workspace_width_pixels i3.setting.bar_workspace_width_pixels 20
+set_from_resource $setting_bar_tray_padding_pixels i3.setting.bar_tray_padding_pixels 0
 set_from_resource $setting_font_name             i3.setting.font_name              Hack
 set_from_resource $setting_font_style            i3.setting.font_style             Regular
 set_from_resource $setting_font_size             i3.setting.font_size              10
@@ -342,9 +344,9 @@ bindsym XF86AudioStop        $execute i3-media --action stop
 
 # screenshots - menu / window / area
 
-bindsym Print                $execute i3-screenshot
-bindsym $modifier+Print      $execute i3-screenshot --window
-bindsym --release Shift+Print $execute i3-screenshot --area
+bindsym $modifier+Control+p $execute i3-screenshot
+bindsym $modifier+Control+w $execute i3-screenshot --window
+bindsym --release $modifier+Control+a $execute i3-screenshot --area
 
 # clipboard history
 
@@ -377,6 +379,10 @@ bindsym $modifier+Shift+l $execute i3-lock --menu
 
 bindsym $modifier+Control+t $execute i3-status --menu timers
 bindsym $modifier+Control+f $execute i3-status --focus menu
+
+# p[r]ocessor - governor and energy preference menu
+
+bindsym $modifier+Control+r $execute i3-governors
 
 # bindings - windows ───────────────────────────────────────────────────────────
 
@@ -672,8 +678,13 @@ bindsym $modifier+Shift+e $execute i3-exit
 
 # bar ──────────────────────────────────────────────────────────────────────────
 
+# bars share every setting and colour, only their blocks differ, the main bar nearest the screen edge
+# i3 stacks bars from the top in the order of their ids, the second bar named by the position sorts it inside the main bar on either edge
+# the second bar shows the blocks set to it and stays invisible without one, the suite holds both blocks alike
+
 bar {
-	status_command $status
+	id bar-main
+	status_command $status --feed main
 
 	font pango:$setting_font_name $setting_font_style $setting_font_size
 
@@ -685,17 +696,65 @@ bar {
 
 	position $setting_bar_position
 
-	separator_symbol " // "
+	separator_symbol " · "
 
 	tray_output primary
-	tray_padding 0
+	tray_padding $setting_bar_tray_padding_pixels
 
 	# status menu on right click
 
 	bindsym button3 $execute i3-status --menu
 
 	workspace_buttons $setting_bar_workspace_buttons
-	workspace_min_width 20
+	workspace_min_width $setting_bar_workspace_width_pixels
+
+	strip_workspace_name no
+	strip_workspace_numbers no
+
+	colors {
+		# A - border
+		# B - background
+		# C - text
+
+		# color class        [ A ] [ B ] [ C ]
+
+		background           $color_background
+		statusline           $color_foreground
+		separator            $color_secondary
+
+		focused_workspace    $color_background $color_background $color_foreground
+		active_workspace     $color_selected_background $color_foreground $color_foreground
+		inactive_workspace   $color_background $color_background $color_secondary
+		urgent_workspace     $color_background $color_background $color_urgent
+		binding_mode         $color_background $color_background $color_secondary
+	}
+}
+
+bar {
+	id bar-$setting_bar_position-second
+	status_command $status --feed second
+
+	font pango:$setting_font_name $setting_font_style $setting_font_size
+
+	binding_mode_indicator no
+
+	mode $setting_bar_mode
+	hidden_state hide
+	modifier $modifier
+
+	position $setting_bar_position
+
+	separator_symbol " · "
+
+	tray_output none
+	tray_padding $setting_bar_tray_padding_pixels
+
+	# status menu on right click
+
+	bindsym button3 $execute i3-status --menu
+
+	workspace_buttons no
+	workspace_min_width $setting_bar_workspace_width_pixels
 
 	strip_workspace_name no
 	strip_workspace_numbers no

@@ -1,0 +1,112 @@
+#!/bin/bash
+
+# root helper of i3-governors, the only program the sudo rule of i3-session-configuration allows
+# installed root owned outside the home, it sources nothing and writes a value the processor driver lists, nothing else
+
+script=$(basename -- "${BASH_SOURCE[0]}")
+
+# version
+
+version="2026-12-26"
+
+# fixed search path, nothing from the caller
+
+PATH="/usr/sbin:/usr/bin:/sbin:/bin"
+
+# processor frequency files
+
+directory_processors="/sys/devices/system/cpu"
+pattern_directory_frequency="cpu[0-9]*/cpufreq"
+directory_frequency_first="cpu0/cpufreq"
+
+# kinds of value, each with the file it writes and the file listing its values
+
+kind_governor="governor"
+kind_preference="preference"
+
+declare -A files_kind=(
+	[${kind_governor}]="scaling_governor"
+	[${kind_preference}]="energy_performance_preference"
+)
+
+declare -A files_available_kind=(
+	[${kind_governor}]="scaling_available_governors"
+	[${kind_preference}]="energy_performance_available_preferences"
+)
+
+identifier_root=0
+format_line='%s\n'
+
+format_usage="\nUsage: ./%s [%s|%s] [Value] | -h\n\n"
+format_unknown="Unknown kind or value: '%s %s':\nType './%s -h' for help and usage information.\n\n"
+
+# usage
+
+if [ "${1}" = "-h" ] || [ "${1}" = "--help" ]
+then
+	printf "${format_usage}" "${script}" "${kind_governor}" "${kind_preference}"
+	echo -e "Options:"
+	echo
+	echo -e "Note:          Run as root through sudo by i3-governors and i3-settings."
+	echo -e "               The value must be one the processor driver lists."
+	echo
+	echo -e "-h, --help     Show [h]elp and usage information."
+	echo
+	echo -e "'${script}'   [ Version · ${version} ]"
+	echo
+
+	exit
+fi
+
+kind="${1}"
+value="${2}"
+
+# values the driver lists for the kind, read from the first processor
+
+list_available=()
+
+if [ -n "${kind}" ] &&
+   [ -n "${files_available_kind[${kind}]}" ] &&
+   [ -r "${directory_processors}/${directory_frequency_first}/${files_available_kind[${kind}]}" ]
+then
+	read -r -a list_available < "${directory_processors}/${directory_frequency_first}/${files_available_kind[${kind}]}"
+fi
+
+state_known=1
+
+for item_available in "${list_available[@]}"
+do
+	if [ "${item_available}" = "${value}" ]
+	then
+		state_known=0
+	fi
+done
+
+if [ "${#}" -ne 2 ] || (( state_known ))
+then
+	printf "${format_usage}" "${script}" "${kind_governor}" "${kind_preference}"
+	printf "${format_unknown}" "${kind}" "${value}" "${script}"
+
+	exit 1
+fi
+
+if [ "${EUID}" -ne "${identifier_root}" ]
+then
+	echo "${script}: root required" >&2
+
+	exit 1
+fi
+
+# every processor takes the value, the result of the last failed write is kept
+
+status_write=0
+
+for directory_frequency in "${directory_processors}"/${pattern_directory_frequency}
+do
+	if [ -w "${directory_frequency}/${files_kind[${kind}]}" ]
+	then
+		printf "${format_line}" "${value}" > "${directory_frequency}/${files_kind[${kind}]}" || status_write=1
+	fi
+done
+
+exit "${status_write}"

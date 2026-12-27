@@ -1,0 +1,329 @@
+#!/bin/bash
+
+script=$(basename -- "${BASH_SOURCE[0]}")
+
+# shared theme
+
+directory_script="$(dirname -- "${BASH_SOURCE[0]}")"
+file_theme="${directory_script}/i3-theme"
+
+if [ -f "${file_theme}" ]
+then
+	source "${file_theme}"
+fi
+
+# version
+
+version="2026-12-26"
+
+# usage
+
+while (( $# ))
+do
+	case "${1}"
+	in
+		-m|--menu)
+			:
+		;;
+
+		-h|--help)
+			echo
+			echo -e "Usage: ./${script} -m | -h"
+			echo
+			echo -e "Options:"
+			echo
+			echo -e "Note:             Without an option, the menu opens."
+			echo -e "                  Picked values are kept by i3-settings and set again at login."
+			echo -e "                  System Defaults stops keeping them and returns the driver governor and firmware energy."
+			echo -e "                  Root writes go through i3-governor-write, allowed by i3-session-configuration."
+			echo
+			echo -e "-m, --menu        Open the processor governor and energy [m]enu."
+			echo
+			echo -e "-h, --help        Show [h]elp and usage information."
+			echo
+			echo -e "'${script}'     [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
+			echo
+
+			exit
+		;;
+
+		"")
+			# handle empty argument:
+			# use default values specified in script
+
+			:
+		;;
+
+		*)
+			echo
+			echo -e "Usage: ./${script} -m | -h"
+			echo
+			echo -e "Unknown option: '${script} ${1}':"
+			echo -e "Type './${script} -h' for help and usage information."
+			echo
+
+			exit 1
+		;;
+
+		esac
+
+	shift
+
+done
+
+label_prompt="PROCESSOR"
+prompt_main="${label_prompt}${separator}"
+format_row_value="%-20s %s\n"
+format_row_marked="%s %s\n"
+format_line='%s\n'
+format_plain='%s'
+marker_value_current="${marker_full}"
+marker_value_other="${marker_empty}"
+name_script_settings="i3-settings"
+option_settings_set="--set"
+directory_frequency_first="/sys/devices/system/cpu/cpu0/cpufreq"
+name_application_notification="Processor"
+label_defaults_system="[ System Defaults ]"
+value_setting_system="system"
+path_helper_governor="/usr/local/sbin/i3-governor-write"
+setting_governor_pinning="processor_governor"
+setting_preference_pinnable="processor_preference"
+governor_preference_pinned="performance"
+icon_notification="cpu"
+title_notification_refused="Processor value not set"
+message_notification_refused="Run i3-session-configuration to allow the processor helper"
+
+# each value in menu order: its setting, its row, the file the driver lists it in and the file holding it
+
+list_values_processor=(
+	processor_governor
+	processor_preference
+)
+
+declare -A labels_value=(
+	[processor_governor]="GOVERNOR"
+	[processor_preference]="ENERGY"
+)
+
+# system values each setting returns to: the starting governor of the driver, the firmware energy
+
+declare -A defaults_system=(
+	[processor_governor]="powersave"
+	[processor_preference]="default"
+)
+
+declare -A kinds_value=(
+	[processor_governor]="governor"
+	[processor_preference]="preference"
+)
+
+declare -A files_available_value=(
+	[processor_governor]="scaling_available_governors"
+	[processor_preference]="energy_performance_available_preferences"
+)
+
+declare -A files_current_value=(
+	[processor_governor]="scaling_governor"
+	[processor_preference]="energy_performance_preference"
+)
+
+# functions
+
+value_text_format () {
+
+	# use to turn a driver value into its menu text
+
+	local text_value="${1//_/ }"
+
+	printf "${format_plain}" "${text_value^^}"
+
+}
+
+value_current_read () {
+
+	# use to print the value the driver holds for a setting, nothing without its file
+
+	local value_current
+
+	if [ -r "${directory_frequency_first}/${files_current_value[${1}]}" ]
+	then
+		read -r value_current < "${directory_frequency_first}/${files_current_value[${1}]}"
+
+		printf "${format_plain}" "${value_current}"
+	fi
+
+}
+
+values_available_read () {
+
+	# use to fill list_available with the values the driver lists for a setting
+
+	list_available=()
+
+	if [ -r "${directory_frequency_first}/${files_available_value[${1}]}" ]
+	then
+		read -r -a list_available < "${directory_frequency_first}/${files_available_value[${1}]}"
+	fi
+
+}
+
+value_menu_show () {
+
+	# use to pick one value of a setting, the value the driver holds marked, the pick kept and set through the settings
+
+	local name_setting="${1}"
+	local prompt="${prompt_main}${labels_value[${name_setting}]}${separator}"
+	local value_current
+	local item_available
+	local marker_value
+	local selection
+	local value_picked=""
+
+	local -a list_available
+
+	values_available_read "${name_setting}"
+
+	value_current="$(value_current_read "${name_setting}")"
+
+	selection="$(
+		for item_available in "${list_available[@]}"
+		do
+			marker_value="${marker_value_other}"
+
+			if [ "${item_available}" = "${value_current}" ]
+			then
+				marker_value="${marker_value_current}"
+			fi
+
+			printf "${format_row_marked}" "${marker_value}" "$(value_text_format "${item_available}")"
+		done | menu_show
+	)"
+
+	for item_available in "${list_available[@]}"
+	do
+		if [ "${selection#* }" = "$(value_text_format "${item_available}")" ]
+		then
+			value_picked="${item_available}"
+		fi
+	done
+
+	if [ -z "${value_picked}" ]
+	then
+		return
+	fi
+
+	"${directory_script}/${name_script_settings}" "${option_settings_set}" "${name_setting}" "${value_picked}" > "${sink}" 2>&1
+
+	# the driver holding another value means the helper was refused
+
+	if [ "$(value_current_read "${name_setting}")" != "${value_picked}" ]
+	then
+		notify-send										\
+			-a "${name_application_notification}"	\
+			-i "${icon_notification}"				\
+			"${title_notification_refused}"			\
+			"${message_notification_refused}"
+	fi
+
+}
+
+defaults_system_restore () {
+
+	# use to hand both values back to the system: the settings stop keeping them, the driver takes its own governor and the firmware energy now
+	# the governor first, the performance governor pins the energy
+
+	local item_value
+
+	local -a list_available
+
+	for item_value in "${list_values_processor[@]}"
+	do
+		"${directory_script}/${name_script_settings}" "${option_settings_set}" "${item_value}" "${value_setting_system}" > "${sink}" 2>&1
+
+		values_available_read "${item_value}"
+
+		if [[ " ${list_available[*]} " == *" ${defaults_system[${item_value}]} "* ]]
+		then
+			sudo --non-interactive "${path_helper_governor}" "${kinds_value[${item_value}]}" "${defaults_system[${item_value}]}" > "${sink}" 2>&1
+		fi
+	done
+
+}
+
+main_menu_show () {
+
+	# use to show the values the driver holds until the menu is closed, a picked row opens its values
+
+	local prompt="${prompt_main}"
+	local item_value
+	local selection
+	local name_setting_picked
+
+	local -a list_rows=()
+
+	while :
+	do
+		list_rows=()
+
+		for item_value in "${list_values_processor[@]}"
+		do
+			# the performance governor pins the energy preference, its row waits for another governor
+
+			if [ "${item_value}" = "${setting_preference_pinnable}" ] &&
+			   [ "$(value_current_read "${setting_governor_pinning}")" = "${governor_preference_pinned}" ]
+			then
+				continue
+			fi
+
+			if [ -n "$(value_current_read "${item_value}")" ]
+			then
+				list_rows+=( "$(printf "${format_row_value}" "${labels_value[${item_value}]}" "$(value_text_format "$(value_current_read "${item_value}")")")" )
+			fi
+		done
+
+		if [ "${#list_rows[@]}" -eq 0 ]
+		then
+			return
+		fi
+
+		selection="$(
+			{
+				printf "${format_line}" "${list_rows[@]}"
+
+				options_show "${label_defaults_system}"
+			} | menu_show
+		)"
+
+		if [ -z "${selection}" ]
+		then
+			return
+		fi
+
+		if [ "${selection}" = "${label_defaults_system}" ]
+		then
+			defaults_system_restore
+
+			continue
+		fi
+
+		name_setting_picked=""
+
+		for item_value in "${list_values_processor[@]}"
+		do
+			if [[ "${selection}" == "${labels_value[${item_value}]} "* ]]
+			then
+				name_setting_picked="${item_value}"
+			fi
+		done
+
+		if [ -n "${name_setting_picked}" ]
+		then
+			value_menu_show "${name_setting_picked}"
+		fi
+	done
+
+}
+
+# main
+
+main_menu_show

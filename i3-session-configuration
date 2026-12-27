@@ -117,6 +117,14 @@ done
 host_download="get.trmnl.me"
 name_repository="nathaneltitane/terminal"
 prefix_interface="i3-"
+name_helper_governor="i3-governor-write"
+path_helper_governor="/usr/local/sbin/${name_helper_governor}"
+mode_helper_governor="755"
+path_rule_governor="/etc/sudoers.d/${name_helper_governor}"
+extension_rule_partial="partial"
+mode_rule_governor="440"
+format_rule_governor="%s ALL=(root) NOPASSWD: %s\n"
+name_user_rule="${USER}"
 name_installer="i3-session-configuration"
 directory_binaries="${HOME}/.local/bin"
 directory_i3="${HOME}/.config/i3"
@@ -459,6 +467,22 @@ list_downloads=(
 )
 
 frobulator.download "${host_download}" "${directory_binaries}" "${list_downloads[@]}"
+
+# processor helper root owned outside the home, the sudo rule allows it alone without a password
+# sudo skips rule files named with a dot, a rule visudo refuses stays in its partial file, inactive
+
+install --owner=root --group=root --mode="${mode_helper_governor}" "${directory_binaries}/${name_helper_governor}" "${path_helper_governor}"
+
+printf "${format_rule_governor}" "${name_user_rule}" "${path_helper_governor}" > "${path_rule_governor}.${extension_rule_partial}"
+
+chmod "${mode_rule_governor}" "${path_rule_governor}.${extension_rule_partial}"
+
+if visudo --check --file="${path_rule_governor}.${extension_rule_partial}" > "${sink}" 2>&1
+then
+	mv --force "${path_rule_governor}.${extension_rule_partial}" "${path_rule_governor}"
+else
+	echo "[  !  ] Processor rule refused by visudo ── [ ${path_rule_governor}.${extension_rule_partial} ]"
+fi
 
 # link configuration files
 

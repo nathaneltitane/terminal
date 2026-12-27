@@ -158,8 +158,8 @@ fi
 # variables
 
 label_prompt="COLORS"
-marker_scheme_active="${marker_circle_full}"
-marker_scheme_other="${marker_circle_empty}"
+marker_scheme_active="${marker_full}"
+marker_scheme_other="${marker_empty}"
 format_row_scheme="%s %s"
 format_line='%s\n'
 name_script_session="i3-session"

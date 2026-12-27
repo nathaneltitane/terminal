@@ -73,6 +73,8 @@ shortcuts='
 [ Timers ]              [T]imers menu - show / hide timers, start / stop focus  @$execute i3-status --menu timers
                         Start / stop [f]ocus                                    @$execute i3-status --focus menu
 
+[ Processor ]           P[r]ocessor governor and energy                         @$execute i3-governors
+
 [ Window Focus ]        Change focus [up]                                       @focus up
                         Change focus [left]                                     @focus left
                         Change focus [down]                                     @focus down

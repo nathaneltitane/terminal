@@ -121,6 +121,7 @@ file_cpuinfo="/proc/cpuinfo"
 file_switch="${directory_binaries}/cpu-switch"
 pattern_processor="processor"
 mode_executable="+x"
+name_application_notification="CPU governor"
 
 # defaults ─────────────────────────────────────────────────────────────────────
 
@@ -191,8 +192,9 @@ do
 
 	if [ -n "\${command_notify_send}" ]
 	then
-		notify-send						\
-			-i gnome-system-monitor		\
+		notify-send										\
+			-a "${name_application_notification}"	\
+			-i gnome-system-monitor					\
 			"CPU governor set to ${name_governor}"
 	fi
 	FILE
@@ -206,6 +208,10 @@ cat <<- 'FILE' > "${file_switch}"
 #!/bin/bash
 
 # cpu-switch #
+
+# application name of the notification
+
+name_application_notification="CPU governor"
 
 # processor core count
 
@@ -247,8 +253,9 @@ command_notify_send="$(command -v notify-send)"
 
 if [ -n "${command_notify_send}" ]
 then
-	notify-send						\
-		-i gnome-system-monitor		\
+	notify-send										\
+		-a "${name_application_notification}"	\
+		-i gnome-system-monitor					\
 		"CPU governor set to ${name_governor}"
 fi
 FILE

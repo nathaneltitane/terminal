@@ -207,6 +207,8 @@ amount_fade="0.5"
 amount_disabled="0.65"
 effect_none=0
 effect_fade=1
+state_selection_faded="false"
+key_selection_faded="ChangeSelectionColor"
 level_contrast=4
 factor_animation=0
 position_scrollbar_hidden=2
@@ -448,11 +450,11 @@ colors_write () {
 		"DecorationFocus=${rgb_selected}"		\
 		"DecorationHover=${rgb_grey}"
 
-	# unfocused windows fade and disabled items turn grey
+	# unfocused windows fade and disabled items turn grey, selections keep their colours, a browser drop-down unfocuses its window
 
 	group_write ColorEffects:Inactive		\
 		"Enable=true"						\
-		"ChangeSelectionColor=true"			\
+		"${key_selection_faded}=${state_selection_faded}"	\
 		"ColorEffect=${effect_none}"		\
 		"IntensityEffect=${effect_none}"	\
 		"ContrastEffect=${effect_fade}"		\

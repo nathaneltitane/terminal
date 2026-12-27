@@ -16,7 +16,7 @@ fi
 
 # version
 
-version="2026-12-24"
+version="2026-12-26"
 
 # block registry in bar order, each name runs status_<name>
 
@@ -28,6 +28,7 @@ list_blocks=(
 	timers
 	battery
 	temperature
+	processor
 	memory
 	network
 	bluetooth
@@ -74,10 +75,19 @@ do
 	fi
 done
 
+# bar registry, the first bar nearest the screen edge with the workspace buttons and the tray, a block shown on one bar only
+
+list_bars=(
+	main
+	second
+)
+
 # defaults
 
 option="feed"
+name_bar_requested="${list_bars[0]}"
 option_focus="focus"
+option_feed="feed"
 option_menu="menu"
 
 # usage
@@ -88,6 +98,16 @@ do
 	in
 		-f|--feed)
 			option="feed"
+
+			# a bar name given feeds that bar
+
+			if [ -n "${2}" ] &&
+			   [[ "${2}" != -* ]]
+			then
+				name_bar_requested="${2,,}"
+
+				shift
+			fi
 		;;
 
 		-m|--menu)
@@ -125,7 +145,7 @@ do
 
 		-h|--help)
 			echo
-			echo -e "Usage: ./${script} -f | -m [Block] | -l | -b [Block] [State] | -o [Minutes|menu|stop] | -h"
+			echo -e "Usage: ./${script} -f [Bar] | -m [Block] | -l | -b [Block] [State] | -o [Minutes|menu|stop] | -h"
 			echo
 			echo -e "Options:"
 			echo
@@ -133,13 +153,13 @@ do
 			echo -e "                  Hidden blocks persist across sessions."
 			echo -e "                  Timers count down to the screensaver, lock and standby."
 			echo
-			echo -e "-f, --feed        [F]eed the status line to the bar."
+			echo -e "-f, --feed        [F]eed the status line to a bar: ${list_bars[*]}"
 			echo
 			echo -e "-m, --menu        Open the bar block [m]enu, or the menu of a block with parts: ${!registries_parts_block[*]}"
 			echo
 			echo -e "-l, --list        [L]ist the bar blocks and states."
 			echo
-			echo -e "-b, --block       Show or hide a bar [b]lock: ${list_entries_status[*]}"
+			echo -e "-b, --block       Show, hide or move a bar [b]lock to the second bar: ${list_entries_status[*]}"
 			echo
 			echo -e "-o, --focus       Start f[o]cus for the minutes given, pick them or stop it: menu stop"
 			echo
@@ -160,7 +180,7 @@ do
 
 		*)
 			echo
-			echo -e "Usage: ./${script} -f | -m [Block] | -l | -b [Block] [State] | -o [Minutes|menu|stop] | -h"
+			echo -e "Usage: ./${script} -f [Bar] | -m [Block] | -l | -b [Block] [State] | -o [Minutes|menu|stop] | -h"
 			echo
 			echo -e "Unknown option: '${script} ${1}':"
 			echo -e "Type './${script} -h' for help and usage information."
@@ -181,13 +201,30 @@ prompt="${label_prompt}${separator}"
 prefix_function_block="status_"
 suffix_function_block="_build"
 file_blocks_hidden="${directory_state}/status-hidden"
-marker_block_visible="${marker_circle_full}"
-marker_block_hidden="${marker_circle_empty}"
+file_blocks_second="${directory_state}/status-second"
+marker_block_visible="${marker_full}"
+marker_block_hidden="${marker_empty}"
 state_block_visible="visible"
+state_block_second="second"
 state_block_hidden="hidden"
-format_block_state="%s %s\n"
+name_bar_main="${list_bars[0]}"
+name_bar_second="${list_bars[1]}"
+prefix_identifier_bar="bar-"
+separator_identifier_bar="-"
+name_setting_bar_position="bar_position"
+format_command_bar_mode="bar mode %s %s"
+type_message_bar="get_bar_config"
+pattern_bar_mode='"mode":"([a-z]+)"'
+name_locker="i3lock"
+name_user_bar="${USER:-$(id -un)}"
+mode_bar_invisible="invisible"
+name_setting_bar_mode="bar_mode"
+format_usage_bar="\nUsage: ./%s -f [%s]\n\nUnknown bar: '%s':\nType './%s -h' for help and usage information.\n\n"
+format_block_state="%s %s %s\n"
+separator_states="|"
+format_plain_states='%s'
 format_block_row="%s %s\n"
-format_usage_block="Usage: ./%s -b [%s] [%s %s]\n"
+format_usage_block="Usage: ./%s -b [%s] [%s]\n"
 format_line='%s\n'
 
 joiner=" > "
@@ -253,6 +290,30 @@ file_model_power="model_name"
 file_capacity_level="capacity_level"
 scope_power_device="Device"
 directory_thermal="/sys/class/thermal"
+directory_frequency_first="/sys/devices/system/cpu/cpu0/cpufreq"
+file_governor="${directory_frequency_first}/scaling_governor"
+file_preference="${directory_frequency_first}/energy_performance_preference"
+
+# processor gauges from saving to speed, default leaves the choice to the firmware
+
+declare -A gauges_governor=(
+	[performance]="${bars_signal_full}"
+	[ondemand]="${bars_signal_high}"
+	[schedutil]="${bars_signal_high}"
+	[conservative]="${bars_signal_low}"
+	[powersave]="${bars_signal_weak}"
+	[userspace]="${bars_signal_none}"
+)
+
+declare -A gauges_energy=(
+	[performance]="${bars_signal_full}"
+	[balance_performance]="${bars_signal_high}"
+	[balance_power]="${bars_signal_low}"
+	[power]="${bars_signal_weak}"
+	[default]="${bars_signal_none}"
+)
+label_item_governor="GOVERNOR"
+label_item_preference="ENERGY"
 file_meminfo="/proc/meminfo"
 file_capacity="capacity"
 file_temperature="temp"
@@ -338,6 +399,7 @@ format_state_focus="%s %s %s %s\n"
 format_token_focus="%s-%s"
 name_program_notify="notify-send"
 icon_notification_focus="chronometer"
+name_application_notification_focus="Focus timer"
 format_title_notification_focus="%s done"
 format_message_notification_focus="%d minutes"
 format_message_notification_focus_single="%d minute"
@@ -1303,6 +1365,42 @@ status_temperature_build () {
 
 }
 
+status_processor_build () {
+
+	# use to draw the processor governor and energy the driver holds as gauges from saving to speed, nothing without the driver files
+	# a value without a gauge shows its name, the settings and the processor menu show every name
+
+	local value_governor
+	local value_energy
+
+	if [ ! -r "${file_governor}" ]
+	then
+		return
+	fi
+
+	read -r value_governor < "${file_governor}"
+
+	if [ -z "${value_governor}" ]
+	then
+		return
+	fi
+
+	item_add "${label_item_governor} ${gauges_governor[${value_governor}]:-${value_governor^^}}"
+
+	if [ -r "${file_preference}" ]
+	then
+		read -r value_energy < "${file_preference}"
+
+		if [ -n "${value_energy}" ]
+		then
+			value_energy="${gauges_energy[${value_energy}]:-${value_energy^^}}"
+
+			item_add "${label_item_preference} ${value_energy//_/ }"
+		fi
+	fi
+
+}
+
 status_memory_build () {
 
 	# use to show system memory by numa node, then video memory by card
@@ -1614,9 +1712,9 @@ dots_percentage_format () {
 	do
 		if [ "${index_dot}" -lt "${count_dots_full}" ]
 		then
-			text_dots+="${marker_circle_full}"
+			text_dots+="${marker_full}"
 		else
-			text_dots+="${marker_circle_empty}"
+			text_dots+="${marker_empty}"
 		fi
 	done
 
@@ -1948,8 +2046,9 @@ focus_notify () {
 		printf -v message_notification "${format_message_notification_focus}" "${2}"
 	fi
 
-	"${name_program_notify}"				\
-		-i "${icon_notification_focus}"		\
+	"${name_program_notify}"						\
+		-a "${name_application_notification_focus}"	\
+		-i "${icon_notification_focus}"				\
 		"${title_notification}"				\
 		"${message_notification}"
 
@@ -2542,6 +2641,86 @@ block_hidden_check () {
 
 }
 
+blocks_second_read () {
+
+	# use to load the names of the blocks on the second bar, read again every refresh
+
+	list_blocks_second=()
+
+	if [ -f "${file_blocks_second}" ]
+	then
+		mapfile -t list_blocks_second < "${file_blocks_second}"
+	fi
+
+}
+
+block_second_check () {
+
+	# use to test a block name against the second bar list
+
+	local item_second
+
+	for item_second in "${list_blocks_second[@]}"
+	do
+		if [ "${item_second}" = "${1}" ]
+		then
+			return 0
+		fi
+	done
+
+	return 1
+
+}
+
+block_second_write () {
+
+	# use to put one block on the second bar or take it off, the other names kept
+
+	local name_block="${1}"
+	local item_second
+
+	local -a list_kept=()
+
+	blocks_second_read
+
+	for item_second in "${list_blocks_second[@]}"
+	do
+		if [ -n "${item_second}" ] &&
+		   [ "${item_second}" != "${name_block}" ]
+		then
+			list_kept+=( "${item_second}" )
+		fi
+	done
+
+	if [ "${2}" = "${state_block_second}" ]
+	then
+		list_kept+=( "${name_block}" )
+	fi
+
+	mkdir -p "${directory_state}"
+
+	if [ "${#list_kept[@]}" -gt 0 ]
+	then
+		printf "${format_line}" "${list_kept[@]}" > "${file_blocks_second}"
+	else
+		: > "${file_blocks_second}"
+	fi
+
+}
+
+block_bar_check () {
+
+	# use to test whether a block draws on the bar given, a block not on the second bar draws on the main bar
+
+	if [ "${2}" = "${name_bar_second}" ]
+	then
+		block_second_check "${1}"
+	else
+		! block_second_check "${1}"
+	fi
+
+}
+
 item_add () {
 
 	# use to add one item to the block being drawn
@@ -2638,19 +2817,56 @@ block_known_check () {
 
 block_state_set () {
 
-	# use to set one block visible or hidden, a block already in that state is left as it is
+	# use to set one block visible, on the second bar or hidden, a block already in that state is left as it is
+	# a hidden block keeps its bar, shown again on it
 
 	if { [ "${2}" = "${state_block_hidden}" ] && ! block_hidden_check "${1}"; } ||
-	   { [ "${2}" = "${state_block_visible}" ] && block_hidden_check "${1}"; }
+	   { [ "${2}" != "${state_block_hidden}" ] && block_hidden_check "${1}"; }
 	then
 		block_toggle "${1}"
 	fi
+
+	if [ "${2}" != "${state_block_hidden}" ]
+	then
+		block_second_write "${1}" "${2}"
+	fi
+
+}
+
+block_states_find () {
+
+	# use to print the states a block or part takes, a part follows the bar of its block
+
+	if block_part_check "${1}"
+	then
+		printf "${format_plain_states}" "${state_block_visible}${separator_states}${state_block_hidden}"
+	else
+		printf "${format_plain_states}" "${state_block_visible}${separator_states}${state_block_second}${separator_states}${state_block_hidden}"
+	fi
+
+}
+
+block_part_check () {
+
+	# use to test whether a registry name is a part of a block
+
+	local item_block
+
+	for item_block in "${list_blocks[@]}"
+	do
+		if [ "${item_block}" = "${1}" ]
+		then
+			return 1
+		fi
+	done
+
+	return 0
 
 }
 
 blocks_list () {
 
-	# use to print every block and part with its state
+	# use to print every block and part with its state and the states it takes
 
 	local item_block
 	local state_block
@@ -2662,9 +2878,13 @@ blocks_list () {
 		if block_hidden_check "${item_block}"
 		then
 			state_block="${state_block_hidden}"
+
+		elif block_second_check "${item_block}"
+		then
+			state_block="${state_block_second}"
 		fi
 
-		printf "${format_block_state}" "${item_block}" "${state_block}"
+		printf "${format_block_state}" "${item_block}" "${state_block}" "$(block_states_find "${item_block}")"
 	done
 
 }
@@ -2690,6 +2910,9 @@ settings_bar_read () {
 
 	# use to take the time, date and temperature formats from i3-settings, the formats above for values it does not have
 
+	local value_time_setting
+	local value_date_setting
+
 	settings_current_read
 
 	time_format="${time_format_fallback}"
@@ -2697,14 +2920,21 @@ settings_bar_read () {
 	state_temperature_detailed=0
 	state_labels_shown=0
 
-	if [ -n "${formats_time[${settings_current[${name_setting_time}]}]}" ]
+	# a lookup only by a value read, bash refuses an empty key and printed its error as the status line without the settings
+
+	value_time_setting="${settings_current[${name_setting_time}]}"
+	value_date_setting="${settings_current[${name_setting_date}]}"
+
+	if [ -n "${value_time_setting}" ] &&
+	   [ -n "${formats_time[${value_time_setting}]}" ]
 	then
-		time_format="${formats_time[${settings_current[${name_setting_time}]}]}"
+		time_format="${formats_time[${value_time_setting}]}"
 	fi
 
-	if [ -n "${formats_date[${settings_current[${name_setting_date}]}]}" ]
+	if [ -n "${value_date_setting}" ] &&
+	   [ -n "${formats_date[${value_date_setting}]}" ]
 	then
-		date_format="${formats_date[${settings_current[${name_setting_date}]}]}"
+		date_format="${formats_date[${value_date_setting}]}"
 	fi
 
 	if [ "${settings_current[${name_setting_temperature}]}" = "${value_temperature_detailed}" ]
@@ -2857,11 +3087,59 @@ block_menu_show () {
 
 }
 
+bar_second_mode_set () {
+
+	# use to show the second bar in the bar mode of the settings while it has a block, invisible without one
+	# the mode i3 holds is compared every refresh, an i3 reload gives the bar its configured mode back
+	# a running lock holds the modes of the bars until the unlock
+
+	local mode_bar="${mode_bar_invisible}"
+	local identifier_bar
+	local text_bar
+	local text_command
+
+	if (( ${1} ))
+	then
+		mode_bar="${settings_current[${name_setting_bar_mode}]}"
+	fi
+
+	if [ -z "${mode_bar}" ] ||
+	   [ -z "${settings_current[${name_setting_bar_position}]}" ] ||
+	   [ -z "${path_i3_message}" ]
+	then
+		return
+	fi
+
+	# the second bar named by the position, as the bar configuration names it
+
+	identifier_bar="${prefix_identifier_bar}${settings_current[${name_setting_bar_position}]}${separator_identifier_bar}${name_bar_second}"
+
+	text_bar="$("${path_i3_message}" -t "${type_message_bar}" "${identifier_bar}" 2> "${sink}")"
+
+	if [[ "${text_bar}" =~ ${pattern_bar_mode} ]] &&
+	   [ "${BASH_REMATCH[1]}" = "${mode_bar}" ]
+	then
+		return
+	fi
+
+	if pgrep -x -u "${name_user_bar}" "${name_locker}" > "${sink}"
+	then
+		return
+	fi
+
+	printf -v text_command "${format_command_bar_mode}" "${mode_bar}" "${identifier_bar}"
+
+	"${path_i3_message}" "${text_command}" > "${sink}" 2>&1
+
+}
+
 status_feed_run () {
 
-	# use to print the status line
+	# use to print the status line of the bar given
 
+	local name_bar="${1}"
 	local item_block
+	local state_shown
 
 	while :
 	do
@@ -2871,14 +3149,28 @@ status_feed_run () {
 		fi
 
 		blocks_hidden_read
+		blocks_second_read
+
+		state_shown=0
 
 		for item_block in "${list_blocks[@]}"
 		do
-			if ! block_hidden_check "${item_block}"
+			if ! block_hidden_check "${item_block}" &&
+			   block_bar_check "${item_block}" "${name_bar}"
 			then
 				block_draw "${item_block}"
+
+				if block_shown_check "${item_block}"
+				then
+					state_shown=1
+				fi
 			fi
 		done
+
+		if [ "${name_bar}" = "${name_bar_second}" ]
+		then
+			bar_second_mode_set "${state_shown}"
+		fi
 
 		# every block ends with a separator, the last one is dropped
 
@@ -2905,6 +3197,8 @@ path_script_terminal="$(command -v "${name_script_terminal}")"
 path_playerctl="$(command -v "${name_playerctl}")"
 path_xssstate="$(command -v "${name_xssstate}")"
 path_xset="$(command -v "${name_xset}")"
+path_i3_message="$(command -v i3-msg)"
+
 
 # media ticker shown in the bar only
 
@@ -2926,10 +3220,10 @@ state_labels_shown=0
 
 if [ "${option}" = "block" ] &&
    { ! block_known_check "${name_block_requested}" ||
-     { [ "${state_block_requested}" != "${state_block_visible}" ] && [ "${state_block_requested}" != "${state_block_hidden}" ]; }; }
+     [[ "${separator_states}$(block_states_find "${name_block_requested}")${separator_states}" != *"${separator_states}${state_block_requested}${separator_states}"* ]]; }
 then
 	echo
-	printf "${format_usage_block}" "${script}" "${list_entries_status[*]}" "${state_block_visible}" "${state_block_hidden}"
+	printf "${format_usage_block}" "${script}" "${list_entries_status[*]}" "$(block_states_find "${name_block_requested}")"
 	echo
 	echo -e "Unknown block or state: '${name_block_requested} ${state_block_requested}':"
 	echo -e "Type './${script} -h' for help and usage information."
@@ -2944,6 +3238,14 @@ if [ "${option}" = "${option_focus}" ] &&
    [[ ! "${value_focus_requested}" =~ ${pattern_minutes_focus} ]]
 then
 	printf "${format_usage_focus}" "${script}" "${value_focus_menu}" "${value_focus_stop}" "${value_focus_requested}" "${script}"
+
+	exit 1
+fi
+
+if [ "${option}" = "${option_feed}" ] &&
+   [[ " ${list_bars[*]} " != *" ${name_bar_requested} "* ]]
+then
+	printf "${format_usage_bar}" "${script}" "${list_bars[*]}" "${name_bar_requested}" "${script}"
 
 	exit 1
 fi
@@ -2973,6 +3275,7 @@ then
 elif [ "${option}" = "list" ]
 then
 	blocks_hidden_read
+	blocks_second_read
 
 	blocks_list
 
@@ -2985,5 +3288,5 @@ else
 	time_format_fallback="${time_format}"
 	date_format_fallback="${date_format}"
 
-	status_feed_run
+	status_feed_run "${name_bar_requested}"
 fi

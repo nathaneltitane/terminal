@@ -33,6 +33,7 @@ extension="md"
 title_window="Notes"
 icon_notification="Notes"
 title_notification="New note"
+name_application_notification="Notes"
 format_notification="Note <b>%s</b> created in '%s'"
 format_name="%f\n"
 format_line='%s\n'
@@ -127,8 +128,9 @@ note_create () {
 
 	message_notification="$(printf "${format_notification}" "${name_file_note}" "${directory_notes}")"
 
-	notify-send						\
-		-i "${icon_notification}"	\
+	notify-send										\
+		-a "${name_application_notification}"	\
+		-i "${icon_notification}"				\
 		"${title_notification}"		\
 		"${message_notification}"
 

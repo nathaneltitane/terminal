@@ -216,7 +216,7 @@ declare -gA colors_scheme_black=(
 	[background]="${color_black}"
 	[foreground]="${color_white}"
 	[selected_background]="${color_grey}"
-	[selected_foreground]="${color_black}"
+	[selected_foreground]="${color_white}"
 	[secondary]="${color_grey}"
 	[urgent]="${color_red}"
 	[placeholder]="${color_purple}"
@@ -460,15 +460,20 @@ lines_menu_fallback=15
 level_signal_full=75
 level_signal_high=50
 level_signal_low=25
-# filled and empty circles shared by the signal bars and the menu markers
+# filled and empty hexagons shared by the signal bars and the menu markers, the font draws them near the middle of the capitals
 
-marker_circle_full="●"
-marker_circle_empty="○"
+marker_full="⬢"
+marker_empty="⬡"
 
-bars_signal_full="${marker_circle_full}${marker_circle_full}${marker_circle_full}${marker_circle_full}"
-bars_signal_high="${marker_circle_full}${marker_circle_full}${marker_circle_full}${marker_circle_empty}"
-bars_signal_low="${marker_circle_full}${marker_circle_full}${marker_circle_empty}${marker_circle_empty}"
-bars_signal_weak="${marker_circle_full}${marker_circle_empty}${marker_circle_empty}${marker_circle_empty}"
+# flat topped hexagon, a lock symbol choice beside the markers
+
+symbol_hexagon_flat="⬣"
+
+bars_signal_full="${marker_full}${marker_full}${marker_full}${marker_full}"
+bars_signal_high="${marker_full}${marker_full}${marker_full}${marker_empty}"
+bars_signal_low="${marker_full}${marker_full}${marker_empty}${marker_empty}"
+bars_signal_weak="${marker_full}${marker_empty}${marker_empty}${marker_empty}"
+bars_signal_none="${marker_empty}${marker_empty}${marker_empty}${marker_empty}"
 
 # rule between menu rows and option entries, longer than any display so dmenu cuts it at the menu width
 

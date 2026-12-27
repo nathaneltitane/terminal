@@ -105,6 +105,7 @@ format_line='%s\n'
 seconds_delay="0.2"
 icon_notification="image"
 title_notification="Screenshot saved"
+name_application_notification="Screenshot"
 
 # functions
 
@@ -184,8 +185,9 @@ status_capture="${?}"
 
 if [ "${status_capture}" -eq 0 ]
 then
-	notify-send						\
-		-i "${icon_notification}"	\
+	notify-send										\
+		-a "${name_application_notification}"	\
+		-i "${icon_notification}"				\
 		"${title_notification}"		\
 		"${path_screenshot}"
 fi
