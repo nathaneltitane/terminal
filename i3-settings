@@ -24,7 +24,6 @@ separator_choices="|"
 
 # screensaver applications the screensaver script finds installed, its default first, none without any
 
-name_script_screensaver="i3-screensaver"
 option_screensaver_list="--list"
 value_application_none="none"
 
@@ -91,6 +90,7 @@ list_settings=(
 	screensaver_delay_minutes
 	screensaver_application
 	lock_delay_minutes
+	lock_screen
 	lock_symbol
 	lock_symbol_size_percent
 	unlock_symbol
@@ -162,6 +162,7 @@ declare -A groups_setting=(
 	[screensaver_application]="screensaver"
 	[screensaver_delay_minutes]="screensaver"
 	[lock_delay_minutes]="lock"
+	[lock_screen]="lock"
 	[lock_symbol]="lock"
 	[lock_symbol_size_percent]="lock"
 	[unlock_symbol]="lock"
@@ -241,6 +242,7 @@ declare -A labels_setting=(
 	[screensaver_application]="application"
 	[screensaver_delay_minutes]="screensaver minutes"
 	[lock_delay_minutes]="lock minutes"
+	[lock_screen]="lock screen"
 	[lock_symbol]="lock symbol"
 	[lock_symbol_size_percent]="lock symbol size"
 	[unlock_symbol]="unlock symbol"
@@ -320,6 +322,7 @@ declare -A choices_setting=(
 	[screensaver_application]="$(IFS="${separator_choices}"; printf '%s' "${list_applications_screensaver[*]}")"
 	[screensaver_delay_minutes]="1|5|10|15|20|30|45|60"
 	[lock_delay_minutes]="5|10|15|20|30|45|60"
+	[lock_screen]="cryptograph|symbol"
 	[lock_symbol]="${choices_symbol}"
 	[lock_symbol_size_percent]="10|15|20|25|30|40|50"
 	[unlock_symbol]="${choices_symbol}"
@@ -356,6 +359,7 @@ declare -A patterns_setting=(
 	[background_image]='^/.+'
 	[screensaver_delay_minutes]='^[1-9][0-9]*$'
 	[lock_delay_minutes]='^[1-9][0-9]*$'
+	[lock_screen]='^(cryptograph|symbol)$'
 	[lock_symbol]='^.$'
 	[lock_symbol_size_percent]='^([1-9]|[1-9][0-9])$'
 	[unlock_symbol]='^.$'
@@ -426,6 +430,7 @@ declare -A defaults_setting=(
 	[screensaver_application]="${list_applications_screensaver[0]}"
 	[screensaver_delay_minutes]="5"
 	[lock_delay_minutes]="5"
+	[lock_screen]="cryptograph"
 	[lock_symbol]="⏣"
 	[lock_symbol_size_percent]="25"
 	[unlock_symbol]="⌬"
@@ -480,6 +485,7 @@ declare -A scripts_setting=(
 	[focus_timer_break]="i3-status"
 	[focus_timer_break_duration_minutes]="i3-status"
 	[screensaver_application]="i3-screensaver"
+	[lock_screen]="i3-lock"
 	[lock_symbol]="i3-lock"
 	[lock_symbol_size_percent]="i3-lock"
 	[unlock_symbol]="i3-lock"

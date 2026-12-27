@@ -14,7 +14,7 @@ fi
 
 # version
 
-version="2026-12-21"
+version="2026-12-26"
 
 # defaults
 
@@ -41,6 +41,9 @@ do
 			echo -e "Options:"
 			echo
 			echo -e "Note:             Without an option, the screen locks."
+			echo -e "                  The lock screen setting picks the cryptograph through xsecurelock,"
+			echo -e "                  a key lighting a random cell for every typed character, or the symbol through i3lock."
+			echo -e "                  The symbol shows whenever xsecurelock or the cryptograph programs are missing."
 			echo
 			echo -e "-l, --lock        [L]ock the screen until unlocked."
 			echo
@@ -100,6 +103,34 @@ size_canvas_symbol=2000
 symbol_unlock="⌬"
 duration_unlock_milliseconds=500
 name_setting_symbol_unlock="unlock_symbol"
+
+# lock screen: the cryptograph through xsecurelock, a settled key lighting a cell for every typed character, or the symbol through i3lock
+# the symbol whenever xsecurelock or the cryptograph programs are missing (2026-12-26)
+
+name_setting_screen="lock_screen"
+value_screen_cryptograph="cryptograph"
+value_screen_symbol="symbol"
+screen_lock="${value_screen_cryptograph}"
+path_screensaver="${directory_script}/${name_script_screensaver}"
+argument_cryptograph="--cryptograph"
+
+# xsecurelock takes its modules by absolute path, their names starting with saver_ and auth_, kept in the private runtime folder
+
+directory_modules_lock="${directory_runtime}/i3-lock-modules"
+name_module_saver="saver_i3-cryptograph"
+name_module_authentication="auth_i3-cryptograph"
+format_module_lock='#!/bin/sh\nexec "%s" %s %s\n'
+permissions_module_lock="700"
+pattern_window_secure='"xsecurelock"\)'
+variable_secure_saver="XSECURELOCK_GLOBAL_SAVER"
+variable_secure_authentication="XSECURELOCK_AUTH"
+
+# blanking stays with the standby timer of the settings
+
+variable_secure_blank="XSECURELOCK_BLANK_TIMEOUT"
+value_secure_blank_off="-1"
+format_variable="%s=%s"
+extension_partial=".partial"
 format_image_raw="BGRA:-"
 class_window_locker="i3lock"
 class_window_unlock="i3-unlock"
@@ -534,6 +565,7 @@ lock_settings_read () {
 	symbol_lock="${settings_current[${name_setting_symbol}]:-${symbol_lock}}"
 	percentage_symbol_lock="${settings_current[${name_setting_size}]:-${percentage_symbol_lock}}"
 	symbol_unlock="${settings_current[${name_setting_symbol_unlock}]:-${symbol_unlock}}"
+	screen_lock="${settings_current[${name_setting_screen}]:-${screen_lock}}"
 	duration_unlock_milliseconds="${settings_current[${name_setting_duration_unlock}]:-${duration_unlock_milliseconds}}"
 
 }
@@ -554,6 +586,71 @@ lock_arguments_set () {
 	then
 		list_arguments_lock+=( --image "${path_image}" )
 	fi
+
+}
+
+lock_secure_check () {
+
+	# use to succeed when the lock screen is the cryptograph and xsecurelock with the cryptograph programs can show it
+
+	[ "${screen_lock}" = "${value_screen_cryptograph}" ] &&
+	command -v "${name_locker_secure}" > "${sink}" &&
+	"${path_screensaver}" "${argument_cryptograph}" "${mode_cryptograph_check}" > "${sink}" 2>&1
+
+}
+
+lock_modules_write () {
+
+	# use to write the saver and authentication modules of xsecurelock, each starting the cryptograph in its mode, and fill list_environment_secure
+
+	local path_screensaver_absolute
+	local path_module
+	local name_module
+	local -A modes_module=(
+		[${name_module_saver}]="${mode_cryptograph_saver}"
+		[${name_module_authentication}]="${mode_cryptograph_authentication}"
+	)
+	local -a list_variables
+
+	path_screensaver_absolute="$(cd -- "${path_screensaver%/*}" && pwd)/${path_screensaver##*/}"
+
+	mkdir -p "${directory_modules_lock}"
+	chmod "${permissions_module_lock}" "${directory_modules_lock}"
+
+	for name_module in "${!modes_module[@]}"
+	do
+		path_module="${directory_modules_lock}/${name_module}"
+
+		printf "${format_module_lock}" "${path_screensaver_absolute}" "${argument_cryptograph}" "${modes_module[${name_module}]}" > "${path_module}${extension_partial}"
+		chmod "${permissions_module_lock}" "${path_module}${extension_partial}"
+		mv -f -- "${path_module}${extension_partial}" "${path_module}"
+	done
+
+	printf -v list_variables[0] "${format_variable}" "${variable_secure_saver}" "${directory_modules_lock}/${name_module_saver}"
+	printf -v list_variables[1] "${format_variable}" "${variable_secure_authentication}" "${directory_modules_lock}/${name_module_authentication}"
+	printf -v list_variables[2] "${format_variable}" "${variable_secure_blank}" "${value_secure_blank_off}"
+
+	list_environment_secure=( "${list_variables[@]}" )
+
+}
+
+lock_secure_shown_wait () {
+
+	# use to wait for the xsecurelock window over the screen, at most the locker attempts
+
+	local index_attempt
+
+	for (( index_attempt = 0; index_attempt < count_attempts_locker; index_attempt++ ))
+	do
+		if [[ "$("${command_windows}" "${list_arguments_windows[@]}" 2> "${sink}")" =~ ${pattern_window_secure} ]]
+		then
+			return
+		fi
+
+		sleep "${seconds_attempt_locker}"
+	done
+
+	return 1
 
 }
 
@@ -608,14 +705,6 @@ bars_restore () {
 
 }
 
-locker_running_check () {
-
-	# use to test for a lock already shown
-
-	pgrep -x -u "${name_user}" "${name_locker}" > "${sink}"
-
-}
-
 lock_wait () {
 
 	# use to lock without fork until unlocked, xss-lock holds sleep until locked and sees the unlock when this script ends
@@ -626,26 +715,46 @@ lock_wait () {
 	fi
 
 	local -a list_arguments_lock
+	local -a list_environment_secure
 	local id_locker
 	local status_locker
 	local text_status_end
-	local id_window_unlock
+	local id_window_unlock=""
+	local state_secure=0
 
-	lock_arguments_set
+	if lock_secure_check
+	then
+		state_secure=1
 
-	bars_hide
+		lock_modules_write
 
-	lock_log_write "${event_log_start}" "${mode_lock_waiting}"
+		bars_hide
 
-	"${name_locker}"			\
-		--nofork				\
-		"${list_arguments_lock[@]}" 2> >(lock_errors_record) &
+		lock_log_write "${event_log_start}" "${mode_lock_waiting}"
 
-	id_locker=$!
+		env "${list_environment_secure[@]}" "${name_locker_secure}" 2> >(lock_errors_record) &
+
+		id_locker=$!
+	else
+		lock_arguments_set
+
+		bars_hide
+
+		lock_log_write "${event_log_start}" "${mode_lock_waiting}"
+
+		"${name_locker}"			\
+			--nofork				\
+			"${list_arguments_lock[@]}" 2> >(lock_errors_record) &
+
+		id_locker=$!
+	fi
 
 	lock_watch "${id_locker}" > "${sink}" 2>&1 &
 
-	unlock_window_open
+	if (( ! state_secure ))
+	then
+		unlock_window_open
+	fi
 
 	# only the locker keeps the sleep lock, sleep goes on once it is locked
 
@@ -660,6 +769,14 @@ lock_wait () {
 	printf -v text_status_end "${format_status_end}" "${status_locker}"
 
 	lock_log_write "${event_log_end}" "${text_status_end}"
+
+	# the cryptograph showed its end line before xsecurelock ended
+
+	if (( state_secure )) &&
+	   [ "${status_locker}" = "${status_unlocked}" ]
+	then
+		lock_log_write "${event_log_unlock}" "${value_screen_cryptograph}"
+	fi
 
 	unlock_window_close "${status_locker}"
 
@@ -881,7 +998,42 @@ lock_start () {
 	fi
 
 	local -a list_arguments_lock
+	local -a list_environment_secure
 	local id_locker
+	local text_status_end
+
+	# xsecurelock never forks, it runs on its own with the watch and the bars coming back when it ends, the menu goes on once it shows
+
+	if lock_secure_check
+	then
+		lock_modules_write
+
+		bars_hide
+
+		lock_log_write "${event_log_start}" "${mode_lock_forking}"
+
+		{
+			env "${list_environment_secure[@]}" "${name_locker_secure}" 2> >(lock_errors_record) &
+
+			id_locker=$!
+
+			lock_watch "${id_locker}" &
+
+			wait "${id_locker}"
+
+			printf -v text_status_end "${format_status_end}" "$?"
+
+			lock_log_write "${event_log_end}" "${text_status_end}"
+
+			bars_restore
+		} > "${sink}" 2>&1 &
+
+		disown
+
+		lock_secure_shown_wait
+
+		return
+	fi
 
 	lock_arguments_set
 

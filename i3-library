@@ -116,9 +116,17 @@ format_plain='%s'
 name_list_display="display"
 name_list_image="image"
 name_locker="i3lock"
+name_locker_secure="xsecurelock"
 name_program_python="python3"
 name_script_backgrounds="i3-backgrounds"
 name_script_notifications="i3-notifications"
+name_script_screensaver="i3-screensaver"
+
+# cryptograph modes of the lock, shared by the lock and the screensaver: the saver and authentication windows of xsecurelock, check succeeds when the lock can use it
+
+mode_cryptograph_saver="saver"
+mode_cryptograph_authentication="auth"
+mode_cryptograph_check="check"
 name_script_session="i3-session"
 name_setting_bar_position="bar_position"
 name_setting_duration_unlock="unlock_symbol_duration_milliseconds"
@@ -225,6 +233,25 @@ terminal_find () {
 	fi
 
 	options_execute_set "${terminal}"
+
+}
+
+locker_running_check () {
+
+	# use to succeed while a lock of either locker is shown for the user in the first argument, the session user without one
+
+	local name_user_locker="${1:-${name_user}}"
+	local name_program_locker
+
+	for name_program_locker in "${name_locker_secure}" "${name_locker}"
+	do
+		if pgrep -x -u "${name_user_locker}" "${name_program_locker}" > "${sink}"
+		then
+			return
+		fi
+	done
+
+	return 1
 
 }
 

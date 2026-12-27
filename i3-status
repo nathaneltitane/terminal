@@ -3105,7 +3105,7 @@ bar_second_mode_set () {
 		return
 	fi
 
-	if pgrep -x -u "${name_user_bar}" "${name_locker}" > "${sink}"
+	if locker_running_check "${name_user_bar}"
 	then
 		return
 	fi

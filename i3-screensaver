@@ -28,6 +28,13 @@ name_option_start="start"
 name_option_available="available"
 name_option_list="list"
 name_option_options="options"
+name_option_cryptograph="cryptograph"
+
+# cryptograph modes: its own window over the screen, or the saver and authentication windows of the lock, check succeeds when the lock can use it
+
+mode_cryptograph_window="window"
+mode_cryptograph="${mode_cryptograph_window}"
+name_application_cryptograph="cryptograph"
 
 # functions an application may bring, screensaver_<application>_available and screensaver_<application>_command
 
@@ -160,7 +167,7 @@ list_parameters_feh=(
 # each character is drawn once in the font and colours into an equal cell of a strip, kept per key, that the window copies from
 
 list_programs_cryptograph=(
-	python3
+	"${name_program_python}"
 	convert
 	fc-match
 	xrandr
@@ -221,13 +228,16 @@ declare -A escapes_label=(
 	['%']='%%'
 )
 
-# cryptograph window program, run by python with the cells file, screen and cell sizes, speed, background colour, window class, the characters of the cells, the count of key characters first among them,
-# the begin and end lines, the end line duration and the monitors as width height x y
+# cryptograph window program, run by python with its mode (window, saver or auth), the highlight and warning cells files of the auth mode, the cells file, screen and cell sizes, speed,
+# background colour, window class, the characters of the cells, the count of key characters first among them, the begin and end lines, the end line duration and the monitors as width height x y
 
 program_window_cryptograph='
 import ctypes
+import os
 import random
+import select
 import signal
+import subprocess
 import sys
 import time
 
@@ -237,6 +247,8 @@ mask_back_pixel = 1 << 1
 mask_backing_store = 1 << 6
 mask_override_redirect = 1 << 9
 mask_cursor = 1 << 14
+mask_exposure = 1 << 15
+type_event_expose = 12
 store_backing_always = 2
 class_input_output = 1
 format_image_z = 2
@@ -244,6 +256,7 @@ size_pad_bits = 32
 depth_cursor = 1
 size_cursor_pixels = 1
 count_bytes_pixel = 4
+size_event_bytes = 192
 base_color = 16
 count_fields_monitor = 4
 seconds_idle = 0.01
@@ -263,7 +276,50 @@ count_rows_minimum = count_rows_frame + 1
 duration_end_default_milliseconds = 0
 signals_interruption = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)
 
+# modes: its own window over the screen, the saver window of the locker, or the authentication window of the locker reading the keys typed
+
+mode_window = "window"
+mode_saver = "saver"
+mode_authentication = "auth"
+name_variable_window = "XSCREENSAVER_WINDOW"
+name_variable_protocol = "XSECURELOCK_AUTHPROTO"
+name_variable_user = "USER"
+directory_helpers_locker = "/usr/libexec/xsecurelock"
+name_protocol_default = "authproto_pam"
+separator_path = "/"
+status_authenticated = 0
+status_cancelled = 1
+
+# keys as the locker hands them over, one byte each
+
+byte_backspace = 0x08
+byte_delete = 0x7F
+byte_clear_line = 0x15
+byte_clear_all = 0x01
+byte_escape = 0x1B
+byte_return = 0x0D
+byte_newline = 0x0A
+byte_null = 0x00
+byte_control_last = 0x1F
+mask_continuation = 0xC0
+value_continuation = 0x80
+length_password_maximum = 1024
+seconds_authentication_idle = 30
+seconds_failure_shown = 1.5
+
+# protocol packets: type, space, length, newline, message, newline
+
+type_prompt_password = "P"
+type_prompt_user = "U"
+type_response_password = b"p"
+type_response_user = b"u"
+type_response_cancelled = b"x"
+format_packet_header = b"%c %d\n"
+byte_packet_end = b"\n"
+separator_packet_header = " "
+
 class AttributesSet(ctypes.Structure):
+
 	_fields_ = [
 		("background_pixmap", ctypes.c_ulong),
 		("background_pixel", ctypes.c_ulong),
@@ -283,6 +339,7 @@ class AttributesSet(ctypes.Structure):
 	]
 
 class ColorX(ctypes.Structure):
+
 	_fields_ = [
 		("pixel", ctypes.c_ulong),
 		("red", ctypes.c_ushort),
@@ -293,6 +350,7 @@ class ColorX(ctypes.Structure):
 	]
 
 class HintClass(ctypes.Structure):
+
 	_fields_ = [
 		("res_name", ctypes.c_char_p),
 		("res_class", ctypes.c_char_p),
@@ -319,31 +377,50 @@ library_x.XCreateImage.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_ui
 library_x.XPutImage.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_uint, ctypes.c_uint]
 library_x.XCreateWindow.restype = ctypes.c_ulong
 library_x.XCreateWindow.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_int, ctypes.c_uint, ctypes.c_uint, ctypes.c_uint, ctypes.c_int, ctypes.c_uint, ctypes.c_void_p, ctypes.c_ulong, ctypes.POINTER(AttributesSet)]
+library_x.XChangeWindowAttributes.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_ulong, ctypes.POINTER(AttributesSet)]
 library_x.XSetClassHint.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.POINTER(HintClass)]
+library_x.XSelectInput.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_long]
 library_x.XMapRaised.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+library_x.XMapWindow.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+library_x.XPending.argtypes = [ctypes.c_void_p]
+library_x.XNextEvent.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
 library_x.XFlush.argtypes = [ctypes.c_void_p]
 library_x.XSync.argtypes = [ctypes.c_void_p, ctypes.c_int]
 
-path_cells = sys.argv[1]
-width_screen = int(sys.argv[2])
-height_screen = int(sys.argv[3])
-width_cell = int(sys.argv[4])
-height_cell = int(sys.argv[5])
-characters_per_second = int(sys.argv[6])
-pixel_background = int(sys.argv[7].lstrip("#"), base_color)
-name_class_window = sys.argv[8].encode()
-characters_cells = sys.argv[9]
-count_characters_key = int(sys.argv[10])
-text_begin = sys.argv[11]
-text_end = sys.argv[12]
-duration_end_milliseconds = int(sys.argv[13] or duration_end_default_milliseconds)
-values_monitors = [int(value_monitor) for value_monitor in sys.argv[14:]]
+mode_cryptograph = sys.argv[1]
+path_cells_highlight = sys.argv[2]
+path_cells_warning = sys.argv[3]
+path_cells = sys.argv[4]
+width_screen = int(sys.argv[5])
+height_screen = int(sys.argv[6])
+width_cell = int(sys.argv[7])
+height_cell = int(sys.argv[8])
+characters_per_second = int(sys.argv[9])
+pixel_background = int(sys.argv[10].lstrip("#"), base_color)
+name_class_window = sys.argv[11].encode()
+characters_cells = sys.argv[12]
+count_characters_key = int(sys.argv[13])
+text_begin = sys.argv[14]
+text_end = sys.argv[15]
+duration_end_milliseconds = int(sys.argv[16] or duration_end_default_milliseconds)
+values_monitors = [int(value_monitor) for value_monitor in sys.argv[17:]]
 indexes_character = {character_cell: index_cell for index_cell, character_cell in enumerate(characters_cells)}
 
-pixels_cells = open(path_cells, "rb").read()
-count_cells = len(pixels_cells) // (width_cell * height_cell * count_bytes_pixel)
+if mode_cryptograph not in (mode_window, mode_saver, mode_authentication):
+	sys.exit(1)
 
-if count_cells != len(characters_cells) or not count_characters_key:
+def pixels_read(path_strip):
+
+	pixels_strip = open(path_strip, "rb").read()
+
+	if len(pixels_strip) // (width_cell * height_cell * count_bytes_pixel) != len(characters_cells):
+		sys.exit(1)
+
+	return pixels_strip
+
+pixels_cells = pixels_read(path_cells)
+
+if not count_characters_key:
 	sys.exit(1)
 
 display = library_x.XOpenDisplay(None)
@@ -355,8 +432,24 @@ number_screen = library_x.XDefaultScreen(display)
 window_root = library_x.XDefaultRootWindow(display)
 depth_screen = library_x.XDefaultDepth(display, number_screen)
 
-buffer_cells = ctypes.create_string_buffer(pixels_cells, len(pixels_cells))
-image_cells = library_x.XCreateImage(display, library_x.XDefaultVisual(display, number_screen), depth_screen, format_image_z, 0, buffer_cells, width_cell * count_cells, height_cell, size_pad_bits, 0)
+# each strip kept in its buffer for as long as its image lives
+
+buffers_cells = []
+
+def image_create(pixels_strip):
+
+	buffer_strip = ctypes.create_string_buffer(pixels_strip, len(pixels_strip))
+	buffers_cells.append(buffer_strip)
+
+	return library_x.XCreateImage(display, library_x.XDefaultVisual(display, number_screen), depth_screen, format_image_z, 0, buffer_strip, width_cell * len(characters_cells), height_cell, size_pad_bits, 0)
+
+image_cells = image_create(pixels_cells)
+image_cells_highlight = image_cells
+image_cells_warning = image_cells
+
+if mode_cryptograph == mode_authentication:
+	image_cells_highlight = image_create(pixels_read(path_cells_highlight))
+	image_cells_warning = image_create(pixels_read(path_cells_warning))
 
 # empty cursor, the pointer stays hidden over the window
 
@@ -364,22 +457,39 @@ pixmap_cursor = library_x.XCreatePixmap(display, window_root, size_cursor_pixels
 color_cursor = ColorX()
 cursor_empty = library_x.XCreatePixmapCursor(display, pixmap_cursor, pixmap_cursor, ctypes.byref(color_cursor), ctypes.byref(color_cursor), 0, 0)
 
-# override redirect like the lock windows, out of the window manager, over every monitor
-
 attributes_set = AttributesSet()
 attributes_set.background_pixel = pixel_background
 attributes_set.backing_store = store_backing_always
 attributes_set.override_redirect = 1
 attributes_set.cursor = cursor_empty
-window_cryptograph = library_x.XCreateWindow(display, window_root, 0, 0, width_screen, height_screen, 0, depth_screen, class_input_output, None, mask_back_pixel | mask_backing_store | mask_override_redirect | mask_cursor, ctypes.byref(attributes_set))
-hint_class = HintClass(name_class_window, name_class_window)
-library_x.XSetClassHint(display, window_cryptograph, ctypes.byref(hint_class))
+
+if mode_cryptograph == mode_window:
+
+	# override redirect like the lock windows, out of the window manager, over every monitor
+
+	window_cryptograph = library_x.XCreateWindow(display, window_root, 0, 0, width_screen, height_screen, 0, depth_screen, class_input_output, None, mask_back_pixel | mask_backing_store | mask_override_redirect | mask_cursor, ctypes.byref(attributes_set))
+	hint_class = HintClass(name_class_window, name_class_window)
+	library_x.XSetClassHint(display, window_cryptograph, ctypes.byref(hint_class))
+else:
+
+	# the window the locker hands over, filled and kept by the server, redrawn when uncovered
+
+	text_window = os.environ.get(name_variable_window, "")
+	window_cryptograph = int(text_window) if text_window.isdigit() else 0
+
+	if not window_cryptograph:
+		sys.exit(1)
+
+	library_x.XChangeWindowAttributes(display, window_cryptograph, mask_back_pixel | mask_backing_store, ctypes.byref(attributes_set))
+	library_x.XSelectInput(display, window_cryptograph, mask_exposure)
+
 context_cryptograph = library_x.XCreateGC(display, window_cryptograph, 0, None)
 library_x.XMapRaised(display, window_cryptograph)
 
 # a grid of whole cells centred on each monitor, the begin line on its first row, the key rows after it and the end line after the key
 
 class GridMonitor:
+
 	def __init__(self, x, y, columns, rows):
 
 		self.x = x
@@ -389,6 +499,8 @@ class GridMonitor:
 		self.cells_key = columns * (rows - count_rows_frame)
 		self.seconds_start = 0
 		self.ended = False
+		self.characters_key = []
+		self.order_highlight = []
 
 grids_monitor = []
 
@@ -398,9 +510,9 @@ for index_monitor in range(0, len(values_monitors) - count_fields_monitor + 1, c
 	count_rows = max(count_rows_minimum, height_monitor // height_cell)
 	grids_monitor.append(GridMonitor(x_monitor + (width_monitor - count_columns * width_cell) // divisor_centre, y_monitor + (height_monitor - count_rows * height_cell) // divisor_centre, count_columns, count_rows))
 
-def cell_draw(grid_monitor, index_row, index_column, index_strip):
+def cell_draw(grid_monitor, index_row, index_column, index_strip, image_strip = None):
 
-	library_x.XPutImage(display, window_cryptograph, context_cryptograph, image_cells, index_strip * width_cell, 0, grid_monitor.x + index_column * width_cell, grid_monitor.y + index_row * height_cell, width_cell, height_cell)
+	library_x.XPutImage(display, window_cryptograph, context_cryptograph, image_strip or image_cells, index_strip * width_cell, 0, grid_monitor.x + index_column * width_cell, grid_monitor.y + index_row * height_cell, width_cell, height_cell)
 
 def cells_clear(grid_monitor, index_row, index_column, count_rows_cleared, count_columns_cleared):
 
@@ -429,14 +541,19 @@ def key_settled_count(grid_monitor, seconds_now):
 def key_frame_draw(grid_monitor, seconds_now):
 
 	count_settled = key_settled_count(grid_monitor, seconds_now)
+
 	if count_settled == grid_monitor.cells_key:
 		if not grid_monitor.ended:
 			line_draw(grid_monitor, grid_monitor.rows - 1, text_end)
 			grid_monitor.ended = True
+
 		if seconds_now - grid_monitor.seconds_start >= grid_monitor.cells_key / characters_per_second + seconds_hold:
 			key_start(grid_monitor, seconds_now)
+
 		return
+
 	index_row_key, index_column_settled = divmod(count_settled, grid_monitor.columns)
+
 	for index_column in range(index_column_settled, grid_monitor.columns):
 		cell_draw(grid_monitor, index_row_key + offset_row_key, index_column, random.randrange(count_characters_key))
 
@@ -446,11 +563,13 @@ def key_interrupt(grid_monitor, seconds_now):
 
 	if grid_monitor.ended:
 		return
+
 	index_row_key, index_column_settled = divmod(key_settled_count(grid_monitor, seconds_now), grid_monitor.columns)
 	cells_clear(grid_monitor, index_row_key + offset_row_key, index_column_settled, 1, grid_monitor.columns - index_column_settled)
 	line_draw(grid_monitor, index_row_key + offset_row_key + 1, text_end)
 
 class InterruptionReceived(Exception):
+
 	pass
 
 def interruption_raise(number_signal, frame_current):
@@ -460,22 +579,271 @@ def interruption_raise(number_signal, frame_current):
 for number_signal in signals_interruption:
 	signal.signal(number_signal, interruption_raise)
 
-try:
+def events_expose_read():
+
+	# use to drain the pending events, true when one of them uncovered the window
+
+	buffer_event = ctypes.create_string_buffer(size_event_bytes)
+	exposed = False
+
+	while library_x.XPending(display):
+		library_x.XNextEvent(display, buffer_event)
+
+		if ctypes.c_int.from_buffer(buffer_event).value == type_event_expose:
+			exposed = True
+
+	return exposed
+
+def animation_run():
+
+	# use to generate keys until interrupted
+
 	seconds_frame = time.monotonic()
+
 	for grid_monitor in grids_monitor:
 		key_start(grid_monitor, seconds_frame)
+
 	while True:
 		seconds_frame = time.monotonic()
+
 		for grid_monitor in grids_monitor:
 			key_frame_draw(grid_monitor, seconds_frame)
+
 		library_x.XFlush(display)
 		time.sleep(max(seconds_idle, 1 / frames_per_second - (time.monotonic() - seconds_frame)))
+
+# the authentication window shows one settled key, each typed character lights another of its cells at random, never the one typed
+# backspace dims the last lit cell, a wrong password shows the lit cells in the warning colour, a right one ends the key with its end line
+
+def key_settle(grid_monitor):
+
+	grid_monitor.characters_key = [random.randrange(count_characters_key) for index_cell in range(grid_monitor.cells_key)]
+	grid_monitor.order_highlight = random.sample(range(grid_monitor.cells_key), grid_monitor.cells_key)
+
+def key_cell_draw(grid_monitor, index_cell, image_strip):
+
+	index_row_key, index_column = divmod(index_cell, grid_monitor.columns)
+	cell_draw(grid_monitor, index_row_key + offset_row_key, index_column, grid_monitor.characters_key[index_cell], image_strip)
+
+def key_lit_find(grid_monitor, count_lit):
+
+	# use to list the cells lit by count_lit characters, past every cell the order starts over
+
+	return [grid_monitor.order_highlight[index_lit % grid_monitor.cells_key] for index_lit in range(count_lit)]
+
+def key_draw(grid_monitor, count_lit, image_lit):
+
+	cells_clear(grid_monitor, 0, 0, grid_monitor.rows, grid_monitor.columns)
+	line_draw(grid_monitor, 0, text_begin)
+
+	for index_cell in range(grid_monitor.cells_key):
+		key_cell_draw(grid_monitor, index_cell, image_cells)
+
+	for index_cell in key_lit_find(grid_monitor, count_lit):
+		key_cell_draw(grid_monitor, index_cell, image_lit)
+
+def key_count_change(count_before, count_after):
+
+	# use to light or dim the cells between two counts of typed characters
+
+	for grid_monitor in grids_monitor:
+		if count_after > count_before:
+			for index_lit in range(count_before, count_after):
+				key_cell_draw(grid_monitor, grid_monitor.order_highlight[index_lit % grid_monitor.cells_key], image_cells_highlight)
+		else:
+			for index_lit in range(count_after, count_before):
+				key_cell_draw(grid_monitor, grid_monitor.order_highlight[index_lit % grid_monitor.cells_key], image_cells)
+
+	library_x.XFlush(display)
+
+def characters_count(password_typed):
+
+	# use to count the characters of the typed bytes, continuation bytes of a character count with it
+
+	return sum(1 for byte_typed in password_typed if byte_typed & mask_continuation != value_continuation)
+
+def character_last_remove(password_typed):
+
+	# use to drop the last character of the typed bytes with its continuation bytes
+
+	while password_typed:
+		byte_last = password_typed.pop()
+
+		if byte_last & mask_continuation != value_continuation:
+			break
+
+def password_clear(password_typed):
+
+	# use to overwrite the typed bytes before they go
+
+	for index_byte in range(len(password_typed)):
+		password_typed[index_byte] = 0
+
+	password_typed.clear()
+
+def protocol_path_find():
+
+	name_protocol = os.environ.get(name_variable_protocol) or name_protocol_default
+
+	if name_protocol.startswith(separator_path):
+		return name_protocol
+
+	return directory_helpers_locker + separator_path + name_protocol
+
+def packet_write(stream_protocol, type_packet, message_packet):
+
+	stream_protocol.write(format_packet_header % (type_packet[0], len(message_packet)) + bytes(message_packet) + byte_packet_end)
+	stream_protocol.flush()
+
+def packet_read(stream_protocol):
+
+	# use to read one packet as its type and message, none at the end
+
+	line_header = stream_protocol.readline()
+
+	if not line_header:
+		return None, b""
+
+	type_packet, _, length_message = line_header.decode().strip().partition(separator_packet_header)
+	message_packet = stream_protocol.read(int(length_message or 0))
+	stream_protocol.read(len(byte_packet_end))
+
+	return type_packet, message_packet
+
+def password_check(password_typed):
+
+	# use to hand the typed password to the protocol helper, true when it accepts it
+
+	try:
+		process_protocol = subprocess.Popen([protocol_path_find()], stdin = subprocess.PIPE, stdout = subprocess.PIPE)
+	except OSError:
+		return False
+
+	while True:
+		type_packet, message_packet = packet_read(process_protocol.stdout)
+
+		if type_packet is None:
+			break
+
+		if type_packet == type_prompt_password:
+			packet_write(process_protocol.stdin, type_response_password, password_typed)
+			password_clear(password_typed)
+
+		elif type_packet == type_prompt_user:
+			packet_write(process_protocol.stdin, type_response_user, os.environ.get(name_variable_user, "").encode())
+
+		elif type_packet.isupper():
+			packet_write(process_protocol.stdin, type_response_cancelled, b"")
+
+	process_protocol.stdin.close()
+
+	return process_protocol.wait() == status_authenticated
+
+def authentication_run():
+
+	# use to read the typed keys until the password is accepted, escape or a pause cancels
+
+	password_typed = bytearray()
+	count_lit = 0
+	seconds_typed = time.monotonic()
+
+	for grid_monitor in grids_monitor:
+		key_settle(grid_monitor)
+		key_draw(grid_monitor, count_lit, image_cells_highlight)
+
+	library_x.XFlush(display)
+
+	while True:
+		if events_expose_read():
+			for grid_monitor in grids_monitor:
+				key_draw(grid_monitor, count_lit, image_cells_highlight)
+
+			library_x.XFlush(display)
+
+		if time.monotonic() - seconds_typed > seconds_authentication_idle:
+			password_clear(password_typed)
+			return status_cancelled
+
+		list_ready, _, _ = select.select([sys.stdin.fileno()], [], [], 1 / frames_per_second)
+
+		if not list_ready:
+			continue
+
+		bytes_typed = os.read(sys.stdin.fileno(), 1)
+
+		if not bytes_typed:
+			password_clear(password_typed)
+			return status_cancelled
+
+		seconds_typed = time.monotonic()
+		byte_typed = bytes_typed[0]
+
+		if byte_typed in (byte_escape, byte_null):
+			password_clear(password_typed)
+			return status_cancelled
+
+		if byte_typed in (byte_backspace, byte_delete):
+			character_last_remove(password_typed)
+
+		elif byte_typed in (byte_clear_line, byte_clear_all):
+			password_clear(password_typed)
+
+		elif byte_typed in (byte_return, byte_newline):
+			if password_check(password_typed):
+				for grid_monitor in grids_monitor:
+					line_draw(grid_monitor, grid_monitor.rows - 1, text_end)
+
+				library_x.XSync(display, 0)
+				time.sleep(duration_end_milliseconds / milliseconds_second)
+
+				return status_authenticated
+
+			for grid_monitor in grids_monitor:
+				key_draw(grid_monitor, count_lit, image_cells_warning)
+
+			library_x.XSync(display, 0)
+			time.sleep(seconds_failure_shown)
+			password_clear(password_typed)
+
+			for grid_monitor in grids_monitor:
+				key_settle(grid_monitor)
+				key_draw(grid_monitor, 0, image_cells_highlight)
+
+			library_x.XFlush(display)
+			count_lit = 0
+			seconds_typed = time.monotonic()
+
+			continue
+
+		elif byte_typed > byte_control_last and len(password_typed) < length_password_maximum:
+			password_typed.append(byte_typed)
+
+		count_typed = characters_count(password_typed)
+		key_count_change(count_lit, count_typed)
+		count_lit = count_typed
+
+try:
+	if mode_cryptograph == mode_authentication:
+		sys.exit(authentication_run())
+
+	animation_run()
 except InterruptionReceived:
 	for number_signal in signals_interruption:
 		signal.signal(number_signal, signal.SIG_IGN)
+
+	# the saver ends cleanly and the authentication window cancels at once, the own window keeps its end line
+
+	if mode_cryptograph == mode_saver:
+		sys.exit(status_authenticated)
+
+	if mode_cryptograph == mode_authentication:
+		sys.exit(status_cancelled)
+
 	seconds_frame = time.monotonic()
+
 	for grid_monitor in grids_monitor:
 		key_interrupt(grid_monitor, seconds_frame)
+
 	library_x.XSync(display, 0)
 	time.sleep(duration_end_milliseconds / milliseconds_second)
 '
@@ -527,7 +895,7 @@ file_models_shown="${directory_state}/screensaver-models-shown"
 
 # version
 
-version="2026-12-21"
+version="2026-12-26"
 
 # defaults
 
@@ -555,9 +923,29 @@ do
 			option="${name_option_options}"
 		;;
 
+		-c|--cryptograph)
+			option="${name_option_cryptograph}"
+			mode_cryptograph="${2}"
+
+			if [ "${mode_cryptograph}" != "${mode_cryptograph_saver}" ] &&
+			   [ "${mode_cryptograph}" != "${mode_cryptograph_authentication}" ] &&
+			   [ "${mode_cryptograph}" != "${mode_cryptograph_check}" ]
+			then
+				echo
+				echo -e "Usage: ./${script} -c ${mode_cryptograph_saver}|${mode_cryptograph_authentication}|${mode_cryptograph_check}"
+				echo
+				echo -e "Unknown cryptograph mode: '${mode_cryptograph}'"
+				echo
+
+				exit 1
+			fi
+
+			shift
+		;;
+
 		-h|--help)
 			echo
-			echo -e "Usage: ./${script} -s | -a | -l | -o | -h"
+			echo -e "Usage: ./${script} -s | -a | -l | -o | -c [Mode] | -h"
 			echo
 			echo -e "Options:"
 			echo
@@ -577,6 +965,10 @@ do
 			echo -e "-o, --options     List the [o]ptions of the installed applications:"
 			echo -e "                  tab-separated setting, application, label, minimum, maximum and choices."
 			echo
+			echo -e "-c, --cryptograph Run the [c]ryptograph for the lock with its screensaver options:"
+			echo -e "                  ${mode_cryptograph_saver} draws into the saver window, ${mode_cryptograph_authentication} into the password window lighting a cell per typed key,"
+			echo -e "                  ${mode_cryptograph_check} succeeds when its programs are installed."
+			echo
 			echo -e "-h, --help        Show [h]elp and usage information."
 			echo
 			echo -e "'${script}'       [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
@@ -594,7 +986,7 @@ do
 
 		*)
 			echo
-			echo -e "Usage: ./${script} -s | -a | -l | -o | -h"
+			echo -e "Usage: ./${script} -s | -a | -l | -o | -c [Mode] | -h"
 			echo
 			echo -e "Unknown option: '${script} ${1}':"
 			echo -e "Type './${script} -h' for help and usage information."
@@ -1203,6 +1595,9 @@ screensaver_cryptograph_command () {
 	local line_monitor
 	local width_screen
 	local height_screen
+	local color_highlight_cells
+	local path_cells_highlight=""
+	local path_cells_warning=""
 	local list_monitors=()
 
 	while (( $# >= count_fields_parameter ))
@@ -1257,6 +1652,27 @@ screensaver_cryptograph_command () {
 		return 1
 	fi
 
+	# the password window lights typed cells in the highlight, the scheme text when the key already shows the highlight, and a wrong password in the urgent colour
+
+	if [ "${mode_cryptograph}" = "${mode_cryptograph_authentication}" ]
+	then
+		color_highlight_cells="${color_selected_background}"
+
+		if [ "${color_highlight_cells,,}" = "${color_text,,}" ]
+		then
+			color_highlight_cells="${color_foreground}"
+		fi
+
+		IFS="${separator_field}" read -r path_cells_highlight _ < <(cryptograph_cells_create "${file_font}" "${characters_cells}" "${parameters_cryptograph[${parameter_size}]}" "${color_highlight_cells}" "${color_fill}")
+		IFS="${separator_field}" read -r path_cells_warning _ < <(cryptograph_cells_create "${file_font}" "${characters_cells}" "${parameters_cryptograph[${parameter_size}]}" "${color_urgent}" "${color_fill}")
+
+		if [ ! -s "${path_cells_highlight}" ] ||
+		   [ ! -s "${path_cells_warning}" ]
+		then
+			return 1
+		fi
+	fi
+
 	text_screen="$("${command_display}" "${argument_screen_display}" 2> "${sink}")"
 
 	if [[ ! "${text_screen}" =~ ${pattern_screen_display} ]]
@@ -1284,6 +1700,9 @@ screensaver_cryptograph_command () {
 		"${name_program_python}"
 		-I
 		-c "${program_window_cryptograph}"
+		"${mode_cryptograph}"
+		"${path_cells_highlight}"
+		"${path_cells_warning}"
 		"${path_cells}"
 		"${width_screen}"
 		"${height_screen}"
@@ -1386,6 +1805,36 @@ then
 	options_list
 
 	exit
+fi
+
+# the lock runs the cryptograph with its screensaver options, whichever application the screensaver shows
+
+if [ "${option}" = "${name_option_cryptograph}" ]
+then
+	if [ "${mode_cryptograph}" = "${mode_cryptograph_check}" ]
+	then
+		screensaver_cryptograph_available
+
+		exit
+	fi
+
+	settings_current_read
+
+	list_parameters_options=()
+	read -r -a list_options_selected <<< "${options_application[${name_application_cryptograph}]}"
+
+	for name_option_selected in "${list_options_selected[@]}"
+	do
+		option_parameters_add "${name_application_cryptograph}${separator_setting}${name_option_selected}"
+	done
+
+	if ! screensaver_cryptograph_available ||
+	   ! screensaver_cryptograph_command "${list_parameters_options[@]}"
+	then
+		exit 1
+	fi
+
+	exec "${list_command_screensaver[@]}" > "${sink}" 2>&1
 fi
 
 settings_current_read
