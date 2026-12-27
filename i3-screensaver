@@ -295,8 +295,32 @@ status_cancelled = 1
 # a program fault ends with a status of its own, the authentication module then hands over to the stock password prompt of the locker
 
 status_broken = 2
+name_global_saver = "id_saver_frozen"
 text_fault_protocol = "x protocol error\n"
 text_fault_connection = "x connection lost\n"
+
+# the saver freezes at the first key like an interrupted screensaver and hands its screen over in the runtime folder
+# the password window draws that screen and lights its characters, a cancel starts the next key
+
+name_variable_runtime = "XDG_RUNTIME_DIR"
+name_file_saver = "i3-screensaver-cryptograph-saver"
+name_file_snapshot = "i3-screensaver-cryptograph-snapshot"
+extension_partial = ".partial"
+signal_freeze = signal.SIGUSR1
+signal_resume = signal.SIGUSR2
+seconds_snapshot_wait = 1.0
+seconds_snapshot_poll = 0.02
+separator_snapshot = " "
+separator_characters = ","
+separator_lines = "\n"
+count_fields_snapshot = 3
+directory_processes = "/proc"
+name_file_command = "cmdline"
+separator_command = b"\0"
+index_command_mode = 4
+index_field_characters = 2
+mode_file_read_bytes = "rb"
+mode_file_write = "w"
 
 # keys as the locker hands them over, one byte each
 
@@ -389,6 +413,7 @@ library_x.XChangeWindowAttributes.argtypes = [ctypes.c_void_p, ctypes.c_ulong, c
 library_x.XSetClassHint.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.POINTER(HintClass)]
 library_x.XSelectInput.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_long]
 library_x.XMapRaised.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+library_x.XClearWindow.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
 library_x.XMapWindow.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
 library_x.XPending.argtypes = [ctypes.c_void_p]
 library_x.XNextEvent.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
@@ -435,6 +460,11 @@ if not count_characters_key:
 
 def fault_exit(type_fault, value_fault, trace_fault):
 	traceback.print_exception(type_fault, value_fault, trace_fault)
+
+	try:
+		saver_signal(globals().get(name_global_saver, 0), signal_resume)
+	except Exception:
+		pass
 	sys.stderr.flush()
 	os._exit(status_broken)
 
@@ -514,6 +544,10 @@ else:
 	library_x.XChangeWindowAttributes(display, window_cryptograph, mask_back_pixel | mask_backing_store, ctypes.byref(attributes_set))
 	library_x.XSelectInput(display, window_cryptograph, mask_exposure)
 
+	# a changed background paints only once cleared, the margins beside the grid kept the white of the locker window (2026-12-27)
+
+	library_x.XClearWindow(display, window_cryptograph)
+
 context_cryptograph = library_x.XCreateGC(display, window_cryptograph, 0, None)
 library_x.XMapRaised(display, window_cryptograph)
 
@@ -532,6 +566,9 @@ class GridMonitor:
 		self.ended = False
 		self.characters_key = []
 		self.order_highlight = []
+		self.characters_shown = [0] * self.cells_key
+		self.count_shown = self.cells_key
+		self.row_end = rows - 1
 
 grids_monitor = []
 
@@ -585,8 +622,12 @@ def key_frame_draw(grid_monitor, seconds_now):
 
 	index_row_key, index_column_settled = divmod(count_settled, grid_monitor.columns)
 
+	# the characters drawn are kept, the settled ones hand over to the password window
+
 	for index_column in range(index_column_settled, grid_monitor.columns):
-		cell_draw(grid_monitor, index_row_key + offset_row_key, index_column, random.randrange(count_characters_key))
+		index_character = random.randrange(count_characters_key)
+		grid_monitor.characters_shown[index_row_key * grid_monitor.columns + index_column] = index_character
+		cell_draw(grid_monitor, index_row_key + offset_row_key, index_column, index_character)
 
 # an interruption cuts the key at its settled characters, the end line follows on the next row and stays for the unlock symbol duration
 
@@ -609,6 +650,112 @@ def interruption_raise(number_signal, frame_current):
 
 for number_signal in signals_interruption:
 	signal.signal(number_signal, interruption_raise)
+
+# the saver freezes and resumes on the signals of the password window, its process found by the file it keeps
+
+directory_runtime = os.environ.get(name_variable_runtime, "")
+path_saver = directory_runtime + separator_path + name_file_saver
+path_snapshot = directory_runtime + separator_path + name_file_snapshot
+requests_saver = {signal_freeze: False, signal_resume: False}
+
+def saver_request(number_signal, frame_current):
+
+	requests_saver[number_signal] = True
+
+def file_write(path_file, text_file):
+
+	# use to replace a file at once, a reader never finds it half written
+
+	with open(path_file + extension_partial, mode_file_write) as stream_file:
+		stream_file.write(text_file)
+
+	os.replace(path_file + extension_partial, path_file)
+
+def snapshot_text_make(seconds_now):
+
+	# use to describe the frozen screen per monitor: shown characters, row of the end line, the characters
+
+	list_lines = []
+
+	for grid_monitor in grids_monitor:
+		count_shown = grid_monitor.cells_key if grid_monitor.ended else key_settled_count(grid_monitor, seconds_now)
+		row_end = grid_monitor.rows - 1 if grid_monitor.ended else count_shown // grid_monitor.columns + offset_row_key + 1
+		text_characters = separator_characters.join(str(index_character) for index_character in grid_monitor.characters_shown[:count_shown])
+		list_lines.append(separator_snapshot.join((str(count_shown), str(row_end), text_characters)))
+
+	return separator_lines.join(list_lines)
+
+def saver_find():
+
+	# use to find the running saver, its process number only while that process is the saver
+
+	try:
+		text_saver = open(path_saver).read().strip()
+		fields_command = open(directory_processes + separator_path + text_saver + separator_path + name_file_command, mode_file_read_bytes).read().split(separator_command)
+	except OSError:
+		return 0
+
+	if not text_saver.isdigit() or len(fields_command) <= index_command_mode or fields_command[index_command_mode] != mode_saver.encode():
+		return 0
+
+	return int(text_saver)
+
+def saver_signal(id_saver, number_signal):
+
+	if not id_saver:
+		return
+
+	try:
+		os.kill(id_saver, number_signal)
+	except OSError:
+		pass
+
+def snapshot_read(id_saver):
+
+	# use to freeze the saver and draw its screen, true when every monitor was read
+
+	if not id_saver or not directory_runtime:
+		return False
+
+	try:
+		os.remove(path_snapshot)
+	except OSError:
+		pass
+
+	saver_signal(id_saver, signal_freeze)
+	seconds_limit = time.monotonic() + seconds_snapshot_wait
+
+	while time.monotonic() < seconds_limit:
+		try:
+			list_lines = open(path_snapshot).read().split(separator_lines)
+		except OSError:
+			time.sleep(seconds_snapshot_poll)
+			continue
+
+		if len(list_lines) != len(grids_monitor):
+			return False
+
+		for grid_monitor, line_snapshot in zip(grids_monitor, list_lines):
+			fields_snapshot = line_snapshot.split(separator_snapshot, count_fields_snapshot - 1)
+
+			if len(fields_snapshot) != count_fields_snapshot or not fields_snapshot[0].isdigit() or not fields_snapshot[1].isdigit():
+				return False
+
+			count_shown = int(fields_snapshot[0])
+			row_end = int(fields_snapshot[1])
+			characters_shown = [int(text_character) for text_character in fields_snapshot[index_field_characters].split(separator_characters) if text_character.isdigit()]
+
+			if count_shown > grid_monitor.cells_key or row_end >= grid_monitor.rows or len(characters_shown) != count_shown:
+				return False
+
+			grid_monitor.characters_key = characters_shown
+			grid_monitor.count_shown = count_shown
+			grid_monitor.row_end = row_end
+			grid_monitor.order_highlight = random.sample(range(count_shown), count_shown)
+
+		return True
+
+	return False
 
 def events_expose_read():
 
@@ -637,6 +784,32 @@ def animation_run():
 	while True:
 		seconds_frame = time.monotonic()
 
+		# the first key freezes the saver like an interrupted screensaver, the next key starts once the password window cancels
+
+		if requests_saver[signal_freeze]:
+			requests_saver[signal_freeze] = False
+			requests_saver[signal_resume] = False
+			text_snapshot = snapshot_text_make(seconds_frame)
+
+			for grid_monitor in grids_monitor:
+				key_interrupt(grid_monitor, seconds_frame)
+
+			library_x.XFlush(display)
+			file_write(path_snapshot, text_snapshot)
+
+			while not requests_saver[signal_resume]:
+				if requests_saver[signal_freeze]:
+					requests_saver[signal_freeze] = False
+					file_write(path_snapshot, text_snapshot)
+
+				time.sleep(seconds_snapshot_poll)
+
+			requests_saver[signal_resume] = False
+			seconds_frame = time.monotonic()
+
+			for grid_monitor in grids_monitor:
+				key_start(grid_monitor, seconds_frame)
+
 		for grid_monitor in grids_monitor:
 			key_frame_draw(grid_monitor, seconds_frame)
 
@@ -650,6 +823,8 @@ def key_settle(grid_monitor):
 
 	grid_monitor.characters_key = [random.randrange(count_characters_key) for index_cell in range(grid_monitor.cells_key)]
 	grid_monitor.order_highlight = random.sample(range(grid_monitor.cells_key), grid_monitor.cells_key)
+	grid_monitor.count_shown = grid_monitor.cells_key
+	grid_monitor.row_end = grid_monitor.rows - 1
 
 def key_cell_draw(grid_monitor, index_cell, image_strip):
 
@@ -660,15 +835,20 @@ def key_lit_find(grid_monitor, count_lit):
 
 	# use to list the cells lit by count_lit characters, past every cell the order starts over
 
-	return [grid_monitor.order_highlight[index_lit % grid_monitor.cells_key] for index_lit in range(count_lit)]
+	if not grid_monitor.count_shown:
+		return []
+
+	return [grid_monitor.order_highlight[index_lit % grid_monitor.count_shown] for index_lit in range(count_lit)]
 
 def key_draw(grid_monitor, count_lit, image_lit):
 
 	cells_clear(grid_monitor, 0, 0, grid_monitor.rows, grid_monitor.columns)
 	line_draw(grid_monitor, 0, text_begin)
 
-	for index_cell in range(grid_monitor.cells_key):
+	for index_cell in range(grid_monitor.count_shown):
 		key_cell_draw(grid_monitor, index_cell, image_cells)
+
+	line_draw(grid_monitor, grid_monitor.row_end, text_end)
 
 	for index_cell in key_lit_find(grid_monitor, count_lit):
 		key_cell_draw(grid_monitor, index_cell, image_lit)
@@ -678,12 +858,15 @@ def key_count_change(count_before, count_after):
 	# use to light or dim the cells between two counts of typed characters
 
 	for grid_monitor in grids_monitor:
+		if not grid_monitor.count_shown:
+			continue
+
 		if count_after > count_before:
 			for index_lit in range(count_before, count_after):
-				key_cell_draw(grid_monitor, grid_monitor.order_highlight[index_lit % grid_monitor.cells_key], image_cells_highlight)
+				key_cell_draw(grid_monitor, grid_monitor.order_highlight[index_lit % grid_monitor.count_shown], image_cells_highlight)
 		else:
 			for index_lit in range(count_after, count_before):
-				key_cell_draw(grid_monitor, grid_monitor.order_highlight[index_lit % grid_monitor.cells_key], image_cells)
+				key_cell_draw(grid_monitor, grid_monitor.order_highlight[index_lit % grid_monitor.count_shown], image_cells)
 
 	library_x.XFlush(display)
 
@@ -770,16 +953,20 @@ def password_check(password_typed):
 
 	return process_protocol.wait() == status_authenticated
 
-def authentication_run():
+def authentication_run(id_saver):
 
 	# use to read the typed keys until the password is accepted, escape or a pause cancels
+	# the screen is the frozen key of the saver, a full settled key when the saver does not answer
 
 	password_typed = bytearray()
 	count_lit = 0
 	seconds_typed = time.monotonic()
 
+	if not snapshot_read(id_saver):
+		for grid_monitor in grids_monitor:
+			key_settle(grid_monitor)
+
 	for grid_monitor in grids_monitor:
-		key_settle(grid_monitor)
 		key_draw(grid_monitor, count_lit, image_cells_highlight)
 
 	library_x.XFlush(display)
@@ -822,7 +1009,7 @@ def authentication_run():
 		elif byte_typed in (byte_return, byte_newline):
 			if password_check(password_typed):
 				for grid_monitor in grids_monitor:
-					line_draw(grid_monitor, grid_monitor.rows - 1, text_end)
+					line_draw(grid_monitor, grid_monitor.row_end, text_end)
 
 				library_x.XSync(display, 0)
 				time.sleep(duration_end_milliseconds / milliseconds_second)
@@ -837,7 +1024,7 @@ def authentication_run():
 			password_clear(password_typed)
 
 			for grid_monitor in grids_monitor:
-				key_settle(grid_monitor)
+				grid_monitor.order_highlight = random.sample(range(grid_monitor.count_shown), grid_monitor.count_shown)
 				key_draw(grid_monitor, 0, image_cells_highlight)
 
 			library_x.XFlush(display)
@@ -853,9 +1040,28 @@ def authentication_run():
 		key_count_change(count_lit, count_typed)
 		count_lit = count_typed
 
+# the saver keeps its process number for the password window, the saver resumes after every end of the password window but an unlock
+
+id_saver_frozen = 0
+
+if mode_cryptograph == mode_saver and directory_runtime:
+	signal.signal(signal_freeze, saver_request)
+	signal.signal(signal_resume, saver_request)
+
+	try:
+		file_write(path_saver, str(os.getpid()))
+	except OSError:
+		pass
+
 try:
 	if mode_cryptograph == mode_authentication:
-		sys.exit(authentication_run())
+		id_saver_frozen = saver_find()
+		status_authentication = authentication_run(id_saver_frozen)
+
+		if status_authentication != status_authenticated:
+			saver_signal(id_saver_frozen, signal_resume)
+
+		sys.exit(status_authentication)
 
 	animation_run()
 except InterruptionReceived:
@@ -868,6 +1074,7 @@ except InterruptionReceived:
 		sys.exit(status_authenticated)
 
 	if mode_cryptograph == mode_authentication:
+		saver_signal(id_saver_frozen, signal_resume)
 		sys.exit(status_cancelled)
 
 	seconds_frame = time.monotonic()
@@ -1683,16 +1890,11 @@ screensaver_cryptograph_command () {
 		return 1
 	fi
 
-	# the password window lights typed cells in the highlight, the scheme text when the key already shows the highlight, and a wrong password in the urgent colour
+	# the password window lights typed cells in the typing marker colour of the theme, and a wrong password in the urgent colour
 
 	if [ "${mode_cryptograph}" = "${mode_cryptograph_authentication}" ]
 	then
-		color_highlight_cells="${color_selected_background}"
-
-		if [ "${color_highlight_cells,,}" = "${color_text,,}" ]
-		then
-			color_highlight_cells="${color_foreground}"
-		fi
+		color_highlight_cells="${color_marker_typing}"
 
 		IFS="${separator_field}" read -r path_cells_highlight _ < <(cryptograph_cells_create "${file_font}" "${characters_cells}" "${parameters_cryptograph[${parameter_size}]}" "${color_highlight_cells}" "${color_fill}")
 		IFS="${separator_field}" read -r path_cells_warning _ < <(cryptograph_cells_create "${file_font}" "${characters_cells}" "${parameters_cryptograph[${parameter_size}]}" "${color_urgent}" "${color_fill}")

@@ -133,6 +133,12 @@ variable_secure_authentication="XSECURELOCK_AUTH"
 
 variable_secure_blank="XSECURELOCK_BLANK_TIMEOUT"
 value_secure_blank_off="-1"
+# windows of their own above the others like i3lock, picom draws on the composite overlay and showed the white obscurer of xsecurelock at the start and the edges (2026-12-27)
+variable_secure_composite_off="XSECURELOCK_NO_COMPOSITE"
+value_secure_composite_off=1
+# the first key counts like on i3lock, a password typed at once kept its first character only there (rejected passwords 2026-12-27)
+variable_secure_first_key="XSECURELOCK_DISCARD_FIRST_KEYPRESS"
+value_secure_first_key_kept=0
 format_variable="%s=%s"
 extension_partial=".partial"
 format_image_raw="BGRA:-"
@@ -638,6 +644,8 @@ lock_modules_write () {
 	printf -v list_variables[0] "${format_variable}" "${variable_secure_saver}" "${directory_modules_lock}/${name_module_saver}"
 	printf -v list_variables[1] "${format_variable}" "${variable_secure_authentication}" "${directory_modules_lock}/${name_module_authentication}"
 	printf -v list_variables[2] "${format_variable}" "${variable_secure_blank}" "${value_secure_blank_off}"
+	printf -v list_variables[3] "${format_variable}" "${variable_secure_composite_off}" "${value_secure_composite_off}"
+	printf -v list_variables[4] "${format_variable}" "${variable_secure_first_key}" "${value_secure_first_key_kept}"
 
 	list_environment_secure=( "${list_variables[@]}" )
 
