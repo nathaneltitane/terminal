@@ -92,6 +92,10 @@ $execute i3-clipboard --watch
 
 # settings ─────────────────────────────────────────────────────────────────────
 
+# separator glyph from the theme, wrapped in spaces where the bars use it
+
+set_from_resource $symbol_separator          i3.symbol.separator          ·
+
 # colors from the session scheme as x resources i3.color.<name>, black scheme values when i3 starts without i3-session
 
 set_from_resource $color_background          i3.color.background          #000000
@@ -696,7 +700,7 @@ bar {
 
 	position $setting_bar_position
 
-	separator_symbol " · "
+	separator_symbol " $symbol_separator "
 
 	tray_output primary
 	tray_padding $setting_bar_tray_padding_pixels
@@ -744,7 +748,7 @@ bar {
 
 	position $setting_bar_position
 
-	separator_symbol " · "
+	separator_symbol " $symbol_separator "
 
 	tray_output none
 	tray_padding $setting_bar_tray_padding_pixels

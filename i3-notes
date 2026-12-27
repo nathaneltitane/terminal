@@ -12,6 +12,63 @@ then
 	source "${file_theme}"
 fi
 
+# version
+
+version="2026-12-26"
+
+# usage, an argument never opens the menu
+
+while (( $# ))
+do
+	case "${1}"
+	in
+		-m|--menu)
+			:
+		;;
+
+		-h|--help)
+			echo
+			echo -e "Usage: ./${script} -m | -h"
+			echo
+			echo -e "Options:"
+			echo
+			echo -e "Note:             Without an option, the notes menu opens."
+			echo
+			echo -e "-m, --menu        Open the [m]enu."
+			echo
+			echo -e "-h, --help        Show [h]elp and usage information."
+			echo
+			echo -e "'${script}'         [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
+			echo
+
+			exit
+		;;
+
+		"")
+			# handle empty argument:
+			# use default values specified in script
+
+			:
+		;;
+
+		*)
+			echo
+			echo -e "Usage: ./${script} -m | -h"
+			echo
+			echo -e "Unknown option: '${script} ${1}':"
+			echo -e "Type './${script} -h' for help and usage information."
+			echo
+
+			exit 1
+		;;
+
+		esac
+
+	shift
+
+done
+
+
 name_setting_folder="notes_folder"
 
 # the folder kept by the settings, the default notes folder without them
@@ -36,27 +93,26 @@ title_notification="New note"
 name_application_notification="Notes"
 format_notification="Note <b>%s</b> created in '%s'"
 format_name="%f\n"
-format_line='%s\n'
 format_title="# %s\n\n\n"
 type_search="f"
 
 # lines of a note in the menu, typed text added at the end, a picked line removed after a confirmation, the title heading and blank lines left out
 # the delete entry moves the note to the trash after a confirmation
 
-file_confirm="${directory_script}/i3-confirm"
-label_edit="EDIT"
-label_remove="REMOVE"
-label_delete="DELETE"
 format_prompt_note="%s%s${separator}"
 format_prompt_confirm="%s%s \"%s\"${separator}"
-command_trash="gio"
+
+# confirm prompts name the action in a plain word, the menu row is its button
+
+word_prompt_delete="DELETE"
+word_prompt_remove="REMOVE"
+
 list_arguments_trash=(
 	trash
 )
 format_line_delete="%sd"
 format_line_numbered='%s\t%s\n'
 separator_line_numbered=$'\t'
-format_plain='%s'
 pattern_title_note='^# (.+)$'
 pattern_line_blank='^[[:space:]]*$'
 number_line_title=1
@@ -267,7 +323,7 @@ note_lines_menu_show () {
 
 		if [ "${selection_line}" = "${label_delete}" ]
 		then
-			printf -v prompt_delete "${format_prompt_confirm}" "${prompt_notes}" "${label_delete}" "$(note_title_read)"
+			printf -v prompt_delete "${format_prompt_confirm}" "${prompt_notes}" "${word_prompt_delete}" "$(note_title_read)"
 
 			if "${file_confirm}" "${prompt_delete}" "${command_trash}" "${list_arguments_trash[@]}" "${note}"
 			then
@@ -298,7 +354,7 @@ note_lines_menu_show () {
 			continue
 		fi
 
-		printf -v prompt_remove "${format_prompt_confirm}" "${prompt}" "${label_remove}" "${selection_line}"
+		printf -v prompt_remove "${format_prompt_confirm}" "${prompt}" "${word_prompt_remove}" "${selection_line}"
 		printf -v expression_delete "${format_line_delete}" "${number_line_picked}"
 
 		"${file_confirm}" "${prompt_remove}" sed --in-place "${expression_delete}" "${note}"

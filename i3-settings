@@ -263,7 +263,7 @@ choices_switch="on|off"
 choices_gaps_pixels="0|5|10|15|20|25|30|40|50"
 choices_border_type="normal|pixel"
 choices_border_pixels="0|1|2|5|10"
-choices_symbol="⏣|⌬|${marker_empty}|${marker_full}|${symbol_hexagon_flat}|none"
+choices_symbol="⏣|⌬|${symbol_hexagon_empty}|${symbol_hexagon_full}|${symbol_hexagon_flat}|none"
 
 declare -A choices_setting=(
 	[gaps_inner]="${choices_gaps_pixels}"
@@ -280,7 +280,7 @@ declare -A choices_setting=(
 	[borders]="${choices_switch}"
 	[title_align]="left|center|right"
 	[title_icon]="${choices_switch}"
-	[title_format]="%title|%class|%class · %title"
+	[title_format]="%title|%class|%class${separator}%title"
 	[marks]="${choices_answer}"
 	[floating_size_minimum]="400 x 300|600 x 400|800 x 600|1000 x 800|1200 x 900"
 	[floating_size_maximum]="-1 x -1|1600 x 1200|2400 x 1600|3200 x 2000"
@@ -548,7 +548,7 @@ declare -A titles_edges=(
 declare -A titles_title_format=(
 	[%title]="title"
 	[%class]="application"
-	["%class · %title"]="application and title"
+	["%class${separator}%title"]="application and title"
 )
 
 declare -A titles_visibility=(
@@ -617,10 +617,7 @@ declare -A cases_kept_setting=(
 
 # bars by identifier, the second bar named by the bar position as the bar configuration names it
 
-type_message_bar="get_bar_config"
-prefix_identifier_bar="bar-"
 suffix_identifier_bar_second="-second"
-name_setting_bar_position="bar_position"
 command_i3_reload="reload"
 command_i3_restart="restart"
 
@@ -674,17 +671,11 @@ blocks_settings_add () {
 # processor governor and energy preference, the values the driver lists, set as root by the helper the sudo rule allows
 # system leaves the value of the driver, the settings exist only where the driver lists values
 
-directory_processors="/sys/devices/system/cpu"
-directory_frequency_first="${directory_processors}/cpu0/cpufreq"
-path_helper_governor="/usr/local/sbin/i3-governor-write"
 group_processor="processor"
 value_processor_system="system"
 format_choice_processor="${separator_choices}%s"
 applier_processor="processor_apply"
 format_value_processor='%s'
-setting_governor_pinning="processor_governor"
-setting_preference_pinnable="processor_preference"
-governor_preference_pinned="performance"
 
 list_settings_processor=(
 	processor_governor
@@ -795,7 +786,6 @@ blocks_settings_add
 
 option_screensaver_options="--options"
 name_setting_screensaver_application="screensaver_application"
-pattern_number_whole='^[0-9]+$'
 separator_option_fields=$'\t'
 format_option_fields='%s'
 
@@ -961,43 +951,28 @@ done
 # variables
 
 label_prompt="SETTINGS"
-label_reset="[ Reset All ]"
 label_prompt_reset="RESET ALL SETTINGS?"
-marker_value_current="${marker_full}"
-marker_value_other="${marker_empty}"
 format_row_value="%s %s"
 format_row_setting="%-*s %s"
-format_line='%s\n'
-format_list="%s %s\n"
 format_resource_setting="i3.setting.%s: %s\n"
 separator_saved="="
-file_confirm="${directory_script}/i3-confirm"
 name_script_colors="i3-colors"
 option_colors_color="--color"
 option_colors_highlight="--highlight"
 option_colors_terminal="--terminal"
 format_row_color="<span foreground='%s'>%s %-*s </span><span background='%s' foreground='%s'> %s </span>"
 index_menu_typed="-1"
-name_script_backgrounds="i3-backgrounds"
 option_backgrounds_list="--list"
 option_backgrounds_image="--image"
 option_backgrounds_display="--display"
-option_backgrounds_restore="--restore"
-name_list_image="image"
-name_list_display="display"
 name_command_confirmed="true"
 name_program_idle="xset"
 option_screensaver_available="--available"
 value_screensaver_off="off"
 value_standby_none="none"
 file_fonts_applied="${directory_state}/fonts-applied"
-name_script_session="i3-session"
-option_session_theme="--theme"
-option_session_color="--color"
-name_script_notifications="i3-notifications"
 name_script_compositor="i3-compositor"
 option_compositor_restart="--restart"
-option_notifications_restart="--restart"
 
 # cursor kept in the kde mouse settings of the user, the session folder only links to them
 
@@ -1032,7 +1007,6 @@ file_theme_cursor_alias="${directory_data}/${name_folder_icons}/${name_theme_cur
 format_theme_cursor_alias='[Icon Theme]\nInherits=%s\n'
 name_program_root="xsetroot"
 name_cursor_root="left_ptr"
-name_program_python="python3"
 suffix_highlight_dark="-dark"
 word_highlight_dark="dark"
 

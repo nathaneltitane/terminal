@@ -89,11 +89,9 @@ done
 name_daemon="picom"
 option_configuration_daemon="--config"
 file_configuration="${directory_state}/picom.conf"
-seconds_daemon_exit=2
 # i3 names its tiling drag preview window i3-drag for compositor rules
 class_drag_preview="i3-drag"
 format_header='# written by %s from the i3 settings\n'
-format_plain='%s'
 directory_processes="/proc"
 name_file_command_line="cmdline"
 character_null='\0'

@@ -88,7 +88,6 @@ done
 label_prompt="CALCULATOR"
 label_invalid="Invalid expression"
 prompt="${label_prompt}${separator}"
-format_line='%s\n'
 format_row="%s = %s"
 format_program="scale=%s;pi=4*a(1);ans=%s;r=(%s);d=%s;if (r < 0) r -= 5/10^(d+1) else r += 5/10^(d+1);scale=d;r/1"
 pattern_allowed='^[0-9a-z.,+*/^() -]+$'

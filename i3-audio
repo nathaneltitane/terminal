@@ -95,14 +95,10 @@ done
 
 label_prompt="AUDIO OUTPUT"
 prompt="${label_prompt}${separator}"
-sink_default="@DEFAULT_SINK@"
 state_toggle="toggle"
 step_volume=5
 name_setting_step="volume_step_percent"
 limit_volume=100
-unit_percentage="%"
-marker_connected="${marker_full}"
-format_line='%s\n'
 format_row="%s %s"
 
 # functions

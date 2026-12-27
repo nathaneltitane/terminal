@@ -85,7 +85,6 @@ label_prompt="CLIPBOARD"
 prompt="${label_prompt}${separator}"
 file_history="${directory_runtime}/i3-clipboard-history-${name_user}"
 file_watch="${directory_runtime}/i3-clipboard-watch-${name_user}"
-format_line='%s\n'
 format_entry='%s\0'
 format_row="%3d  %s"
 marker_newline="↵"

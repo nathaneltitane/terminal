@@ -1,0 +1,288 @@
+#!/bin/bash
+
+# non-visual values and readers shared by the i3 scripts, the look stays in i3-theme
+
+# session properties read once from the environment into the names the scripts use
+
+directory_home="${HOME}"
+directory_cache="${XDG_CACHE_HOME:-${directory_home}/.cache}"
+directory_data="${XDG_DATA_HOME:-${directory_home}/.local/share}"
+directory_runtime="${XDG_RUNTIME_DIR:-/tmp}"
+directory_state="${directory_home}/.local/state/i3"
+directory_session_configuration="${directory_state}/configuration"
+name_user="${USER}"
+name_color_scheme_session="${I3_COLOR_SCHEME}"
+
+# configuration of the user, also inside the session, which points XDG_CONFIG_HOME at its own folder
+
+directory_configuration_fallback="${directory_home}/.config"
+directory_configuration="${XDG_CONFIG_HOME:-${directory_configuration_fallback}}"
+
+if [ "${directory_configuration}" = "${directory_session_configuration}" ]
+then
+	directory_configuration="${directory_configuration_fallback}"
+fi
+
+# frobulator markers when installed
+
+frobulator="${directory_home}/.local/bin/frobulator"
+
+if [ -f "${frobulator}" ]
+then
+	source "${frobulator}"
+fi
+
+sink="${sink:-/dev/null}"
+
+# time units shared by the scripts
+
+seconds_minute=60
+milliseconds_per_second=1000
+
+# folders the files of the i3 scripts go to, settings with these defaults
+
+name_program_folders_user="xdg-user-dir"
+name_folder_pictures="PICTURES"
+directory_pictures_fallback="${directory_home}/Pictures"
+directory_notes_default="${directory_home}/.notes"
+
+# settings kept by i3-settings, read by every script
+
+name_script_settings="i3-settings"
+option_settings_list="--list"
+file_settings_saved="${directory_state}/settings"
+
+# session terminal rule shared with the shell
+
+name_function_terminal="bash-function-terminal-default"
+directory_installed="${directory_home}/.local/bin"
+name_terminal_last="i3-sensible-terminal"
+name_terminal_xdg="xdg-terminal-exec"
+option_execute="-e"
+
+name_terminal_konsole="konsole"
+prefix_title_konsole="tabtitle="
+
+# media player picked in the media menu, shared by the media keys and the status line
+
+name_playerctl="playerctl"
+file_player_picked="${directory_state}/media-player"
+status_player_playing="Playing"
+status_player_paused="Paused"
+status_player_stopped="Stopped"
+
+# kde configuration readers and writers newest first
+
+list_readers_configuration_kde=(
+	kreadconfig6
+	kreadconfig5
+)
+
+list_writers_configuration_kde=(
+	kwriteconfig6
+	kwriteconfig5
+)
+
+# processor frequency driver, the first processor speaks for every one, values set as root by the helper the sudo rule allows
+# the performance governor pins the energy preference
+
+directory_processors="/sys/devices/system/cpu"
+directory_frequency_first="${directory_processors}/cpu0/cpufreq"
+file_governor="${directory_frequency_first}/scaling_governor"
+file_preference="${directory_frequency_first}/energy_performance_preference"
+path_helper_governor="/usr/local/sbin/i3-governor-write"
+governor_preference_pinned="performance"
+setting_governor_pinning="processor_governor"
+setting_preference_pinnable="processor_preference"
+
+# values more than one script uses
+
+action_suspend="suspend"
+argument_monitors_display="--listmonitors"
+argument_screen_display="--current"
+command_display="xrandr"
+command_file_manager="ranger"
+command_font="fc-match"
+command_image="convert"
+command_power="systemctl"
+command_trash="gio"
+depth_image_raw=8
+file_confirm="${directory_script}/i3-confirm"
+filter_connected="Connected"
+format_font_file="%{file}"
+format_line='%s\n'
+format_list="%s %s\n"
+format_plain='%s'
+name_list_display="display"
+name_list_image="image"
+name_locker="i3lock"
+name_program_python="python3"
+name_script_backgrounds="i3-backgrounds"
+name_script_notifications="i3-notifications"
+name_script_session="i3-session"
+name_setting_bar_position="bar_position"
+name_setting_duration_unlock="unlock_symbol_duration_milliseconds"
+option_backgrounds_restore="--restore"
+option_menu="menu"
+option_notifications_restart="--restart"
+option_session_color="--color"
+option_session_theme="--theme"
+pattern_bar_mode='"mode":"([a-z]+)"'
+pattern_monitor_display="([0-9]+)/[0-9]+x([0-9]+)/[0-9]+\+([0-9]+)\+([0-9]+)"
+pattern_number_whole='^[0-9]+$'
+pattern_screen_display="current ([0-9]+) x ([0-9]+)"
+prefix_identifier_bar="bar-"
+seconds_daemon_exit=2
+signal_existence=0
+sink_default="@DEFAULT_SINK@"
+type_message_bar="get_bar_config"
+unit_percentage="%"
+
+# functions
+
+setting_saved_value_read () {
+
+	# use to print one value the settings keep, the default without the file or the setting
+
+	local line_saved
+
+	if [ -f "${file_settings_saved}" ]
+	then
+		while IFS= read -r line_saved || [ -n "${line_saved}" ]
+		do
+			if [ "${line_saved%%=*}" = "${1}" ]
+			then
+				printf "${format_plain}" "${line_saved#*=}"
+
+				return
+			fi
+		done < "${file_settings_saved}"
+	fi
+
+	printf "${format_plain}" "${2}"
+
+}
+
+settings_current_read () {
+
+	# use to fill settings_current with every i3-settings value by name, empty without i3-settings so callers keep their own values
+
+	local line_setting
+
+	declare -gA settings_current=()
+
+	if [ ! -x "${directory_script}/${name_script_settings}" ]
+	then
+		return
+	fi
+
+	while IFS= read -r line_setting
+	do
+		settings_current[${line_setting%% *}]="${line_setting#* }"
+	done < <("${directory_script}/${name_script_settings}" "${option_settings_list}" 2> "${sink}")
+
+}
+
+directory_pictures_find () {
+
+	# use to print the pictures folder of the desktop, the fallback when it is unset, xdg-user-dir then answers the home folder
+
+	local directory_pictures
+
+	directory_pictures="$("${name_program_folders_user}" "${name_folder_pictures}" 2> "${sink}")"
+
+	if [ -z "${directory_pictures}" ] || [ "${directory_pictures}" = "${directory_home}" ]
+	then
+		directory_pictures="${directory_pictures_fallback}"
+	fi
+
+	printf "${format_plain}" "${directory_pictures}"
+
+}
+
+terminal_find () {
+
+	# use to pick the session terminal
+
+	local file_function
+
+	for file_function in									\
+		"${directory_script}/${name_function_terminal}"		\
+		"${directory_installed}/${name_function_terminal}"
+	do
+		if [ -f "${file_function}" ] &&
+		   ! declare -F terminal-default > "${sink}"
+		then
+			source "${file_function}"
+		fi
+	done
+
+	terminal="${name_terminal_last}"
+
+	if declare -F terminal-default > "${sink}"
+	then
+		terminal="$(terminal-default)"
+	fi
+
+	options_execute_set "${terminal}"
+
+}
+
+player_picked_read () {
+
+	# use to print the picked player while it still runs, nothing otherwise
+
+	local name_player
+	local item_player
+
+	if [ ! -f "${file_player_picked}" ]
+	then
+		return
+	fi
+
+	read -r name_player < "${file_player_picked}"
+
+	while read -r item_player
+	do
+		if [ "${item_player}" = "${name_player}" ]
+		then
+			printf "${format_plain}" "${name_player}"
+
+			return
+		fi
+	done < <("${name_playerctl}" --list-all 2> "${sink}")
+
+}
+
+player_picked_write () {
+
+	# use to keep the picked player for later menus, media keys and the status line
+
+	mkdir --parents "${file_player_picked%/*}"
+
+	printf "${format_line}" "${1}" > "${file_player_picked}"
+
+}
+
+text_length_cut () {
+
+	# use to cut a text to a number of characters, the kept part trimmed of trailing spaces and ended by the cut marker
+
+	local text="${1}"
+	local length_maximum_characters="${2}"
+	local length_kept_characters=$(( length_maximum_characters - ${#marker_text_cut} ))
+	local text_spaces_trailing
+
+	if [ "${#text}" -gt "${length_maximum_characters}" ]
+	then
+		text="${text:0:${length_kept_characters}}"
+
+		# spaces left at the cut
+
+		text_spaces_trailing="${text##*[![:space:]]}"
+		text="${text%"${text_spaces_trailing}"}${marker_text_cut}"
+	fi
+
+	printf "${format_plain}" "${text}"
+
+}

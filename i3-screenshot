@@ -101,7 +101,6 @@ settings_current_read
 directory_screenshots="${settings_current[${name_setting_folder}]:-$(directory_pictures_find)}"
 
 format_name="Screenshot-%Y-%m-%d-%H%M%S.png"
-format_line='%s\n'
 seconds_delay="0.2"
 icon_notification="image"
 title_notification="Screenshot saved"

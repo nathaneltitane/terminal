@@ -12,27 +12,69 @@ then
 	source "${file_theme}"
 fi
 
+# version
+
+version="2026-12-26"
+
+# usage, an argument never opens the menu
+
+while (( $# ))
+do
+	case "${1}"
+	in
+		-m|--menu)
+			:
+		;;
+
+		-h|--help)
+			echo
+			echo -e "Usage: ./${script} -m | -h"
+			echo
+			echo -e "Options:"
+			echo
+			echo -e "Note:             Without an option, the bluetooth menu opens: devices, scan and power."
+			echo
+			echo -e "-m, --menu        Open the [m]enu."
+			echo
+			echo -e "-h, --help        Show [h]elp and usage information."
+			echo
+			echo -e "'${script}'     [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
+			echo
+
+			exit
+		;;
+
+		"")
+			# handle empty argument:
+			# use default values specified in script
+
+			:
+		;;
+
+		*)
+			echo
+			echo -e "Usage: ./${script} -m | -h"
+			echo
+			echo -e "Unknown option: '${script} ${1}':"
+			echo -e "Type './${script} -h' for help and usage information."
+			echo
+
+			exit 1
+		;;
+
+		esac
+
+	shift
+
+done
+
+
 # variables
 
 label_prompt="BLUETOOTH"
-label_failed="FAILED"
-label_scan="[ Scan ]"
-label_power_off="[ Power Off ]"
-label_power_on="[ Power On ]"
-label_unnamed_show="[ Show Unnamed ]"
-label_unnamed_hide="[ Hide Unnamed ]"
 label_empty=""
-label_connect="CONNECT"
-label_disconnect="DISCONNECT"
-label_pair="PAIR"
-label_trust="TRUST"
-label_remove="REMOVE"
-label_back="BACK"
-marker_connected="${marker_full}"
-marker_paired="${marker_empty}"
-marker_device="Device"
+marker_paired="${marker_partial}"
 line_powered="Powered: yes"
-filter_connected="Connected"
 filter_paired="Paired"
 # bluez names a device that broadcasts no name by its address with dashes
 separator_address=":"
@@ -40,8 +82,6 @@ separator_address_unnamed="-"
 seconds_scan=10
 command_connect="connect"
 command_disconnect="disconnect"
-width_name=32
-format_line='%s\n'
 # devices disconnected from this menu, one address per line, read by audio-combine so its watcher leaves them disconnected
 file_disconnected_bluetooth="${directory_runtime}/bluetooth-disconnected"
 format_row="%s %-${width_name}s %s"

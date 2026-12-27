@@ -100,18 +100,11 @@ done
 label_prompt="NOTIFICATIONS"
 prompt="${label_prompt}${separator}"
 label_action="ACTION"
-label_last="[ Show Last ]"
-label_close="[ Close All ]"
-label_actions="[ Actions ]"
-label_pause="[ Pause ]"
-label_resume="[ Resume ]"
 name_daemon="dunst"
 name_control="dunstctl"
 state_paused="true"
 file_configuration="${directory_state}/dunstrc"
 option_configuration_daemon="-config"
-seconds_daemon_exit=2
-format_line='%s\n'
 format_row="%5d  %s${separator}%s"
 format_entry='%s = %s\n'
 format_text='"%s"'

@@ -96,7 +96,6 @@ done
 
 label_prompt="TABS"
 prompt="${label_prompt}${separator}"
-format_line='%s\n'
 command_tab_group="split vertical, layout tabbed"
 command_layout_tabbed="layout tabbed"
 command_layout_split="layout toggle split"

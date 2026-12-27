@@ -129,7 +129,8 @@ name_installer="i3-session-configuration"
 directory_binaries="${HOME}/.local/bin"
 directory_i3="${HOME}/.config/i3"
 file_i3_configuration="i3-configuration"
-file_i3_library="i3-theme"
+file_i3_library="i3-library"
+file_i3_theme="i3-theme"
 file_type_link="config"
 directory_state="${HOME}/.local/state/i3"
 name_file_apt_configuration="apt-configuration"
@@ -430,6 +431,7 @@ list_configuration_i3=(
 
 list_library_i3=(
 	"${file_i3_library}"
+	"${file_i3_theme}"
 )
 
 list_functions_shell=(
@@ -453,7 +455,8 @@ for item_file in "${frobulator_return[@]}"
 do
 	if [ "${item_file}" != "${name_installer}"        ] &&
 	   [ "${item_file}" != "${file_i3_configuration}" ] &&
-	   [ "${item_file}" != "${file_i3_library}"       ]
+	   [ "${item_file}" != "${file_i3_library}"       ] &&
+	   [ "${item_file}" != "${file_i3_theme}"         ]
 	then
 		list_scripts_i3+=( "${item_file}" )
 	fi

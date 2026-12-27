@@ -68,6 +68,7 @@ done
 
 # dmenu takes the keyboard before the theme loads, with the menu arguments the last launch of the same type saved
 # the list reaches it through a channel, a changed appearance replaces it with the menu of the current one
+# the runtime folder and user are its own, read before the theme and its library load
 
 directory_runtime="${XDG_RUNTIME_DIR:-/tmp}"
 name_user="${USER}"
@@ -147,13 +148,11 @@ fi
 name_prompt_applications="LAUNCH"
 name_prompt_commands="LOOKUP"
 path_script="${directory_script}/${script}"
-format_line='%s\n'
 option_menu_bottom="-b"
 name_channel_entries="i3-launch-entries"
 name_channel_selection="i3-launch-selection"
 name_entries_kept="i3-launch-entries-kept"
 seconds_channel_timeout=10
-signal_existence=0
 status_menu_cancel=3
 
 # menu command handed to i3-dmenu-desktop: the entries into the channel, the pick back from the other channel, a cancel ends with its own status

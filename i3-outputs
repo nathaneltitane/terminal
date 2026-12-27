@@ -12,6 +12,63 @@ then
 	source "${file_theme}"
 fi
 
+# version
+
+version="2026-12-26"
+
+# usage, an argument never opens the menu
+
+while (( $# ))
+do
+	case "${1}"
+	in
+		-m|--menu)
+			:
+		;;
+
+		-h|--help)
+			echo
+			echo -e "Usage: ./${script} -m | -h"
+			echo
+			echo -e "Options:"
+			echo
+			echo -e "Note:             Without an option, the menu moving the workspace to an output opens."
+			echo
+			echo -e "-m, --menu        Open the [m]enu."
+			echo
+			echo -e "-h, --help        Show [h]elp and usage information."
+			echo
+			echo -e "'${script}'       [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
+			echo
+
+			exit
+		;;
+
+		"")
+			# handle empty argument:
+			# use default values specified in script
+
+			:
+		;;
+
+		*)
+			echo
+			echo -e "Usage: ./${script} -m | -h"
+			echo
+			echo -e "Unknown option: '${script} ${1}':"
+			echo -e "Type './${script} -h' for help and usage information."
+			echo
+
+			exit 1
+		;;
+
+		esac
+
+	shift
+
+done
+
+
 label_prompt="MOVE WORKSPACE TO OUTPUT"
 prompt="${label_prompt}${separator}"
 

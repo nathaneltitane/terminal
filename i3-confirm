@@ -10,9 +10,31 @@ then
 	source "${file_theme}"
 fi
 
-label_no="NO"
-label_yes="YES"
-format_line='%s\n'
+# version
+
+version="2026-12-26"
+
+# usage, help only, the other arguments are the script's own
+
+case "${1}"
+in
+	-h|--help)
+		echo
+		echo -e "Usage: ./${script} PROMPT COMMAND [ARGUMENTS] | -h"
+		echo
+		echo -e "Options:"
+		echo
+		echo -e "Note:             Asks PROMPT with yes or no, yes runs the command."
+		echo
+		echo -e "-h, --help        Show [h]elp and usage information."
+		echo
+		echo -e "'${script}'       [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
+		echo
+
+		exit
+	;;
+esac
+
 
 prompt="${1}"
 

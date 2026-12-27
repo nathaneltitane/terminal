@@ -155,7 +155,6 @@ export I3_COLOR_SCHEME="${color_scheme}"
 name_window_manager="i3"
 name_scheme="i3"
 name_style="Breeze"
-name_script_settings="i3-settings"
 option_settings_apply="--apply"
 name_browser="org.kde.konqueror.desktop"
 name_platform_theme="kde"
@@ -178,7 +177,6 @@ file_colorscheme="${directory_session_konsole}/${name_colorscheme}"
 directories_data_fallback="/usr/local/share:/usr/share"
 separator_directories=":"
 format_group='\n[%s]\n'
-format_text='%s\n'
 format_entry='%s=%s\n'
 format_rgb='%d,%d,%d'
 format_font_qt='%s,%s,-1,5,%s,%s,0,0,0,0'
@@ -611,7 +609,7 @@ settings_merge () {
 
 	if [ -f "${file_user}" ]
 	then
-		printf "${format_text}" "$(< "${file_user}")"
+		printf "${format_line}" "$(< "${file_user}")"
 	fi
 
 }

@@ -12,19 +12,68 @@ then
 	source "${file_theme}"
 fi
 
+# version
+
+version="2026-12-26"
+
+# usage, an argument never opens the menu
+
+while (( $# ))
+do
+	case "${1}"
+	in
+		-m|--menu)
+			:
+		;;
+
+		-h|--help)
+			echo
+			echo -e "Usage: ./${script} -m | -h"
+			echo
+			echo -e "Options:"
+			echo
+			echo -e "Note:             Without an option, the wifi menu opens: networks, rescan and radio."
+			echo
+			echo -e "-m, --menu        Open the [m]enu."
+			echo
+			echo -e "-h, --help        Show [h]elp and usage information."
+			echo
+			echo -e "'${script}'       [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
+			echo
+
+			exit
+		;;
+
+		"")
+			# handle empty argument:
+			# use default values specified in script
+
+			:
+		;;
+
+		*)
+			echo
+			echo -e "Usage: ./${script} -m | -h"
+			echo
+			echo -e "Unknown option: '${script} ${1}':"
+			echo -e "Type './${script} -h' for help and usage information."
+			echo
+
+			exit 1
+		;;
+
+		esac
+
+	shift
+
+done
+
+
 # variables
 
 label_prompt="WIFI"
 label_password="PASSWORD"
-label_failed="FAILED"
-label_rescan="[ Rescan ]"
-label_disconnect="[ Disconnect ]"
-label_radio_off="[ Wi-Fi Off ]"
-label_radio_on="[ Wi-Fi On ]"
-label_retry="[ Retry ]"
-label_back="[ Back ]"
 label_empty=""
-marker_connected="${marker_full}"
 marker_in_use="*"
 security_open="open"
 security_none="--"
@@ -37,9 +86,7 @@ key_management_sae="sae"
 type_wifi="wifi"
 type_connection_wifi="802-11-wireless"
 state_radio_enabled="enabled"
-width_name=32
 width_security=10
-format_line='%s\n'
 format_row="%s   %-${width_name}s %-${width_security}s %s"
 format_edit='set wifi-sec.psk %s\nsave persistent\nquit\n'
 path_prompt="${directory_script}/i3-prompt"

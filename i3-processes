@@ -4,20 +4,74 @@
 
 directory_script="$(dirname -- "${BASH_SOURCE[0]}")"
 file_theme="${directory_script}/i3-theme"
-file_confirm="${directory_script}/i3-confirm"
 
 if [ -f "${file_theme}" ]
 then
 	source "${file_theme}"
 fi
 
+# version
+
+version="2026-12-26"
+
+# usage, an argument never opens the menu
+
+while (( $# ))
+do
+	case "${1}"
+	in
+		-m|--menu)
+			:
+		;;
+
+		-h|--help)
+			echo
+			echo -e "Usage: ./${script} -m | -h"
+			echo
+			echo -e "Options:"
+			echo
+			echo -e "Note:             Without an option, the process menu opens, a pick terminates it."
+			echo
+			echo -e "-m, --menu        Open the [m]enu."
+			echo
+			echo -e "-h, --help        Show [h]elp and usage information."
+			echo
+			echo -e "'${script}'     [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
+			echo
+
+			exit
+		;;
+
+		"")
+			# handle empty argument:
+			# use default values specified in script
+
+			:
+		;;
+
+		*)
+			echo
+			echo -e "Usage: ./${script} -m | -h"
+			echo
+			echo -e "Unknown option: '${script} ${1}':"
+			echo -e "Type './${script} -h' for help and usage information."
+			echo
+
+			exit 1
+		;;
+
+		esac
+
+	shift
+
+done
+
+
 prompt="TYPE TO SEARCH - SELECT TO TERMINATE${separator}"
 
 prompt_selection="SELECTION${separator}"
 prompt_terminate="${separator}TERMINATE?"
-format_line='%s\n'
 signal_kill="-9"
-pattern_number="^[0-9]+$"
 
 # process columns with readable headers
 
@@ -163,7 +217,7 @@ name_command="${list_columns[index_column_command]}"
 
 # skip the header and empty lines
 
-if [[ "${id_process}" =~ ${pattern_number} ]]
+if [[ "${id_process}" =~ ${pattern_number_whole} ]]
 then
 	selection="${id_process} ${name_command}"
 

@@ -106,7 +106,6 @@ label_prompt="SURF"
 prompt="${label_prompt}${separator}"
 name_browser="surf"
 file_history="${directory_state}/history-surf"
-format_line='%s\n'
 format_search="https://www.google.com/search?q=%s"
 prefix_secure="https://"
 prefix_local="http://"
@@ -115,7 +114,6 @@ pattern_scheme='^[a-z][a-z0-9+.-]*:'
 pattern_host='^[^[:space:]/]+\.[^[:space:]/]+(/.*)?$'
 pattern_local='^localhost(:[0-9]+)?(/.*)?$'
 count_history=50
-label_clear="[ Clear History ]"
 
 # functions
 

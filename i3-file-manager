@@ -133,16 +133,13 @@ fi
 # variables
 
 prompt="${list_prompts[${type_list}]}${separator}"
-command_file_manager="ranger"
 option_ranger_select="--selectfile="
 file_history="${directory_state}/history-file-manager"
-format_line='%s\n'
 format_name='%f\n'
 format_name_directory='%f/\n'
 suffix_directory="/"
 depth_search=1
 count_history=15
-label_clear="[ Clear History ]"
 list_places_common=(
 	"${directory_home}"
 	/media

@@ -19,7 +19,6 @@ version="2026-12-25"
 # defaults
 
 option_pick="pick"
-option_menu="menu"
 option_clear="clear"
 option="${option_pick}"
 
@@ -106,9 +105,8 @@ declare -A formats_color=(
 	[rgb]="rgb(%d, %d, %d)"
 )
 
-format_line='%s\n'
-format_row_color="<span foreground='%s'>${marker_full}</span> %s"
-format_body_notification="<span foreground='%s'>${marker_full}</span> %s"
+format_row_color="<span foreground='%s'>${symbol_swatch}</span> %s"
+format_body_notification="<span foreground='%s'>${symbol_swatch}</span> %s"
 format_channels_image='%[fx:int(255*r+0.5)] %[fx:int(255*g+0.5)] %[fx:int(255*b+0.5)]'
 format_image_capture="png"
 name_image_input="png:-"

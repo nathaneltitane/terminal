@@ -75,20 +75,9 @@ label_prompt="PROCESSOR"
 prompt_main="${label_prompt}${separator}"
 format_row_value="%-20s %s\n"
 format_row_marked="%s %s\n"
-format_line='%s\n'
-format_plain='%s'
-marker_value_current="${marker_full}"
-marker_value_other="${marker_empty}"
-name_script_settings="i3-settings"
 option_settings_set="--set"
-directory_frequency_first="/sys/devices/system/cpu/cpu0/cpufreq"
 name_application_notification="Processor"
-label_defaults_system="[ System Defaults ]"
 value_setting_system="system"
-path_helper_governor="/usr/local/sbin/i3-governor-write"
-setting_governor_pinning="processor_governor"
-setting_preference_pinnable="processor_preference"
-governor_preference_pinned="performance"
 icon_notification="cpu"
 title_notification_refused="Processor value not set"
 message_notification_refused="Run i3-session-configuration to allow the processor helper"
@@ -201,7 +190,7 @@ value_menu_show () {
 
 	for item_available in "${list_available[@]}"
 	do
-		if [ "${selection#* }" = "$(value_text_format "${item_available}")" ]
+		if [ "$(marker_strip "${selection}")" = "$(value_text_format "${item_available}")" ]
 		then
 			value_picked="${item_available}"
 		fi

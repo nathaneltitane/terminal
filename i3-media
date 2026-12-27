@@ -152,7 +152,6 @@ fi
 label_prompt="MEDIA"
 label_no_player="NO PLAYER"
 marker_player_picked="${marker_full}"
-format_line='%s\n'
 format_row_player="%s %s"
 format_row_action="%s %s"
 

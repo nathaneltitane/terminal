@@ -88,7 +88,6 @@ option="feed"
 name_bar_requested="${list_bars[0]}"
 option_focus="focus"
 option_feed="feed"
-option_menu="menu"
 
 # usage
 
@@ -209,13 +208,8 @@ state_block_second="second"
 state_block_hidden="hidden"
 name_bar_main="${list_bars[0]}"
 name_bar_second="${list_bars[1]}"
-prefix_identifier_bar="bar-"
 separator_identifier_bar="-"
-name_setting_bar_position="bar_position"
 format_command_bar_mode="bar mode %s %s"
-type_message_bar="get_bar_config"
-pattern_bar_mode='"mode":"([a-z]+)"'
-name_locker="i3lock"
 name_user_bar="${USER:-$(id -un)}"
 mode_bar_invisible="invisible"
 name_setting_bar_mode="bar_mode"
@@ -225,9 +219,7 @@ separator_states="|"
 format_plain_states='%s'
 format_block_row="%s %s\n"
 format_usage_block="Usage: ./%s -b [%s] [%s]\n"
-format_line='%s\n'
 
-joiner=" > "
 
 factor_decimal=100
 format_decimal="%s%d.%02d"
@@ -252,7 +244,6 @@ file_memory_video_used="mem_info_vram_used"
 factor_percentage=100
 unit_memory_source="KB"
 unit_memory_target="GB"
-unit_percentage="%"
 unit_temperature="°C"
 date_format="%m-%d-%Y"
 time_format="%r"
@@ -290,9 +281,6 @@ file_model_power="model_name"
 file_capacity_level="capacity_level"
 scope_power_device="Device"
 directory_thermal="/sys/class/thermal"
-directory_frequency_first="/sys/devices/system/cpu/cpu0/cpufreq"
-file_governor="${directory_frequency_first}/scaling_governor"
-file_preference="${directory_frequency_first}/energy_performance_preference"
 
 # processor gauges from saving to speed, default leaves the choice to the firmware
 
@@ -336,7 +324,7 @@ prefix_hwmon="hwmon"
 prefix_sensor_temperature="temp"
 suffix_sensor_input="_input"
 suffix_sensor_label="_label"
-pattern_number="^-?[0-9]+$"
+pattern_number_signed="^-?[0-9]+$"
 name_memory_total="MemTotal:"
 name_memory_available="MemAvailable:"
 directory_node="/sys/devices/system/node"
@@ -403,8 +391,6 @@ name_application_notification_focus="Focus timer"
 format_title_notification_focus="%s done"
 format_message_notification_focus="%d minutes"
 format_message_notification_focus_single="%d minute"
-label_focus_start="[ Start Focus ]"
-label_focus_stop="[ Stop Focus ]"
 label_prompt_minutes="FOCUS MINUTES"
 format_row_minutes="%s %s\n"
 option_settings_choices="--choices"
@@ -420,7 +406,7 @@ declare -A functions_rows_block=(
 declare -A functions_pick_block=(
 	[timers]="focus_row_pick"
 )
-count_dots_level=4
+count_dots_level="${count_cells_gauge}"
 
 # focused window from the desktop properties every compliant window manager sets, app class and title without its app suffix
 
@@ -457,11 +443,8 @@ sign_value_negative="-"
 label_media="MEDIA"
 digit_muted="-"
 label_bluetooth="BLUETOOTH"
-sink_default="@DEFAULT_SINK@"
 line_muted="Mute: yes"
 marker_active="yes"
-marker_device="Device"
-filter_connected="Connected"
 name_btmgmt="btmgmt"
 name_script_terminal="script"
 file_typescript_discarded="/dev/null"
@@ -617,7 +600,7 @@ decimal_calculate () {
 
 	# skip values that are not numbers
 
-	if [[ ! "${value}" =~ ${pattern_number} ]]
+	if [[ ! "${value}" =~ ${pattern_number_signed} ]]
 	then
 		return
 	fi
@@ -1712,13 +1695,13 @@ dots_percentage_format () {
 	do
 		if [ "${index_dot}" -lt "${count_dots_full}" ]
 		then
-			text_dots+="${marker_full}"
+			text_dots+="${cell_gauge_full}"
 		else
-			text_dots+="${marker_empty}"
+			text_dots+="${cell_gauge_empty}"
 		fi
 	done
 
-	printf '%s' "${text_dots}"
+	printf "${format_plain}" "${frame_gauge_open}${text_dots}${frame_gauge_close}"
 
 }
 
@@ -1852,7 +1835,7 @@ countdown_format () {
 	local milliseconds_left="${1}"
 	local seconds_left
 
-	if [[ ! "${milliseconds_left}" =~ ${pattern_number} ]]
+	if [[ ! "${milliseconds_left}" =~ ${pattern_number_signed} ]]
 	then
 		return
 	fi
@@ -1912,7 +1895,7 @@ idle_timers_read () {
 		fi
 	done < <("${path_xset}" "${option_xset_query}" 2> "${sink}")
 
-	if [[ "${milliseconds_until}" =~ ${pattern_number} ]]
+	if [[ "${milliseconds_until}" =~ ${pattern_number_signed} ]]
 	then
 		if [ "${state_screensaver}" = "${state_screensaver_counting}" ] &&
 		   [ "${seconds_cycle}" -gt 0 ]
@@ -1940,7 +1923,7 @@ idle_timers_read () {
 
 	if (( state_dpms )) &&
 	   [ "${seconds_standby}" -gt 0 ] &&
-	   [[ "${milliseconds_idle}" =~ ${pattern_number} ]]
+	   [[ "${milliseconds_idle}" =~ ${pattern_number_signed} ]]
 	then
 		milliseconds_timer[standby]=$(( seconds_standby * milliseconds_per_second - milliseconds_idle ))
 	fi
@@ -1981,7 +1964,7 @@ focus_state_read () {
 		read -r phase_focus_current seconds_end_focus minutes_focus_current token_focus < "${file_focus}"
 	fi
 
-	if [[ ! "${seconds_end_focus}" =~ ${pattern_number} ]] ||
+	if [[ ! "${seconds_end_focus}" =~ ${pattern_number_signed} ]] ||
 	   [[ ! "${minutes_focus_current}" =~ ${pattern_minutes_focus} ]]
 	then
 		phase_focus_current=""
@@ -2157,7 +2140,7 @@ focus_row_pick () {
 		done | menu_show
 	)"
 
-	selection="${selection#* }"
+	selection="$(marker_strip "${selection}")"
 	selection="${selection%% *}"
 
 	if [[ "${selection}" =~ ${pattern_minutes_focus} ]]
@@ -2522,7 +2505,7 @@ bluetooth_quality_reader_running_check () {
 
 	read -r id_reader < "${file_quality_bluetooth_reader}"
 
-	if [[ ! "${id_reader}" =~ ${pattern_number} ]] ||
+	if [[ ! "${id_reader}" =~ ${pattern_number_signed} ]] ||
 	   [ "${id_reader}" = "${$}" ]
 	then
 		return 1
@@ -3044,7 +3027,7 @@ block_menu_show () {
 		for item_block in "${list_items_menu[@]}"
 		do
 			if { [[ "${selection}" == "${marker_block_visible} "* ]] || [[ "${selection}" == "${marker_block_hidden} "* ]]; } &&
-			   [ "${selection#* }" = "$(block_label_format "${item_block}")" ]
+			   [ "$(marker_strip "${selection}")" = "$(block_label_format "${item_block}")" ]
 			then
 				name_block_selected="${item_block}"
 			fi

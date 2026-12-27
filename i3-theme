@@ -2,43 +2,29 @@
 
 # shared look of the i3 menus
 
-# session properties read once from the environment into the names the scripts use
+# non-visual values and readers every script shares, ahead of the look, found beside the theme
 
-directory_home="${HOME}"
-directory_cache="${XDG_CACHE_HOME:-${directory_home}/.cache}"
-directory_data="${XDG_DATA_HOME:-${directory_home}/.local/share}"
-directory_runtime="${XDG_RUNTIME_DIR:-/tmp}"
-directory_state="${directory_home}/.local/state/i3"
-directory_session_configuration="${directory_state}/configuration"
-name_user="${USER}"
-name_color_scheme_session="${I3_COLOR_SCHEME}"
+file_library="$(dirname -- "${BASH_SOURCE[0]}")/i3-library"
 
-# configuration of the user, also inside the session, which points XDG_CONFIG_HOME at its own folder
-
-directory_configuration_fallback="${directory_home}/.config"
-directory_configuration="${XDG_CONFIG_HOME:-${directory_configuration_fallback}}"
-
-if [ "${directory_configuration}" = "${directory_session_configuration}" ]
+if [ -f "${file_library}" ]
 then
-	directory_configuration="${directory_configuration_fallback}"
+	source "${file_library}"
 fi
 
-# frobulator markers when installed
+# frobulator space and dot, these when frobulator is not installed
 
-frobulator="${directory_home}/.local/bin/frobulator"
-
-if [ -f "${frobulator}" ]
-then
-	source "${frobulator}"
-fi
+marker_spc="${marker_spc:- }"
+marker_hnt="${marker_hnt:-·}"
 
 separator="${marker_spc}${marker_hnt}${marker_spc}"
-sink="${sink:-/dev/null}"
 
-# time units shared by the scripts
+# joiner between the items of one bar block
 
-seconds_minute=60
-milliseconds_per_second=1000
+symbol_joiner="¦"
+joiner="${marker_spc}${symbol_joiner}${marker_spc}"
+
+# solid background drawn by the wallpaper program
+
 file_background="${directory_home}/.fehbg"
 command_background="feh"
 list_arguments_background_solid=(
@@ -84,13 +70,6 @@ name_setting_font="font_name"
 name_setting_font_style="font_style"
 name_setting_font_size="font_size"
 pattern_size_font='^[1-9][0-9]*$'
-
-# folders the files of the i3 scripts go to, settings with these defaults
-
-name_program_folders_user="xdg-user-dir"
-name_folder_pictures="PICTURES"
-directory_pictures_fallback="${directory_home}/Pictures"
-directory_notes_default="${directory_home}/.notes"
 
 # monospace families, letters, digits and space of one width, kept until the installed font files or these rules change
 # families covering the box drawing and block elements the bar and terminals draw are offered, every monospace family when none covers them
@@ -359,10 +338,9 @@ points_inch=72
 # interface colours handed to i3 as x resources
 
 name_resources="xrdb"
-name_script_settings="i3-settings"
-option_settings_list="--list"
-file_settings_saved="${directory_state}/settings"
 format_resource="i3.color.%s: %s\n"
+format_resource_symbol="i3.symbol.%s: %s\n"
+name_symbol_separator="separator"
 
 # terminal colours follow the scheme or stay fixed, kept by the colour script, the first entry is the default
 
@@ -432,17 +410,6 @@ percent_mix_step=10
 percent_mix_full=100
 format_color_code="#%02X%02X%02X"
 
-# session terminal rule shared with the shell
-
-name_function_terminal="bash-function-terminal-default"
-directory_installed="${directory_home}/.local/bin"
-name_terminal_last="i3-sensible-terminal"
-name_terminal_xdg="xdg-terminal-exec"
-option_execute="-e"
-
-name_terminal_konsole="konsole"
-prefix_title_konsole="tabtitle="
-
 # menu height from the focused screen, short menus still shrink to their rows
 
 percentage_menu_height=50
@@ -460,20 +427,91 @@ lines_menu_fallback=15
 level_signal_full=75
 level_signal_high=50
 level_signal_low=25
-# filled and empty hexagons shared by the signal bars and the menu markers, the font draws them near the middle of the capitals
+# choice markers as ascii buttons, a space inside the brackets like every bracketed value: selected or connected, in between such as paired, other
 
-marker_full="⬢"
-marker_empty="⬡"
+marker_full="[ + ]"
+marker_partial="[ / ]"
+marker_empty="[ - ]"
 
-# flat topped hexagon, a lock symbol choice beside the markers
+# gauges of four cells framed apart from the choice markers, full cells first
 
+cell_gauge_full="/"
+cell_gauge_empty="-"
+frame_gauge_open="[ "
+frame_gauge_close=" ]"
+count_cells_gauge=4
+
+bars_signal_full="${frame_gauge_open}${cell_gauge_full}${cell_gauge_full}${cell_gauge_full}${cell_gauge_full}${frame_gauge_close}"
+bars_signal_high="${frame_gauge_open}${cell_gauge_full}${cell_gauge_full}${cell_gauge_full}${cell_gauge_empty}${frame_gauge_close}"
+bars_signal_low="${frame_gauge_open}${cell_gauge_full}${cell_gauge_full}${cell_gauge_empty}${cell_gauge_empty}${frame_gauge_close}"
+bars_signal_weak="${frame_gauge_open}${cell_gauge_full}${cell_gauge_empty}${cell_gauge_empty}${cell_gauge_empty}${frame_gauge_close}"
+bars_signal_none="${frame_gauge_open}${cell_gauge_empty}${cell_gauge_empty}${cell_gauge_empty}${cell_gauge_empty}${frame_gauge_close}"
+
+# lock symbols drawn as an image, hexagon shapes beside the benzene rings
+
+symbol_hexagon_empty="⬡"
+symbol_hexagon_full="⬢"
 symbol_hexagon_flat="⬣"
 
-bars_signal_full="${marker_full}${marker_full}${marker_full}${marker_full}"
-bars_signal_high="${marker_full}${marker_full}${marker_full}${marker_empty}"
-bars_signal_low="${marker_full}${marker_full}${marker_empty}${marker_empty}"
-bars_signal_weak="${marker_full}${marker_empty}${marker_empty}${marker_empty}"
-bars_signal_none="${marker_empty}${marker_empty}${marker_empty}${marker_empty}"
+# colour sample in the colour menus, a block the theme fonts cover
+
+symbol_swatch="██"
+
+# menu actions as ascii buttons, capitals inside brackets, one spelling for every menu
+
+label_actions="[ ACTIONS ]"
+label_clear="[ CLEAR HISTORY ]"
+label_close="[ CLOSE ALL ]"
+label_defaults_system="[ SYSTEM DEFAULTS ]"
+label_extend_left="[ EXTEND LEFT ]"
+label_extend_right="[ EXTEND RIGHT ]"
+label_focus_start="[ START FOCUS ]"
+label_focus_stop="[ STOP FOCUS ]"
+label_last="[ SHOW LAST ]"
+label_mirror="[ MIRROR ]"
+label_pause="[ PAUSE ]"
+label_power_off="[ POWER OFF ]"
+label_power_on="[ POWER ON ]"
+label_radio_off="[ WI-FI OFF ]"
+label_radio_on="[ WI-FI ON ]"
+label_rescan="[ RESCAN ]"
+label_reset="[ RESET ALL ]"
+label_resume="[ RESUME ]"
+label_retry="[ RETRY ]"
+label_scan="[ SCAN ]"
+label_tab="[ OPEN TAB ]"
+label_unnamed_hide="[ HIDE UNNAMED ]"
+label_unnamed_show="[ SHOW UNNAMED ]"
+label_back="[ BACK ]"
+label_disconnect="[ DISCONNECT ]"
+label_selections_terminal="[ OPEN TERMINAL HERE ]"
+label_selections_terminal_visual="[ OPEN VISUAL TERMINAL HERE ]"
+label_selections_history="[ HISTORY ] ↴"
+label_connect="[ CONNECT ]"
+label_pair="[ PAIR ]"
+label_trust="[ TRUST ]"
+label_remove="[ REMOVE ]"
+label_delete="[ DELETE ]"
+label_edit="[ EDIT ]"
+label_cancel="[ CANCEL ]"
+label_yes="[ YES ]"
+label_no="[ NO ]"
+label_lock="[ LOCK ]"
+label_lock_suspend="[ LOCK AND SUSPEND ]"
+label_lock_screen_off="[ LOCK AND TURN SCREEN OFF ]"
+label_logout="[ LOGOUT ]"
+label_suspend="[ SUSPEND ]"
+label_reboot="[ REBOOT ]"
+label_poweroff="[ POWEROFF ]"
+
+# menu labels, markers and widths more than one script uses
+
+label_failed="FAILED"
+marker_connected="${marker_full}"
+marker_device="Device"
+marker_value_current="${marker_full}"
+marker_value_other="${marker_empty}"
+width_name=32
 
 # rule between menu rows and option entries, longer than any display so dmenu cuts it at the menu width
 
@@ -486,7 +524,6 @@ rule_menu="${rule_menu// /${character_rule}}"
 
 # tab entry of the window opening menus
 
-label_tab="[ Open Tab ]"
 label_prompt_tab="TAB"
 name_script_tabs="i3-tabs"
 option_tabs_run="--run"
@@ -494,18 +531,12 @@ format_menu_line='%s\n'
 
 list_command_tab=()
 
-# media player picked in the media menu, shared by the media keys and the status line
-
-name_playerctl="playerctl"
-file_player_picked="${directory_state}/media-player"
-status_player_playing="Playing"
-status_player_paused="Paused"
-status_player_stopped="Stopped"
 # media signs in their text style, none are in the interface font, the fallback symbol font draws them at near one width so the block keeps its place
 
 marker_media_playing="⯈︎"
 marker_media_paused="⏸︎"
 marker_media_stopped="⏹︎"
+marker_media_none="⏺︎"
 marker_media_next="⏭︎"
 marker_media_previous="⏮︎"
 
@@ -516,6 +547,7 @@ format_marker_media="${marker_brl}${marker_spc}%s${marker_spc}${marker_brr}${mar
 index_frame_media=0
 state_ticker_media=0
 joiner_media=" - "
+label_media_none="NO MEDIA"
 length_media_maximum_characters=40
 marker_text_cut="..."
 
@@ -541,19 +573,27 @@ directories_data="${XDG_DATA_DIRS:-${directories_data_cursor_fallback}}"
 name_file_index_theme="index.theme"
 prefix_name_index_theme="Name="
 
-# kde configuration readers and writers newest first
-
-list_readers_configuration_kde=(
-	kreadconfig6
-	kreadconfig5
-)
-
-list_writers_configuration_kde=(
-	kwriteconfig6
-	kwriteconfig5
-)
-
 # functions
+
+marker_strip () {
+
+	# use to print a pick without its leading choice marker, text without one whole
+
+	local text_marked="${1}"
+	local item_marker
+
+	for item_marker in "${marker_full}" "${marker_partial}" "${marker_empty}"
+	do
+		if [[ "${text_marked}" == "${item_marker}${marker_spc}"* ]]
+		then
+			text_marked="${text_marked#"${item_marker}${marker_spc}"}"
+			break
+		fi
+	done
+
+	printf "${format_plain}" "${text_marked}"
+
+}
 
 color_scheme_title_find () {
 
@@ -562,29 +602,6 @@ color_scheme_title_find () {
 	local -n colors_scheme_titled="colors_scheme_${1//-/_}" 2> "${sink}"
 
 	printf '%s' "${colors_scheme_titled[title]:-${1}}"
-
-}
-
-setting_saved_value_read () {
-
-	# use to print one value the settings keep, the default without the file or the setting
-
-	local line_saved
-
-	if [ -f "${file_settings_saved}" ]
-	then
-		while IFS= read -r line_saved || [ -n "${line_saved}" ]
-		do
-			if [ "${line_saved%%=*}" = "${1}" ]
-			then
-				printf '%s' "${line_saved#*=}"
-
-				return
-			fi
-		done < "${file_settings_saved}"
-	fi
-
-	printf '%s' "${2}"
 
 }
 
@@ -769,23 +786,6 @@ fonts_monospace_find () {
 	} > "${file_fonts_monospace}"
 
 	tail --lines +2 "${file_fonts_monospace}"
-
-}
-
-directory_pictures_find () {
-
-	# use to print the pictures folder of the desktop, the fallback when it is unset, xdg-user-dir then answers the home folder
-
-	local directory_pictures
-
-	directory_pictures="$("${name_program_folders_user}" "${name_folder_pictures}" 2> "${sink}")"
-
-	if [ -z "${directory_pictures}" ] || [ "${directory_pictures}" = "${directory_home}" ]
-	then
-		directory_pictures="${directory_pictures_fallback}"
-	fi
-
-	printf '%s' "${directory_pictures}"
 
 }
 
@@ -1435,7 +1435,7 @@ color_scheme_saved_write () {
 
 colors_resources_load () {
 
-	# use to hand the interface colours to i3 as x resources, i3 keeps its fallbacks without xrdb
+	# use to hand the interface colours and the separator glyph to i3 as x resources, i3 keeps its fallbacks without xrdb
 
 	local item_color
 	local name_color
@@ -1451,6 +1451,10 @@ colors_resources_load () {
 
 		printf "${format_resource}" "${item_color}" "${!name_color}"
 	done | "${name_resources}" -nocpp -merge
+
+	# the separator glyph for the bars, xrdb trims spaces so the configuration adds them
+
+	printf "${format_resource_symbol}" "${name_symbol_separator}" "${marker_hnt}" | "${name_resources}" -nocpp -merge
 
 }
 
@@ -1498,34 +1502,6 @@ background_draw () {
 	fi
 
 	"${command_background}" "${list_arguments_background_solid[@]}" "${path_image_solid}"
-
-}
-
-terminal_find () {
-
-	# use to pick the session terminal
-
-	local file_function
-
-	for file_function in									\
-		"${directory_script}/${name_function_terminal}"		\
-		"${directory_installed}/${name_function_terminal}"
-	do
-		if [ -f "${file_function}" ] &&
-		   ! declare -F terminal-default > "${sink}"
-		then
-			source "${file_function}"
-		fi
-	done
-
-	terminal="${name_terminal_last}"
-
-	if declare -F terminal-default > "${sink}"
-	then
-		terminal="$(terminal-default)"
-	fi
-
-	options_execute_set "${terminal}"
 
 }
 
@@ -1880,45 +1856,10 @@ menu_colors_show () {
 
 }
 
-player_picked_read () {
-
-	# use to print the picked player while it still runs, nothing otherwise
-
-	local name_player
-	local item_player
-
-	if [ ! -f "${file_player_picked}" ]
-	then
-		return
-	fi
-
-	read -r name_player < "${file_player_picked}"
-
-	while read -r item_player
-	do
-		if [ "${item_player}" = "${name_player}" ]
-		then
-			printf '%s' "${name_player}"
-
-			return
-		fi
-	done < <("${name_playerctl}" --list-all 2> "${sink}")
-
-}
-
-player_picked_write () {
-
-	# use to keep the picked player for later menus, media keys and the status line
-
-	mkdir --parents "${file_player_picked%/*}"
-
-	printf '%s\n' "${1}" > "${file_player_picked}"
-
-}
-
 media_playing_format () {
 
-	# use to print the playing or paused track with its marker, the status bar also the stopped track and the ticker frame index_frame_media, nothing without a player, arguments go to playerctl
+	# use to print the playing or paused track with its marker, the status bar also the stopped track and the ticker frame index_frame_media
+	# the status bar names label_media_none with marker_media_none without a player or a track, other callers get nothing
 
 	local status_player
 	local marker_media
@@ -1940,19 +1881,12 @@ media_playing_format () {
 		marker_media="${marker_media_paused}"
 		list_frames_media=( "${list_ticker_hud_wait[@]}" )
 
-	elif [ "${status_player}" = "${status_player_stopped}" ] &&
-	     [ "${state_ticker_media}" -eq 1 ]
+	elif [ "${state_ticker_media}" -eq 1 ]
 	then
 		marker_media="${marker_media_stopped}"
 		list_frames_media=( "${list_ticker_hud_wait[@]}" )
 	else
 		return
-	fi
-
-	if [ "${state_ticker_media}" -eq 1 ] &&
-	   [ "${#list_frames_media[@]}" -gt 0 ]
-	then
-		printf -v marker_media "${format_marker_media}" "${list_frames_media[index_frame_media % ${#list_frames_media[@]}]}" "${marker_media}"
 	fi
 
 	text_artist="$("${name_playerctl}" "${@}" metadata artist 2> "${sink}")"
@@ -1969,32 +1903,24 @@ media_playing_format () {
 		text_media="${text_artist}"
 	fi
 
-	text_media="$(text_length_cut "${text_media}" "${length_media_maximum_characters}")"
+	# nothing loaded, stopped without a track or no player
 
-	printf '%s' "${marker_media}${text_media:+ ${text_media}}"
-
-}
-
-text_length_cut () {
-
-	# use to cut a text to a number of characters, the kept part trimmed of trailing spaces and ended by the cut marker
-
-	local text="${1}"
-	local length_maximum_characters="${2}"
-	local length_kept_characters=$(( length_maximum_characters - ${#marker_text_cut} ))
-	local text_spaces_trailing
-
-	if [ "${#text}" -gt "${length_maximum_characters}" ]
+	if [ -z "${text_media}" ] &&
+	   [ "${marker_media}" = "${marker_media_stopped}" ]
 	then
-		text="${text:0:${length_kept_characters}}"
-
-		# spaces left at the cut
-
-		text_spaces_trailing="${text##*[![:space:]]}"
-		text="${text%"${text_spaces_trailing}"}${marker_text_cut}"
+		marker_media="${marker_media_none}"
+		text_media="${label_media_none}"
 	fi
 
-	printf '%s' "${text}"
+	if [ "${state_ticker_media}" -eq 1 ] &&
+	   [ "${#list_frames_media[@]}" -gt 0 ]
+	then
+		printf -v marker_media "${format_marker_media}" "${list_frames_media[index_frame_media % ${#list_frames_media[@]}]}" "${marker_media}"
+	fi
+
+	text_media="$(text_length_cut "${text_media}" "${length_media_maximum_characters}")"
+
+	printf "${format_plain}" "${marker_media}${text_media:+ ${text_media}}"
 
 }
 
@@ -2059,26 +1985,6 @@ menu_lines_calculate () {
 	fi
 
 	lines="${count_lines}"
-
-}
-
-settings_current_read () {
-
-	# use to fill settings_current with every i3-settings value by name, empty without i3-settings so callers keep their own values
-
-	local line_setting
-
-	declare -gA settings_current=()
-
-	if [ ! -x "${directory_script}/${name_script_settings}" ]
-	then
-		return
-	fi
-
-	while IFS= read -r line_setting
-	do
-		settings_current[${line_setting%% *}]="${line_setting#* }"
-	done < <("${directory_script}/${name_script_settings}" "${option_settings_list}" 2> "${sink}")
 
 }
 

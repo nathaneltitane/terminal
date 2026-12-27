@@ -18,12 +18,9 @@ name_setting_screensaver="screensaver"
 name_setting_application="screensaver_application"
 prefix_setting_option="screensaver_"
 value_screensaver_on="on"
-format_line='%s\n'
-format_text='%s'
 separator_field=$'\t'
 separator_setting="_"
 separator_label=" "
-pattern_number_whole='^[0-9]+$'
 
 # modes of the script picked by its options
 
@@ -183,20 +180,10 @@ declare -A characters_cryptograph=(
 	[symbols]="${characters_cryptograph_symbols}"
 )
 
-name_program_python="python3"
-command_image="convert"
-command_font="fc-match"
-command_display="xrandr"
-argument_monitors_display="--listmonitors"
-argument_screen_display="--current"
-pattern_monitor_display="([0-9]+)/[0-9]+x([0-9]+)/[0-9]+\+([0-9]+)\+([0-9]+)"
-pattern_screen_display="current ([0-9]+) x ([0-9]+)"
-format_font_file="%{file}"
 format_font_style="%s:style=%s"
 format_size_image="%w %h"
 format_image_raw="BGRA"
 format_path_image='%s:%s'
-depth_image_raw=8
 character_cell_measure="M"
 # a space has no label, its cell is the plain fill
 character_space=" "
@@ -215,8 +202,6 @@ parameter_color="--color"
 text_begin_cryptograph="-----BEGIN PRIVATE KEY-----"
 text_end_cryptograph="-----END PRIVATE KEY-----"
 # end line kept for the unlock symbol duration of the lock
-name_setting_duration_unlock="unlock_symbol_duration_milliseconds"
-command_trash="gio"
 list_arguments_trash=(
 	trash
 	--force
@@ -265,9 +250,13 @@ seconds_idle = 0.01
 frames_per_second = 30
 seconds_hold = 3
 milliseconds_second = 1000
+
 # begin and end line rows around the key
+
 count_rows_frame = 2
+
 # key rows start after the begin line
+
 offset_row_key = 1
 divisor_centre = 2
 count_rows_minimum = count_rows_frame + 1
@@ -392,6 +381,7 @@ library_x.XMapRaised(display, window_cryptograph)
 
 class GridMonitor:
 	def __init__(self, x, y, columns, rows):
+
 		self.x = x
 		self.y = y
 		self.columns = columns
@@ -409,29 +399,35 @@ for index_monitor in range(0, len(values_monitors) - count_fields_monitor + 1, c
 	grids_monitor.append(GridMonitor(x_monitor + (width_monitor - count_columns * width_cell) // divisor_centre, y_monitor + (height_monitor - count_rows * height_cell) // divisor_centre, count_columns, count_rows))
 
 def cell_draw(grid_monitor, index_row, index_column, index_strip):
+
 	library_x.XPutImage(display, window_cryptograph, context_cryptograph, image_cells, index_strip * width_cell, 0, grid_monitor.x + index_column * width_cell, grid_monitor.y + index_row * height_cell, width_cell, height_cell)
 
 def cells_clear(grid_monitor, index_row, index_column, count_rows_cleared, count_columns_cleared):
+
 	library_x.XSetForeground(display, context_cryptograph, pixel_background)
 	library_x.XFillRectangle(display, window_cryptograph, context_cryptograph, grid_monitor.x + index_column * width_cell, grid_monitor.y + index_row * height_cell, count_columns_cleared * width_cell, count_rows_cleared * height_cell)
 
 def line_draw(grid_monitor, index_row, text_line):
+
 	for index_column, character_line in enumerate(text_line[:grid_monitor.columns]):
 		cell_draw(grid_monitor, index_row, index_column, indexes_character[character_line])
 
 def key_start(grid_monitor, seconds_now):
+
 	cells_clear(grid_monitor, 0, 0, grid_monitor.rows, grid_monitor.columns)
 	line_draw(grid_monitor, 0, text_begin)
 	grid_monitor.seconds_start = seconds_now
 	grid_monitor.ended = False
 
 def key_settled_count(grid_monitor, seconds_now):
+
 	return min(grid_monitor.cells_key, int((seconds_now - grid_monitor.seconds_start) * characters_per_second))
 
 # the settled characters grow with the elapsed time, the rest of their row scrambles each frame until settled
 # a full key gets its end line and holds, then the next key starts
 
 def key_frame_draw(grid_monitor, seconds_now):
+
 	count_settled = key_settled_count(grid_monitor, seconds_now)
 	if count_settled == grid_monitor.cells_key:
 		if not grid_monitor.ended:
@@ -447,6 +443,7 @@ def key_frame_draw(grid_monitor, seconds_now):
 # an interruption cuts the key at its settled characters, the end line follows on the next row and stays for the unlock symbol duration
 
 def key_interrupt(grid_monitor, seconds_now):
+
 	if grid_monitor.ended:
 		return
 	index_row_key, index_column_settled = divmod(key_settled_count(grid_monitor, seconds_now), grid_monitor.columns)
@@ -457,6 +454,7 @@ class InterruptionReceived(Exception):
 	pass
 
 def interruption_raise(number_signal, frame_current):
+
 	raise InterruptionReceived()
 
 for number_signal in signals_interruption:
@@ -1001,7 +999,7 @@ axis_xscreensaver_effect () {
 
 					if ! text_ascii_check "${label_effect}"
 					then
-						label_effect="$(printf "${format_text}" "${label_effect}" | "${name_program_encoding}" --from-code="${encoding_description}" --to-code="${encoding_text}" 2> "${sink}")"
+						label_effect="$(printf "${format_plain}" "${label_effect}" | "${name_program_encoding}" --from-code="${encoding_description}" --to-code="${encoding_text}" 2> "${sink}")"
 					fi
 
 					labels_effect[${name_effect}]="${label_effect}"
@@ -1153,7 +1151,7 @@ cryptograph_cells_create () {
 		)
 	done
 
-	key_cells="$(printf "${format_text}" "${file_font} ${text_characters} ${size_pixels} ${color_text} ${color_fill}" | md5sum)"
+	key_cells="$(printf "${format_plain}" "${file_font} ${text_characters} ${size_pixels} ${color_text} ${color_fill}" | md5sum)"
 	path_cells="${directory_cells_cryptograph}/${prefix_cells_cryptograph}-${key_cells%% *}${extension_cells_cryptograph}"
 
 	if [ ! -s "${path_cells}" ]

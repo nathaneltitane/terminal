@@ -83,8 +83,6 @@ done
 
 label_prompt="LOCK"
 prompt="${label_prompt}${separator}"
-format_line='%s\n'
-name_locker="i3lock"
 color_fill_lock="$(background_fill_color_find)"
 color_lock="${color_fill_lock#\#}"
 symbol_lock="⏣"
@@ -96,17 +94,13 @@ name_setting_size="lock_symbol_size_percent"
 value_symbol_none="none"
 size_render_symbol=1000
 size_canvas_symbol=2000
-command_font="fc-match"
 
 # unlock symbol, a window under the lock with its own image, uncovered when the locker ends unlocked and closed after its duration (2026-12-21)
 
 symbol_unlock="⌬"
 duration_unlock_milliseconds=500
 name_setting_symbol_unlock="unlock_symbol"
-name_setting_duration_unlock="unlock_symbol_duration_milliseconds"
-name_program_python="python3"
 format_image_raw="BGRA:-"
-depth_image_raw=8
 class_window_locker="i3lock"
 class_window_unlock="i3-unlock"
 count_attempts_locker=50
@@ -115,14 +109,8 @@ status_unlocked=0
 format_seconds_duration='%d.%03d'
 event_log_unlock="unlock"
 command_fonts="fc-list"
-format_font_file="%{file}"
 format_font_charset="%s:charset=%x"
 locale_symbol="C.UTF-8"
-command_display="xrandr"
-argument_monitors_display="--listmonitors"
-argument_screen_display="--current"
-command_image="convert"
-command_trash="gio"
 list_arguments_trash=(
 	trash
 	--force
@@ -130,28 +118,19 @@ list_arguments_trash=(
 directory_image_lock="${directory_runtime}"
 prefix_image_lock="i3-lock-symbol"
 extension_image_lock=".png"
-pattern_monitor_display="([0-9]+)/[0-9]+x([0-9]+)/[0-9]+\+([0-9]+)\+([0-9]+)"
-pattern_screen_display="current ([0-9]+) x ([0-9]+)"
-command_power="systemctl"
-action_suspend="suspend"
 command_screen="xset"
 list_arguments_screen_off=(
 	dpms
 	force
 	off
 )
-label_lock="LOCK"
-label_suspend="LOCK AND SUSPEND"
-label_screen_off="LOCK AND TURN SCREEN OFF"
 
 # bars made invisible while locked and given back their own mode after, a bar window i3 makes again, on a monitor that wakes or a reload, would stack over the lock under a compositor
 
 name_program_i3="i3-msg"
-type_message_bar="get_bar_config"
 mode_bar_locked="invisible"
 format_command_bar="bar mode %s %s"
 pattern_bar_identifier='"([^"]+)"'
-pattern_bar_mode='"mode":"([a-z]+)"'
 name_program_wait="tail"
 list_arguments_wait_end=(
 	--follow
@@ -180,8 +159,6 @@ list_arguments_windows=(
 )
 pattern_window_child='^ +0x[0-9a-f]+ '
 separator_log=" | "
-format_plain='%s'
-signal_existence=0
 argument_window_identifier="-id"
 pattern_window_viewable='Map State: IsViewable'
 count_windows_top=3
@@ -943,20 +920,20 @@ lock_menu_show () {
 	local selection
 
 	selection="$(
-		printf "${format_line}" "${label_lock}" "${label_suspend}" "${label_screen_off}" | menu_show
+		printf "${format_line}" "${label_lock}" "${label_lock_suspend}" "${label_lock_screen_off}" | menu_show
 	)"
 
 	if [ "${selection}" = "${label_lock}" ]
 	then
 		lock_wait
 
-	elif [ "${selection}" = "${label_suspend}" ]
+	elif [ "${selection}" = "${label_lock_suspend}" ]
 	then
 		lock_start
 
 		"${command_power}" "${action_suspend}"
 
-	elif [ "${selection}" = "${label_screen_off}" ]
+	elif [ "${selection}" = "${label_lock_screen_off}" ]
 	then
 		lock_start
 

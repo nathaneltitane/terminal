@@ -22,7 +22,6 @@ pattern_exclude_cache="*.cache*"
 pattern_exclude_configuration="*.config*"
 pattern_exclude_thumbnails="*thumbnails*"
 prefix_method="--bg-"
-format_line='%s\n'
 
 prompt="CHANGE BACKGROUND IMAGE${separator}"
 prompt_display="SELECT DISPLAY METHOD${separator}"
@@ -40,10 +39,6 @@ display_default="fill"
 pattern_background_kept="${prefix_method}([a-z]+) '(.*)'"
 quote_escaped="'\\''"
 quote_single="'"
-format_list="%s %s\n"
-name_list_image="image"
-name_list_display="display"
-command_trash="gio"
 list_arguments_trash=(
 	trash
 	--force

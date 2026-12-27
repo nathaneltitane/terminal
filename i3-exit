@@ -12,19 +12,68 @@ then
 	source "${file_theme}"
 fi
 
+# version
+
+version="2026-12-26"
+
+# usage, an argument never opens the menu or reaches the power commands
+
+while (( $# ))
+do
+	case "${1}"
+	in
+		-m|--menu)
+			:
+		;;
+
+		-h|--help)
+			echo
+			echo -e "Usage: ./${script} -m | -h"
+			echo
+			echo -e "Options:"
+			echo
+			echo -e "Note:             Without an option, the exit menu opens."
+			echo -e "                  Cancel, log out, lock, suspend, power off or reboot."
+			echo
+			echo -e "-m, --menu        Open the exit [m]enu."
+			echo
+			echo -e "-h, --help        Show [h]elp and usage information."
+			echo
+			echo -e "'${script}'          [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
+			echo
+
+			exit
+		;;
+
+		"")
+			# handle empty argument:
+			# use default values specified in script
+
+			:
+		;;
+
+		*)
+			echo
+			echo -e "Usage: ./${script} -m | -h"
+			echo
+			echo -e "Unknown option: '${script} ${1}':"
+			echo -e "Type './${script} -h' for help and usage information."
+			echo
+
+			exit 1
+		;;
+
+		esac
+
+	shift
+
+done
+
 prompt="EXIT SESSION?"
 
-label_cancel="CANCEL"
-label_logout="LOGOUT"
-label_lock="LOCK"
-label_suspend="SUSPEND"
-label_poweroff="POWEROFF"
-label_reboot="REBOOT"
 format_menu="%s\n"
-command_power="systemctl"
 action_poweroff="poweroff"
 action_reboot="reboot"
-action_suspend="suspend"
 command_lock="${directory_script}/i3-lock"
 
 # functions

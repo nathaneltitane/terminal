@@ -10,23 +10,44 @@ then
 	source "${file_theme}"
 fi
 
+# version
+
+version="2026-12-26"
+
+# usage, help only, the other arguments are the script's own
+
+case "${1}"
+in
+	-h|--help)
+		echo
+		echo -e "Usage: ./${script} [MENU OPTIONS] | -h"
+		echo
+		echo -e "Options:"
+		echo
+		echo -e "Note:             Opens the folder navigation menu, other options go to the menu."
+		echo
+		echo -e "-h, --help        Show [h]elp and usage information."
+		echo
+		echo -e "'${script}'    [ Version${marker_spc}${marker_hnt}${marker_spc}${version} ]"
+		echo
+
+		exit
+	;;
+esac
+
+
 selection_navigation="${directory_home}"
 prompt="NAVIGATION${separator}"
 
 count_entries_history=3
 file_history="${directory_state}/history-navigation"
 file_history_previous="${directory_home}/.local/bin/.i3-navigation-history"
-format_line='%s\n'
 prefix_path="/"
 selection_current="."
 pattern_url="^(https?|ftps):"
 label_selections_empty=''
 label_selections_separator='////////////////////////////////////////////////////////////////////////////////'
-label_selections_history='[ History ]  ↴'
-label_selections_terminal='[ Open Terminal Here ]'
-label_selections_terminal_visual='[ Open Visual Terminal Here ]'
 
-command_file_manager="ranger"
 
 list="env LC_ALL=C ls -a -1"
 read="cat"
