@@ -120,8 +120,9 @@ directory_modules_lock="${directory_runtime}/i3-lock-modules"
 name_module_saver="saver_i3-cryptograph"
 name_module_authentication="auth_i3-cryptograph"
 format_module_lock='#!/bin/sh\nexec "%s" %s %s\n'
+# the authentication module starts the password window command of the saver when newer than itself, else the screensaver script
 # the authentication module hands a fault of the cryptograph, any status beyond cancelled, to the stock password prompt, a broken window never locks out
-format_module_authentication='#!/bin/sh\n"%s" %s %s\nstatus=$?\n[ "${status}" -le %s ] && exit "${status}"\nexec "%s"\n'
+format_module_authentication='#!/bin/sh\nif [ "%s" -nt "$0" ]\nthen\n\t"%s"\nelse\n\t"%s" %s %s\nfi\nstatus=$?\n[ "${status}" -le %s ] && exit "${status}"\nexec "%s"\n'
 status_module_cancelled=1
 path_authentication_fallback="/usr/libexec/xsecurelock/auth_x11"
 permissions_module_lock="700"
@@ -140,7 +141,6 @@ value_secure_composite_off=1
 variable_secure_first_key="XSECURELOCK_DISCARD_FIRST_KEYPRESS"
 value_secure_first_key_kept=0
 format_variable="%s=%s"
-extension_partial=".partial"
 format_image_raw="BGRA:-"
 class_window_locker="i3lock"
 class_window_unlock="i3-unlock"
@@ -633,7 +633,7 @@ lock_modules_write () {
 
 		if [ "${name_module}" = "${name_module_authentication}" ]
 		then
-			printf "${format_module_authentication}" "${path_screensaver_absolute}" "${argument_cryptograph}" "${modes_module[${name_module}]}" "${status_module_cancelled}" "${path_authentication_fallback}" > "${path_module}${extension_partial}"
+			printf "${format_module_authentication}" "${path_authentication_cryptograph}" "${path_authentication_cryptograph}" "${path_screensaver_absolute}" "${argument_cryptograph}" "${modes_module[${name_module}]}" "${status_module_cancelled}" "${path_authentication_fallback}" > "${path_module}${extension_partial}"
 		else
 			printf "${format_module_lock}" "${path_screensaver_absolute}" "${argument_cryptograph}" "${modes_module[${name_module}]}" > "${path_module}${extension_partial}"
 		fi

@@ -304,9 +304,10 @@ declare -gA colors_highlight=(
 	[grey-dark]="#4B4D50"
 )
 
-# the cryptograph lock marks the typed characters in the dark yellow of the highlight colours, plain to see on any scheme (2026-12-27)
+# the cryptograph lock marks the typed characters in the dark teal of the highlight colours, plain to see on any scheme, and an accepted password in their green (2026-12-28)
 
-color_marker_typing="${colors_highlight[yellow-dark]}"
+color_marker_typing="${colors_highlight[teal-dark]}"
+color_marker_success="${colors_highlight[green]}"
 
 pattern_color_code='^#[0-9A-Fa-f]{6}$'
 file_color_highlight="${directory_state}/color-highlight"

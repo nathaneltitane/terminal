@@ -202,6 +202,14 @@ count_fields_parameter=2
 directory_cells_cryptograph="${directory_runtime}"
 prefix_cells_cryptograph="i3-screensaver-cryptograph"
 extension_cells_cryptograph=".bgra"
+# the password window command written by the saver: python in isolated mode with the program from its file, arguments in shell quotes
+path_program_cryptograph="${directory_runtime}/i3-screensaver-cryptograph-program.py"
+argument_python_isolated="-I"
+argument_python_program="-c"
+quote_shell="'"
+quote_shell_escaped="'\\''"
+format_command_authentication='#!/bin/sh\nexec%s > "%s"\n'
+permissions_command_authentication="700"
 parameter_characters="--characters"
 parameter_speed="--speed"
 parameter_font="--font"
@@ -337,7 +345,7 @@ mask_continuation = 0xC0
 value_continuation = 0x80
 length_password_maximum = 1024
 seconds_authentication_idle = 30
-seconds_failure_shown = 1.5
+seconds_failure_shown = 0.5
 
 # protocol packets: type, space, length, newline, message, newline
 
@@ -423,20 +431,21 @@ library_x.XSync.argtypes = [ctypes.c_void_p, ctypes.c_int]
 mode_cryptograph = sys.argv[1]
 path_cells_highlight = sys.argv[2]
 path_cells_warning = sys.argv[3]
-path_cells = sys.argv[4]
-width_screen = int(sys.argv[5])
-height_screen = int(sys.argv[6])
-width_cell = int(sys.argv[7])
-height_cell = int(sys.argv[8])
-characters_per_second = int(sys.argv[9])
-pixel_background = int(sys.argv[10].lstrip("#"), base_color)
-name_class_window = sys.argv[11].encode()
-characters_cells = sys.argv[12]
-count_characters_key = int(sys.argv[13])
-text_begin = sys.argv[14]
-text_end = sys.argv[15]
-duration_end_milliseconds = int(sys.argv[16] or duration_end_default_milliseconds)
-values_monitors = [int(value_monitor) for value_monitor in sys.argv[17:]]
+path_cells_success = sys.argv[4]
+path_cells = sys.argv[5]
+width_screen = int(sys.argv[6])
+height_screen = int(sys.argv[7])
+width_cell = int(sys.argv[8])
+height_cell = int(sys.argv[9])
+characters_per_second = int(sys.argv[10])
+pixel_background = int(sys.argv[11].lstrip("#"), base_color)
+name_class_window = sys.argv[12].encode()
+characters_cells = sys.argv[13]
+count_characters_key = int(sys.argv[14])
+text_begin = sys.argv[15]
+text_end = sys.argv[16]
+duration_end_milliseconds = int(sys.argv[17] or duration_end_default_milliseconds)
+values_monitors = [int(value_monitor) for value_monitor in sys.argv[18:]]
 indexes_character = {character_cell: index_cell for index_cell, character_cell in enumerate(characters_cells)}
 
 if mode_cryptograph not in (mode_window, mode_saver, mode_authentication):
@@ -507,10 +516,12 @@ def image_create(pixels_strip):
 image_cells = image_create(pixels_cells)
 image_cells_highlight = image_cells
 image_cells_warning = image_cells
+image_cells_success = image_cells
 
 if mode_cryptograph == mode_authentication:
 	image_cells_highlight = image_create(pixels_read(path_cells_highlight))
 	image_cells_warning = image_create(pixels_read(path_cells_warning))
+	image_cells_success = image_create(pixels_read(path_cells_success))
 
 # empty cursor, the pointer stays hidden over the window
 
@@ -1009,6 +1020,7 @@ def authentication_run(id_saver):
 		elif byte_typed in (byte_return, byte_newline):
 			if password_check(password_typed):
 				for grid_monitor in grids_monitor:
+					key_draw(grid_monitor, count_lit, image_cells_success)
 					line_draw(grid_monitor, grid_monitor.row_end, text_end)
 
 				library_x.XSync(display, 0)
@@ -1836,7 +1848,10 @@ screensaver_cryptograph_command () {
 	local color_highlight_cells
 	local path_cells_highlight=""
 	local path_cells_warning=""
+	local path_cells_success=""
 	local list_monitors=()
+
+	list_arguments_cryptograph=()
 
 	while (( $# >= count_fields_parameter ))
 	do
@@ -1890,7 +1905,7 @@ screensaver_cryptograph_command () {
 		return 1
 	fi
 
-	# the password window lights typed cells in the typing marker colour of the theme, and a wrong password in the urgent colour
+	# the password window lights typed cells in the typing marker colour of the theme, a wrong password in the urgent colour and an accepted one in the success marker colour
 
 	if [ "${mode_cryptograph}" = "${mode_cryptograph_authentication}" ]
 	then
@@ -1898,9 +1913,11 @@ screensaver_cryptograph_command () {
 
 		IFS="${separator_field}" read -r path_cells_highlight _ < <(cryptograph_cells_create "${file_font}" "${characters_cells}" "${parameters_cryptograph[${parameter_size}]}" "${color_highlight_cells}" "${color_fill}")
 		IFS="${separator_field}" read -r path_cells_warning _ < <(cryptograph_cells_create "${file_font}" "${characters_cells}" "${parameters_cryptograph[${parameter_size}]}" "${color_urgent}" "${color_fill}")
+		IFS="${separator_field}" read -r path_cells_success _ < <(cryptograph_cells_create "${file_font}" "${characters_cells}" "${parameters_cryptograph[${parameter_size}]}" "${color_marker_success}" "${color_fill}")
 
 		if [ ! -s "${path_cells_highlight}" ] ||
-		   [ ! -s "${path_cells_warning}" ]
+		   [ ! -s "${path_cells_warning}" ] ||
+		   [ ! -s "${path_cells_success}" ]
 		then
 			return 1
 		fi
@@ -1929,13 +1946,11 @@ screensaver_cryptograph_command () {
 		list_monitors=( "${width_screen}" "${height_screen}" 0 0 )
 	fi
 
-	list_command_screensaver=(
-		"${name_program_python}"
-		-I
-		-c "${program_window_cryptograph}"
+	list_arguments_cryptograph=(
 		"${mode_cryptograph}"
 		"${path_cells_highlight}"
 		"${path_cells_warning}"
+		"${path_cells_success}"
 		"${path_cells}"
 		"${width_screen}"
 		"${height_screen}"
@@ -1951,6 +1966,42 @@ screensaver_cryptograph_command () {
 		"${settings_current[${name_setting_duration_unlock}]}"
 		"${list_monitors[@]}"
 	)
+
+	list_command_screensaver=(
+		"${name_program_python}"
+		"${argument_python_isolated}"
+		"${argument_python_program}" "${program_window_cryptograph}"
+		"${list_arguments_cryptograph[@]}"
+	)
+
+}
+
+cryptograph_authentication_write () {
+
+	# use to write the password window command of the lock and its program, the authentication module starts it at the first key without this script
+	# the program first and each file whole, a command newer than the module always finds its program
+
+	local argument_command
+	local text_arguments=""
+
+	mode_cryptograph="${mode_cryptograph_authentication}"
+
+	if ! screensaver_cryptograph_command "$@"
+	then
+		return 1
+	fi
+
+	printf "${format_plain}" "${program_window_cryptograph}" > "${path_program_cryptograph}${extension_partial}" &&
+	mv -f -- "${path_program_cryptograph}${extension_partial}" "${path_program_cryptograph}" || return 1
+
+	for argument_command in "${name_program_python}" "${argument_python_isolated}" "${path_program_cryptograph}" "${list_arguments_cryptograph[@]}"
+	do
+		text_arguments+=" ${quote_shell}${argument_command//${quote_shell}/${quote_shell_escaped}}${quote_shell}"
+	done
+
+	printf "${format_command_authentication}" "${text_arguments}" "${sink}" > "${path_authentication_cryptograph}${extension_partial}" &&
+	chmod "${permissions_command_authentication}" "${path_authentication_cryptograph}${extension_partial}" &&
+	mv -f -- "${path_authentication_cryptograph}${extension_partial}" "${path_authentication_cryptograph}"
 
 }
 
@@ -2065,6 +2116,13 @@ then
 	   ! screensaver_cryptograph_command "${list_parameters_options[@]}"
 	then
 		exit "${status_cryptograph_broken}"
+	fi
+
+	# the saver writes the password window command in the background, the first key of the lock skips this script
+
+	if [ "${mode_cryptograph}" = "${mode_cryptograph_saver}" ]
+	then
+		( cryptograph_authentication_write "${list_parameters_options[@]}" > "${sink}" 2>&1 ) &
 	fi
 
 	# the locker records the error output of its saver and authentication windows

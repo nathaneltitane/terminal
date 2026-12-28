@@ -127,6 +127,14 @@ name_script_screensaver="i3-screensaver"
 mode_cryptograph_saver="saver"
 mode_cryptograph_authentication="auth"
 mode_cryptograph_check="check"
+
+# the saver writes the command of the password window, the authentication module starts it at the first key without the screensaver script while it is newer than the module (2026-12-28)
+
+path_authentication_cryptograph="${directory_runtime}/i3-screensaver-cryptograph-authentication"
+
+# a file is written whole under this extension, then renamed over its path
+
+extension_partial=".partial"
 name_script_session="i3-session"
 name_setting_bar_position="bar_position"
 name_setting_duration_unlock="unlock_symbol_duration_milliseconds"
