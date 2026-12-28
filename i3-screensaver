@@ -156,6 +156,11 @@ list_parameters_studworx=(
 	--turntable-models same
 )
 
+# studworx runs without the KDE crash handler, a crash ends the screensaver quietly instead of leaving its dialog on the desktop (2026-12-28)
+
+command_environment="env"
+variable_crash_handler_off="KDE_DEBUG=1"
+
 # feh slideshow of the pictures folder and its subfolders
 
 list_parameters_feh=(
@@ -422,6 +427,9 @@ library_x.XSetClassHint.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.POIN
 library_x.XSelectInput.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_long]
 library_x.XMapRaised.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
 library_x.XClearWindow.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+library_x.XCopyArea.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_uint, ctypes.c_uint, ctypes.c_int, ctypes.c_int]
+library_x.XFreePixmap.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
+library_x.XSetWindowBackgroundPixmap.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_ulong]
 library_x.XMapWindow.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
 library_x.XPending.argtypes = [ctypes.c_void_p]
 library_x.XNextEvent.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
@@ -556,11 +564,20 @@ else:
 	library_x.XSelectInput(display, window_cryptograph, mask_exposure)
 
 	# a changed background paints only once cleared, the margins beside the grid kept the white of the locker window (2026-12-27)
+	# the password window paints whole frames instead, a cleared window showed as a blink under the compositor (2026-12-28)
 
-	library_x.XClearWindow(display, window_cryptograph)
+	if mode_cryptograph == mode_saver:
+		library_x.XClearWindow(display, window_cryptograph)
 
 context_cryptograph = library_x.XCreateGC(display, window_cryptograph, 0, None)
-library_x.XMapRaised(display, window_cryptograph)
+
+# the cells draw on the window, or on a frame off screen copied over it at once
+drawable_cryptograph = window_cryptograph
+
+# the password window maps once its first frame is its background, it never shows empty
+
+if mode_cryptograph != mode_authentication:
+	library_x.XMapRaised(display, window_cryptograph)
 
 # a grid of whole cells centred on each monitor, the begin line on its first row, the key rows after it and the end line after the key
 
@@ -591,12 +608,12 @@ for index_monitor in range(0, len(values_monitors) - count_fields_monitor + 1, c
 
 def cell_draw(grid_monitor, index_row, index_column, index_strip, image_strip = None):
 
-	library_x.XPutImage(display, window_cryptograph, context_cryptograph, image_strip or image_cells, index_strip * width_cell, 0, grid_monitor.x + index_column * width_cell, grid_monitor.y + index_row * height_cell, width_cell, height_cell)
+	library_x.XPutImage(display, drawable_cryptograph, context_cryptograph, image_strip or image_cells, index_strip * width_cell, 0, grid_monitor.x + index_column * width_cell, grid_monitor.y + index_row * height_cell, width_cell, height_cell)
 
 def cells_clear(grid_monitor, index_row, index_column, count_rows_cleared, count_columns_cleared):
 
 	library_x.XSetForeground(display, context_cryptograph, pixel_background)
-	library_x.XFillRectangle(display, window_cryptograph, context_cryptograph, grid_monitor.x + index_column * width_cell, grid_monitor.y + index_row * height_cell, count_columns_cleared * width_cell, count_rows_cleared * height_cell)
+	library_x.XFillRectangle(display, drawable_cryptograph, context_cryptograph, grid_monitor.x + index_column * width_cell, grid_monitor.y + index_row * height_cell, count_columns_cleared * width_cell, count_rows_cleared * height_cell)
 
 def line_draw(grid_monitor, index_row, text_line):
 
@@ -864,6 +881,29 @@ def key_draw(grid_monitor, count_lit, image_lit):
 	for index_cell in key_lit_find(grid_monitor, count_lit):
 		key_cell_draw(grid_monitor, index_cell, image_lit)
 
+def keys_frame_draw(count_lit, image_lit):
+
+	# use to draw the key of every monitor off screen with the margins, then copy the whole frame over the window in one request
+	# a compositor shows complete frames only, never the window cleared or half drawn
+
+	global drawable_cryptograph
+
+	pixmap_frame = library_x.XCreatePixmap(display, window_cryptograph, width_screen, height_screen, depth_screen)
+	drawable_cryptograph = pixmap_frame
+
+	library_x.XSetForeground(display, context_cryptograph, pixel_background)
+	library_x.XFillRectangle(display, pixmap_frame, context_cryptograph, 0, 0, width_screen, height_screen)
+
+	for grid_monitor in grids_monitor:
+		key_draw(grid_monitor, count_lit, image_lit)
+
+	# the frame becomes the background too, the window maps and repaints with it instead of the plain fill
+
+	drawable_cryptograph = window_cryptograph
+	library_x.XSetWindowBackgroundPixmap(display, window_cryptograph, pixmap_frame)
+	library_x.XCopyArea(display, pixmap_frame, window_cryptograph, context_cryptograph, 0, 0, width_screen, height_screen, 0, 0)
+	library_x.XFreePixmap(display, pixmap_frame)
+
 def key_count_change(count_before, count_after):
 
 	# use to light or dim the cells between two counts of typed characters
@@ -977,16 +1017,13 @@ def authentication_run(id_saver):
 		for grid_monitor in grids_monitor:
 			key_settle(grid_monitor)
 
-	for grid_monitor in grids_monitor:
-		key_draw(grid_monitor, count_lit, image_cells_highlight)
-
+	keys_frame_draw(count_lit, image_cells_highlight)
+	library_x.XMapRaised(display, window_cryptograph)
 	library_x.XFlush(display)
 
 	while True:
 		if events_expose_read():
-			for grid_monitor in grids_monitor:
-				key_draw(grid_monitor, count_lit, image_cells_highlight)
-
+			keys_frame_draw(count_lit, image_cells_highlight)
 			library_x.XFlush(display)
 
 		if time.monotonic() - seconds_typed > seconds_authentication_idle:
@@ -1019,26 +1056,21 @@ def authentication_run(id_saver):
 
 		elif byte_typed in (byte_return, byte_newline):
 			if password_check(password_typed):
-				for grid_monitor in grids_monitor:
-					key_draw(grid_monitor, count_lit, image_cells_success)
-					line_draw(grid_monitor, grid_monitor.row_end, text_end)
-
+				keys_frame_draw(count_lit, image_cells_success)
 				library_x.XSync(display, 0)
 				time.sleep(duration_end_milliseconds / milliseconds_second)
 
 				return status_authenticated
 
-			for grid_monitor in grids_monitor:
-				key_draw(grid_monitor, count_lit, image_cells_warning)
-
+			keys_frame_draw(count_lit, image_cells_warning)
 			library_x.XSync(display, 0)
 			time.sleep(seconds_failure_shown)
 			password_clear(password_typed)
 
 			for grid_monitor in grids_monitor:
 				grid_monitor.order_highlight = random.sample(range(grid_monitor.count_shown), grid_monitor.count_shown)
-				key_draw(grid_monitor, 0, image_cells_highlight)
 
+			keys_frame_draw(0, image_cells_highlight)
 			library_x.XFlush(display)
 			count_lit = 0
 			seconds_typed = time.monotonic()
@@ -1499,6 +1531,8 @@ screensaver_studworx_command () {
 	fi
 
 	list_command_screensaver=(
+		"${command_environment}"
+		"${variable_crash_handler_off}"
 		studworx
 		"${list_parameters_studworx[@]}"
 		"${@}"
