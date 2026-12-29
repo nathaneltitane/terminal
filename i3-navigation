@@ -37,7 +37,8 @@ esac
 
 
 selection_navigation="${directory_home}"
-prompt="NAVIGATION${separator}"
+label_prompt_navigation="NAVIGATION"
+label_prompt_history="HISTORY"
 
 count_entries_history=3
 file_history="${directory_state}/history-navigation"
@@ -45,8 +46,6 @@ file_history_previous="${directory_home}/.local/bin/.i3-navigation-history"
 prefix_path="/"
 selection_current="."
 pattern_url="^(https?|ftps):"
-label_selections_empty=''
-label_selections_separator='////////////////////////////////////////////////////////////////////////////////'
 
 
 list="env LC_ALL=C ls -a -1"
@@ -147,31 +146,23 @@ selections_parse () {
 
 	# use to list the menu entries
 
-	local -a list_options=()
+	# the folder entries, then the buttons under the rule like every menu, the folder itself in the prompt
+
+	local -a list_options=(
+		"${label_selections_terminal}"
+		"${label_selections_terminal_visual}"
+	)
 
 	tab_entry_add
 
-	directory_working="${selection_navigation}"
+	if [ -s "${file_history}" ]
+	then
+		list_options+=( "${label_selections_history}" )
+	fi
 
-	label_selections_working_directory="DIRECTORY${separator}${directory_working}"
+	${list} "${selection_navigation}"
 
-	selections=(
-		"${label_selections_working_directory}"
-		"${label_selections_empty}"
-		"${label_selections_terminal}"
-		"${label_selections_terminal_visual}"
-		"${list_options[@]}"
-		"${label_selections_empty}"
-		"$(${list} "${selection_navigation}")"
-		"${label_selections_empty}"
-		"${label_selections_history}"
-		"${label_selections_empty}"
-		"$(${read} "${file_history}")"
-	)
-
-	printf "${format_line}" "${selections[@]}"
-
-	selections=()
+	options_show "${list_options[@]}"
 
 }
 
@@ -179,6 +170,8 @@ selections_parse () {
 
 while :
 do
+	prompt="${label_prompt_navigation}${separator}${selection_navigation}${separator}"
+
 	selection="$(selections_parse | menu_show "${@}")"
 
 	status_selection="${?}"
@@ -186,6 +179,20 @@ do
 	if [ "${status_selection}" -ne 0 ]
 	then
 		exit 1
+	fi
+
+	# the history button lists the last places, escape returns to the folder
+
+	if [ "${selection}" = "${label_selections_history}" ]
+	then
+		prompt="${label_prompt_navigation}${separator}${label_prompt_history}${separator}"
+
+		selection="$(${read} "${file_history}" | menu_show "${@}")"
+
+		if [ -z "${selection}" ]
+		then
+			continue
+		fi
 	fi
 
 	if [ "${selection}" = "${label_tab}" ]
@@ -240,17 +247,8 @@ do
 			selection_navigation="$(dirname -- "${selection_navigation}")"
 		fi
 
-	elif [ -d "${selection_navigation}" ]
+	elif [ ! -d "${selection_navigation}" ]
 	then
-		selections=(
-			"${label_selections_working_directory}"
-			"${label_selections_empty}"
-			"${label_selections_terminal}"
-			"${label_selections_terminal_visual}"
-			"${label_selections_empty}"
-			"$(${list} "${selection_navigation}")"
-		)
-	else
 		selection_navigation="$(dirname -- "${selection_navigation}")"
 	fi
 done

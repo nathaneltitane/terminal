@@ -44,6 +44,14 @@ milliseconds_per_second=1000
 name_program_folders_user="xdg-user-dir"
 name_folder_pictures="PICTURES"
 directory_pictures_fallback="${directory_home}/Pictures"
+
+# image files the background takes, by extension in any case, listed from the home folder and browsed anywhere (2026-12-29)
+
+list_extensions_background_image=(
+	jpg
+	png
+	svg
+)
 directory_notes_default="${directory_home}/.notes"
 
 # settings kept by i3-settings, read by every script
@@ -136,9 +144,12 @@ name_script_screensaver="i3-screensaver"
 mode_cryptograph_saver="saver"
 mode_cryptograph_authentication="auth"
 mode_cryptograph_check="check"
-# the black lock: a blank saver, the password window marks each typed character with a hexagon (2026-12-28)
-mode_cryptograph_black="black"
+# the void lock: a blank saver, the password window marks each typed character with a hexagon (2026-12-28)
+mode_cryptograph_void="void"
 mode_cryptograph_hexagons="hexagons"
+mode_cryptograph_beehive="beehive"
+mode_cryptograph_hive="hive"
+mode_cryptograph_honeycomb="honeycomb"
 
 # a font pattern asking for a character, a symbol the theme font lacks comes from a font that has it
 

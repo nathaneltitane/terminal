@@ -37,11 +37,9 @@ prefix_canvas_solid="xc:"
 directory_image_solid="${directory_runtime}"
 prefix_image_solid="i3-background-"
 extension_image_solid=".png"
-# the solid fill one tone darker than the window background, or than the highlight with the background colour on highlight, the step of the dark highlight variants
+# the solid fill one tone darker than its colour, the window background for the scheme, the step of the dark highlight variants
 percent_tone_darker=28
 name_setting_background_color="background_color"
-value_background_color_highlight="highlight"
-background_color_default="solid"
 
 # window borders in the scheme border colour, off draws them in the window background
 
@@ -271,70 +269,115 @@ file_color_scheme="${directory_state}/color-scheme"
 list_color_highlights=(
 	scheme
 	pink
+	pink-light
+	pink-pastel
 	pink-dark
 	red
+	red-light
+	red-pastel
 	red-dark
 	orange
+	orange-light
+	orange-pastel
 	orange-dark
 	yellow
+	yellow-light
+	yellow-pastel
 	yellow-dark
 	green
+	green-light
+	green-pastel
 	green-dark
 	teal
+	teal-light
+	teal-pastel
 	teal-dark
 	blue
+	blue-light
+	blue-pastel
 	blue-dark
 	purple
+	purple-light
+	purple-pastel
 	purple-dark
 	violet
+	violet-light
+	violet-pastel
 	violet-dark
 	grey
+	grey-light
+	grey-pastel
 	grey-dark
+	black
+	white
 )
 
-# darker variants at 72 percent of each channel
+# darker variants at 72 percent of each channel, light ones halfway to white, pastel ones 70 percent of the way (2026-12-29)
 
 declare -gA colors_highlight=(
 	[pink]="#E93A9A"
+	[pink-light]="#F49CCC"
+	[pink-pastel]="#F8C4E1"
 	[pink-dark]="#A82A6F"
 	[red]="#E93D58"
+	[red-light]="#F49EAC"
+	[red-pastel]="#F8C5CD"
 	[red-dark]="#A82C3F"
 	[orange]="#E9643A"
+	[orange-light]="#F4B29C"
+	[orange-pastel]="#F8D0C4"
 	[orange-dark]="#A8482A"
 	[yellow]="#E8CB2D"
+	[yellow-light]="#F4E596"
+	[yellow-pastel]="#F8EFC0"
 	[yellow-dark]="#A79220"
 	[green]="#3DD425"
+	[green-light]="#9EEA92"
+	[green-pastel]="#C5F2BE"
 	[green-dark]="#2C991B"
 	[teal]="#00D3B8"
+	[teal-light]="#80E9DC"
+	[teal-pastel]="#B2F2EA"
 	[teal-dark]="#009884"
 	[blue]="#3DAEE9"
+	[blue-light]="#9ED6F4"
+	[blue-pastel]="#C5E7F8"
 	[blue-dark]="#2C7DA8"
 	[purple]="#B875DC"
+	[purple-light]="#DCBAEE"
+	[purple-pastel]="#EAD6F4"
 	[purple-dark]="#84549E"
 	[violet]="#926EE4"
+	[violet-light]="#C8B6F2"
+	[violet-pastel]="#DED4F7"
 	[violet-dark]="#694FA4"
 	[grey]="#686B6F"
+	[grey-light]="#B4B5B7"
+	[grey-pastel]="#D2D3D4"
 	[grey-dark]="#4B4D50"
+	[black]="#000000"
+	[white]="#FFFFFF"
 )
 
-# lock colours: every lock colour setting offers the scheme text, the highlight, the background fill, black, white and the named highlight colours, a typed #rrggbb code stands for itself
-# the four states are shared under LOCK, each lock screen follows them while its own holds the shared value, its fill and text or symbol colours are its own (2026-12-29)
+# every colour setting offers one list in one colour menu: the scheme colour of its role, the highlight where a setting can follow it, the named colours, a typed #rrggbb code (2026-12-29)
+# the scheme colour of a role: the text for text and symbols, the background fill for fills, the highlight of the scheme for the highlight
 
-value_color_lock_shared="shared"
-value_color_lock_scheme="scheme"
-value_color_lock_highlight="highlight"
-value_color_lock_background="background"
-value_color_lock_black="black"
-value_color_lock_white="white"
+value_color_scheme="${list_color_highlights[0]}"
+value_color_highlight="highlight"
+role_color_text="text"
+role_color_fill="fill"
 
-list_colors_lock=(
-	"${value_color_lock_scheme}"
-	"${value_color_lock_highlight}"
-	"${value_color_lock_background}"
-	"${value_color_lock_black}"
-	"${value_color_lock_white}"
+list_colors_choice=(
+	"${value_color_scheme}"
+	"${value_color_highlight}"
 	"${list_color_highlights[@]:1}"
 )
+
+background_color_default="${value_color_scheme}"
+
+# lock colours: four state colours shared under LOCK, a lock screen state colour follows its shared one while it holds the shared value, its fill and text or symbol colours are its own (2026-12-29)
+
+value_color_lock_shared="shared"
 
 prefix_setting_color_lock="lock_color_"
 format_setting_color_lock_screen="lock_%s_color_%s"
@@ -355,8 +398,8 @@ list_states_color_lock=(
 )
 
 declare -gA defaults_color_lock=(
-	[typing]="${value_color_lock_scheme}"
-	[entered]="teal-dark"
+	[typing]="${value_color_scheme}"
+	[entered]="${value_color_scheme}"
 	[accepted]="green"
 	[refused]="red"
 )
@@ -364,17 +407,19 @@ declare -gA defaults_color_lock=(
 # the colours of each lock screen in menu order, its own first, then the states it shows
 
 declare -gA colors_lock_screen=(
-	[black]="fill typing entered accepted refused"
+	[void]="fill typing entered accepted refused"
+	[hive]="fill typing entered accepted refused"
 	[cryptograph]="fill text typing accepted refused"
 	[symbol]="fill symbol accepted"
 )
 
 declare -gA defaults_color_lock_screen=(
-	[black_fill]="${value_color_lock_black}"
-	[cryptograph_fill]="${value_color_lock_background}"
-	[cryptograph_text]="${value_color_lock_scheme}"
-	[symbol_fill]="${value_color_lock_background}"
-	[symbol_symbol]="${value_color_lock_scheme}"
+	[void_fill]="black"
+	[hive_fill]="black"
+	[cryptograph_fill]="${value_color_scheme}"
+	[cryptograph_text]="${value_color_scheme}"
+	[symbol_fill]="${value_color_scheme}"
+	[symbol_symbol]="${value_color_scheme}"
 )
 
 pattern_color_code='^#[0-9A-Fa-f]{6}$'
@@ -544,6 +589,11 @@ symbol_hexagon_full="⬢"
 symbol_benzene_circle="⏣"
 symbol_benzene_open="⌬"
 
+# the horizontal hexagons of the hive lock only, flat top, they stack into a hive standing pointed like the vertical ones (2026-12-29)
+
+symbol_hexagon_horizontal_empty="⎔"
+symbol_hexagon_horizontal_full="⬣"
+
 # the lock glyphs: benzene rings and hexagons, one list for every lock symbol setting (2026-12-28)
 
 list_symbols_lock=(
@@ -583,10 +633,17 @@ label_tab="[ OPEN TAB ]"
 label_unnamed_hide="[ HIDE UNNAMED ]"
 label_unnamed_show="[ SHOW UNNAMED ]"
 label_back="[ BACK ]"
+label_browse="[ BROWSE ]"
+label_capture_full="[ FULL ]"
+label_capture_window="[ WINDOW ]"
+label_capture_area="[ AREA ]"
+label_tab_next="[ NEXT WINDOW AS TAB ]"
+label_layout_tabbed="[ TAB LAYOUT ]"
+label_layout_split="[ SPLIT LAYOUT ]"
 label_disconnect="[ DISCONNECT ]"
 label_selections_terminal="[ OPEN TERMINAL HERE ]"
 label_selections_terminal_visual="[ OPEN VISUAL TERMINAL HERE ]"
-label_selections_history="[ HISTORY ] ↴"
+label_selections_history="[ HISTORY ]"
 label_connect="[ CONNECT ]"
 label_pair="[ PAIR ]"
 label_trust="[ TRUST ]"
@@ -1560,56 +1617,70 @@ colors_resources_load () {
 
 background_fill_color_find () {
 
-	# use to print the solid fill colour, one tone darker than the window background of the active scheme
-	# with the background colour on highlight the fill follows the highlight instead, every other place takes the highlight either way
+	# use to print the solid fill colour of the background colour setting
 
-	local value_background_color
-	local color_base
-
-	value_background_color="$(setting_saved_value_read "${name_setting_background_color}" "${background_color_default}")"
-	color_base="${color_background}"
-
-	if [ "${value_background_color}" = "${value_background_color_highlight}" ]
-	then
-		color_base="${color_selected_background}"
-	fi
-
-	color_mix "${color_base}" "${color_black}" "${percent_tone_darker}"
+	background_color_code_find "$(setting_saved_value_read "${name_setting_background_color}" "${background_color_default}")"
 
 }
 
-lock_color_code_find () {
+color_choice_code_find () {
 
-	# use to print the #RRGGBB code of a lock colour value, the scheme text for an unknown one
+	# use to print the #RRGGBB code of a colour choice in a role, the scheme colour of the role for the scheme and unknown values
 
 	local value_color="${1}"
+	local role_color="${2}"
 
 	if [[ "${value_color}" =~ ${pattern_color_code} ]]
 	then
 		printf "${format_plain}" "${value_color^^}"
 
-	elif [ "${value_color}" = "${value_color_lock_highlight}" ]
+	elif [ "${value_color}" = "${value_color_highlight}" ]
 	then
 		printf "${format_plain}" "${color_selected_background}"
 
-	elif [ "${value_color}" = "${value_color_lock_background}" ]
-	then
-		background_fill_color_find
-
-	elif [ "${value_color}" = "${value_color_lock_black}" ]
-	then
-		printf "${format_plain}" "${color_black}"
-
-	elif [ "${value_color}" = "${value_color_lock_white}" ]
-	then
-		printf "${format_plain}" "${color_white}"
-
-	elif [ -n "${colors_highlight[${value_color}]}" ]
+	elif [ -n "${value_color}" ] &&
+	     [ -n "${colors_highlight[${value_color}]}" ]
 	then
 		printf "${format_plain}" "${colors_highlight[${value_color}]}"
+
+	elif [ "${role_color}" = "${role_color_fill}" ]
+	then
+		background_fill_color_find
 	else
 		printf "${format_plain}" "${color_foreground}"
 	fi
+
+}
+
+color_choice_text_code_find () {
+
+	# use to print the code of a colour choice for text and symbols, the colour menu hands a finder the value alone
+
+	color_choice_code_find "${1}" "${role_color_text}"
+
+}
+
+color_choice_fill_code_find () {
+
+	# use to print the code of a colour choice for a fill
+
+	color_choice_code_find "${1}" "${role_color_fill}"
+
+}
+
+background_color_code_find () {
+
+	# use to print the solid background fill of a background colour choice, one tone darker than its colour, the window background for the scheme
+
+	local value_color="${1}"
+	local color_base="${color_background}"
+
+	if [ "${value_color}" != "${value_color_scheme}" ]
+	then
+		color_base="$(color_choice_code_find "${value_color}" "${role_color_text}")"
+	fi
+
+	color_mix "${color_base}" "${color_black}" "${percent_tone_darker}"
 
 }
 
@@ -1637,9 +1708,16 @@ lock_color_value_find () {
 
 lock_color_find () {
 
-	# use to print the #RRGGBB code of a lock screen colour, its own, shared or default value
+	# use to print the #RRGGBB code of a lock screen colour, its own, shared or default value, a fill in the fill role
 
-	lock_color_code_find "$(lock_color_value_find "${1}" "${2}")"
+	local role_color="${role_color_text}"
+
+	if [ "${2}" = "${kind_color_lock_fill}" ]
+	then
+		role_color="${role_color_fill}"
+	fi
+
+	color_choice_code_find "$(lock_color_value_find "${1}" "${2}")" "${role_color}"
 
 }
 

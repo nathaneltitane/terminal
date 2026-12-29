@@ -118,8 +118,10 @@ duration_unlock_milliseconds="${duration_unlock_default_milliseconds}"
 name_setting_screen="lock_screen"
 value_screen_cryptograph="cryptograph"
 value_screen_symbol="symbol"
-# black: the blank saver of xsecurelock, a hexagon per typed character (2026-12-28)
-value_screen_black="black"
+# void: the blank saver of xsecurelock, a hexagon per typed character (2026-12-28)
+value_screen_void="void"
+# hive: a beehive of horizontal hexagons, a hexagon per typed character down its middle column (2026-12-29)
+value_screen_hive="hive"
 
 # the lock setting: off leaves the idle screen unlocked, the lock menu and a suspend still lock (2026-12-28)
 
@@ -661,9 +663,9 @@ lock_arguments_set () {
 
 lock_secure_check () {
 
-	# use to succeed when the lock screen is the cryptograph or black and xsecurelock with the cryptograph programs can show it
+	# use to succeed when the lock screen is the cryptograph, void or hive and xsecurelock with the cryptograph programs can show it
 
-	[[ "${screen_lock}" = "${value_screen_cryptograph}" || "${screen_lock}" = "${value_screen_black}" ]] &&
+	[[ "${screen_lock}" = "${value_screen_cryptograph}" || "${screen_lock}" = "${value_screen_void}" || "${screen_lock}" = "${value_screen_hive}" ]] &&
 	command -v "${name_locker_secure}" > "${sink}" &&
 	"${path_screensaver}" "${argument_cryptograph}" "${mode_cryptograph_check}" > "${sink}" 2>&1
 
@@ -682,12 +684,20 @@ lock_modules_write () {
 	)
 	local -a list_variables
 
-	# the black lock: its saver writes the hexagon window and shows black, its password window draws the hexagons
+	# the void lock: its saver writes the hexagon window and shows a black screen, its password window draws the hexagons
 
-	if [ "${screen_lock}" = "${value_screen_black}" ]
+	if [ "${screen_lock}" = "${value_screen_void}" ]
 	then
-		modes_module[${name_module_saver}]="${mode_cryptograph_black}"
+		modes_module[${name_module_saver}]="${mode_cryptograph_void}"
 		modes_module[${name_module_authentication}]="${mode_cryptograph_hexagons}"
+	fi
+
+	# the hive lock: its saver writes the hexagon window and shows the beehive, its password window draws the hexagons down the middle column
+
+	if [ "${screen_lock}" = "${value_screen_hive}" ]
+	then
+		modes_module[${name_module_saver}]="${mode_cryptograph_hive}"
+		modes_module[${name_module_authentication}]="${mode_cryptograph_honeycomb}"
 	fi
 
 	path_screensaver_absolute="$(cd -- "${path_screensaver%/*}" && pwd)/${path_screensaver##*/}"
@@ -855,7 +865,7 @@ lock_wait () {
 
 	lock_log_write "${event_log_end}" "${text_status_end}"
 
-	# the cryptograph or the black lock showed its accepted password before xsecurelock ended
+	# the cryptograph, the void or the hive lock showed its accepted password before xsecurelock ended
 
 	if (( state_secure )) &&
 	   [ "${status_locker}" = "${status_unlocked}" ]

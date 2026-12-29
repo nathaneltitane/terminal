@@ -103,9 +103,9 @@ list_layouts_grouped=(
 	tabbed
 	stacked
 )
-label_next="NEXT WINDOW AS TAB"
-label_tabbed="TAB LAYOUT"
-label_split="SPLIT LAYOUT"
+label_next="${label_tab_next}"
+label_tabbed="${label_layout_tabbed}"
+label_split="${label_layout_split}"
 
 # functions
 

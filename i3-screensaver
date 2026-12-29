@@ -74,18 +74,21 @@ declare -A labels_option=(
 
 declare -A options_lock_screen=(
 	[cryptograph]="characters characters_per_second font font_size"
-	[black]="symbol_entered symbol_validated font_size"
+	[void]="symbol_entered symbol_validated font_size"
+	[hive]="fill font_size"
 )
 
 declare -A labels_option_lock=(
 	[cryptograph_characters_per_second]="speed"
-	[black_symbol_entered]="entered symbol"
-	[black_symbol_validated]="validated symbol"
-	[black_font_size]="symbol size"
+	[void_symbol_entered]="entered symbol"
+	[void_symbol_validated]="validated symbol"
+	[void_font_size]="symbol size"
+	[hive_font_size]="hexagon size"
 )
 
 name_screen_lock_cryptograph="cryptograph"
-name_screen_lock_black="black"
+name_screen_lock_void="void"
+name_screen_lock_hive="hive"
 
 # the colours of the lock screen, from the lock colour settings, empty outside the lock where the cryptograph keeps its own
 
@@ -102,6 +105,7 @@ declare -A formats_option=(
 	[feh_slide_seconds]=$'--slideshow-delay\t%s'
 	[cryptograph_characters_per_second]=$'--speed\t%s'
 	[cryptograph_font_size]=$'--size\t%s'
+	[cryptograph_color]=$'--color\t%s'
 )
 
 declare -A ranges_option=(
@@ -165,7 +169,7 @@ axis_cryptograph_characters_per_second=( 30 10 20 60 120 )
 
 axis_cryptograph_font_size=( 50 10 20 30 40 60 70 80 90 100 )
 
-# the black lock symbols: one shown per typed character, one for all of them once entered, both from the lock glyph list of the theme (2026-12-28)
+# the void lock symbols: one shown per typed character, one for all of them once entered, both from the lock glyph list of the theme (2026-12-28)
 
 symbol_entered_default="${symbol_hexagon_empty}"
 symbol_validated_default="${symbol_hexagon_full}"
@@ -175,7 +179,7 @@ format_entry_axis='%s\t%s\t%s\n'
 
 symbols_axis_print () {
 
-	# use to print the axis entries of a black lock symbol, the default first, then the rest of the glyph list in its order
+	# use to print the axis entries of a void lock symbol, the default first, then the rest of the glyph list in its order
 
 	local symbol_default="${1}"
 	local parameter_symbol="${2}"
@@ -205,10 +209,35 @@ axis_cryptograph_symbol_validated () {
 
 }
 
-axis_cryptograph_color=(
-	$'scheme\t--color\tscheme'
-	$'highlight\t--color\thighlight'
+# the hive lock fill: a random mix of filled and hollow hexagons, all filled or all hollow, the share of filled ones handed to the program
+
+parameter_fill="--fill"
+name_fill_default="random"
+
+axis_cryptograph_fill=(
+	$'random\t--fill\trandom'
+	$'full\t--fill\tfull'
+	$'hollow\t--fill\thollow'
 )
+
+declare -A percents_fill_hive=(
+	[random]=50
+	[full]=100
+	[hollow]=0
+)
+
+axis_cryptograph_color () {
+
+	# use to print the colour entries of the cryptograph, the colour list every colour setting offers
+
+	local value_color
+
+	for value_color in "${list_colors_choice[@]}"
+	do
+		printf "${format_entry_axis}" "${value_color}" "${parameter_color}" "${value_color}"
+	done
+
+}
 
 # options left out on purpose
 # studworx folder, order, change and models options play a folder, this script picks one model not shown before each run
@@ -250,6 +279,8 @@ characters_cryptograph_letters="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuv
 characters_cryptograph_digits="0123456789"
 characters_cryptograph_symbols='!"#$%&'"'"'()*+,-./:;<=>?@[\]^_`{|}~'
 
+name_characters_default="base64"
+
 declare -A characters_cryptograph=(
 	[hexadecimal]="${characters_cryptograph_hexadecimal}"
 	[base64]="${characters_cryptograph_base64}"
@@ -281,13 +312,14 @@ quote_shell="'"
 quote_shell_escaped="'\\''"
 format_command_authentication='#!/bin/sh\nexec%s > "%s"\n'
 permissions_command_authentication="700"
-# the black lock shows the blank saver of xsecurelock, its password window a row of hexagons on black (2026-12-28)
+# the void lock shows the blank saver of xsecurelock, its password window a row of hexagons on black (2026-12-28)
 path_saver_blank="/usr/libexec/xsecurelock/saver_blank"
 parameter_characters="--characters"
 parameter_speed="--speed"
 parameter_font="--font"
 parameter_size="--size"
 parameter_color="--color"
+suffix_option_color="_color"
 text_begin_cryptograph="-----BEGIN PRIVATE KEY-----"
 text_end_cryptograph="-----END PRIVATE KEY-----"
 # end line kept for the unlock symbol duration of the lock
@@ -296,12 +328,6 @@ list_arguments_trash=(
 	--force
 )
 
-# text colour of each color choice, the scheme text or the highlight, the fill follows the background either way
-
-declare -A colors_text_cryptograph=(
-	[scheme]="${color_foreground}"
-	[highlight]="${color_selected_background}"
-)
 
 # label text escapes of the image program, its percent and backslash sequences
 
@@ -315,6 +341,7 @@ declare -A escapes_label=(
 
 program_window_cryptograph='
 import ctypes
+import math
 import os
 import random
 import select
@@ -362,6 +389,48 @@ duration_end_default_milliseconds = 0
 
 characters_per_second_default = 30
 pixel_background_default = 0
+pixel_symbol_default = 0xFFFFFF
+
+# the hive lock before the first key: a beehive of hexagons filled, hollow or a random mix of both, the mix picked anew each lock (2026-12-29)
+# horizontal hexagons, flat top like the horizontal glyph, one cell wide each, stack in columns half a hexagon apart, a column three quarters of a hexagon beside the last
+# so the hive itself stands pointed up and down like the vertical glyph, 33 columns spanning 25 cells, the gap between the hexagons a share of their width
+
+count_rings_beehive = 16
+sides_hexagon = 6
+angle_hexagon_first_degrees = 0
+angle_hexagon_step_degrees = 60
+ratio_radius_width_hexagon = 0.5
+ratio_column_step_radius = 1.5
+ratio_row_step_radius = math.sqrt(3)
+ratio_inset_line = 1 / math.sqrt(3)
+percent_gap_beehive = 10
+percent_filled_beehive_default = 50
+percent_whole = 100
+shape_convex = 2
+mode_coordinates_origin = 0
+pixels_inset_outline = 1
+
+# the hive keeps the hexagon size of the setting while it fits its monitor within the margin, else every hexagon, gap, outline and the typed row shrink together, nothing cut (2026-12-29)
+
+percent_margin_beehive = 5
+count_sides_margin = 2
+ratio_diameter_radius = 2
+scale_whole = 1
+seconds_beehive_poll = 0.1
+
+# the typed row zigzags across the middle of the hive on its positions, a column each from the middle outward, right first
+# each column half a hexagon up or down from the one before it at random, never more than one hexagon from the middle, the zigzag picked once per lock
+# one hollow hexagon per typed character, all filled once entered (2026-12-29)
+
+levels_zigzag_maximum = 2
+# a hollow hexagon keeps inside the outer edge of a filled one, one pixel in for the rounded corners, its line a share of the cell width
+
+count_beehive_middle = 2 * count_rings_beehive + 1
+percent_line_hexagon = 10
+width_line_minimum = 1
+style_line_solid = 0
+style_cap_butt = 1
+style_join_miter = 0
 name_class_default = "i3-screensaver"
 text_begin_default = "-----BEGIN PRIVATE KEY-----"
 text_end_default = "-----END PRIVATE KEY-----"
@@ -385,7 +454,12 @@ index_argument_count_key = 14
 index_argument_text_begin = 15
 index_argument_text_end = 16
 index_argument_duration_end = 17
-index_argument_monitors = 18
+index_argument_color_symbol = 18
+index_argument_color_entered = 19
+index_argument_color_accepted = 20
+index_argument_color_refused = 21
+index_argument_percent_filled = 22
+index_argument_monitors = 23
 signals_interruption = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)
 
 # modes: its own window over the screen, the saver window of the locker, or the authentication window of the locker reading the keys typed
@@ -394,7 +468,18 @@ mode_window = "window"
 mode_saver = "saver"
 mode_authentication = "auth"
 mode_hexagons = "hexagons"
-modes_password = (mode_authentication, mode_hexagons)
+mode_beehive = "beehive"
+mode_honeycomb = "honeycomb"
+modes_locker = (mode_saver, mode_beehive)
+modes_password = (mode_authentication, mode_hexagons, mode_honeycomb)
+modes_row = (mode_hexagons, mode_honeycomb)
+
+# the states of the typed row of the void and hive locks
+
+state_row_typing = "typing"
+state_row_entered = "entered"
+state_row_accepted = "accepted"
+state_row_refused = "refused"
 name_variable_window = "XSCREENSAVER_WINDOW"
 name_variable_protocol = "XSECURELOCK_AUTHPROTO"
 name_variable_user = "USER"
@@ -497,6 +582,13 @@ class ColorX(ctypes.Structure):
 		("pad", ctypes.c_char),
 	]
 
+class PointX(ctypes.Structure):
+
+	_fields_ = [
+		("x", ctypes.c_short),
+		("y", ctypes.c_short),
+	]
+
 class HintClass(ctypes.Structure):
 
 	_fields_ = [
@@ -522,6 +614,9 @@ library_x.XCreateGC.restype = ctypes.c_void_p
 library_x.XCreateGC.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_void_p]
 library_x.XSetForeground.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_ulong]
 library_x.XFillRectangle.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_uint, ctypes.c_uint]
+library_x.XFillPolygon.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_int]
+library_x.XDrawLines.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_int]
+library_x.XSetLineAttributes.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint, ctypes.c_int, ctypes.c_int, ctypes.c_int]
 library_x.XCreateImage.restype = ctypes.c_void_p
 library_x.XCreateImage.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint, ctypes.c_int, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint, ctypes.c_uint, ctypes.c_int, ctypes.c_int]
 library_x.XPutImage.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_uint, ctypes.c_uint]
@@ -593,16 +688,21 @@ characters_per_second = max(1, argument_number_read(index_argument_speed, charac
 pixel_background = argument_color_read(index_argument_background, pixel_background_default)
 name_class_window = argument_read(index_argument_class, name_class_default).encode()
 characters_cells = argument_read(index_argument_characters, "")
-count_characters_key = min(len(characters_cells), argument_number_read(index_argument_count_key, len(characters_cells) // divisor_centre if mode_cryptograph == mode_hexagons else len(characters_cells)))
+count_characters_key = min(len(characters_cells), argument_number_read(index_argument_count_key, len(characters_cells) // divisor_centre if mode_cryptograph in modes_row else len(characters_cells)))
 text_begin = argument_read(index_argument_text_begin, text_begin_default)
 text_end = argument_read(index_argument_text_end, text_end_default)
 duration_end_milliseconds = max(0, argument_number_read(index_argument_duration_end, duration_end_default_milliseconds))
+pixel_symbol = argument_color_read(index_argument_color_symbol, pixel_symbol_default)
+pixel_entered = argument_color_read(index_argument_color_entered, pixel_symbol)
+pixel_accepted = argument_color_read(index_argument_color_accepted, pixel_symbol)
+pixel_refused = argument_color_read(index_argument_color_refused, pixel_symbol)
+percent_filled_beehive = min(percent_whole, max(0, argument_number_read(index_argument_percent_filled, percent_filled_beehive_default)))
 values_monitors = [argument_number_read(index_argument, -1) for index_argument in range(index_argument_monitors, len(sys.argv))]
 indexes_character = {character_cell: index_cell for index_cell, character_cell in enumerate(characters_cells)}
 
 # without a mode, strip or cell size nothing can be drawn, the lock then takes the stock prompt
 
-if mode_cryptograph not in (mode_window, mode_saver, mode_authentication, mode_hexagons) or not path_cells or width_cell <= 0 or height_cell <= 0 or not characters_cells:
+if mode_cryptograph not in (mode_window, mode_saver, mode_authentication, mode_hexagons, mode_beehive, mode_honeycomb) or not path_cells or width_cell <= 0 or height_cell <= 0 or not characters_cells:
 	sys.exit(status_broken)
 
 # monitors come as width height x y, any malformed value leaves the whole screen as one monitor once its size is known
@@ -690,6 +790,11 @@ if mode_cryptograph in modes_password:
 	image_cells_highlight = image_create(pixels_read(path_cells_highlight))
 	image_cells_warning = image_create(pixels_read(path_cells_warning))
 	image_cells_success = image_create(pixels_read(path_cells_success))
+
+# the typed row of the void and hive locks, its symbols or hexagons per state
+
+images_state_row = {state_row_typing: image_cells, state_row_entered: image_cells_highlight, state_row_accepted: image_cells_success, state_row_refused: image_cells_warning}
+pixels_state_row = {state_row_typing: pixel_symbol, state_row_entered: pixel_entered, state_row_accepted: pixel_accepted, state_row_refused: pixel_refused}
 
 # empty cursor, the pointer stays hidden over the window
 
@@ -1106,6 +1211,52 @@ def hexagons_frame_draw(count_typed, state_validated, image_hexagon):
 
 	frame_draw(hexagons_draw)
 
+levels_zigzag = {}
+
+def zigzag_pick():
+
+	# use to pick the zigzag of the typed row, the level of each column in half hexagons from the middle, a random walk out from the middle column on both sides
+
+	levels_zigzag[0] = 0
+
+	for direction_side in (1, -1):
+		level_last = 0
+
+		for index_ring in range(1, count_rings_beehive + 1):
+			steps_allowed = [step_level for step_level in (1, -1) if abs(level_last + step_level) <= levels_zigzag_maximum]
+			level_last += random.choice(steps_allowed)
+			levels_zigzag[direction_side * index_ring] = level_last
+
+def honeycomb_frame_draw(count_typed, filled, pixel_hexagon):
+
+	# use to show count_typed hexagons zigzagging across the middle of the hive of every monitor, hollow or filled in pixel_hexagon, as one whole frame
+
+	count_shown = min(count_typed, count_beehive_middle)
+	offsets_middle = [0] + [offset_side for index_ring in range(1, count_rings_beehive + 1) for offset_side in (index_ring, -index_ring)]
+
+	if not levels_zigzag:
+		zigzag_pick()
+
+	def honeycomb_draw():
+		library_x.XSetForeground(display, context_cryptograph, pixel_hexagon)
+
+		for x_centre, y_centre, shape_hive in hives_monitor:
+			for offset_middle in offsets_middle[:count_shown]:
+				hexagon_draw(x_centre + offset_middle * shape_hive.step_column, y_centre + levels_zigzag[offset_middle] * shape_hive.step_row / divisor_centre, filled, shape_hive)
+
+	frame_draw(honeycomb_draw)
+
+def row_frame_draw(count_typed, state_row):
+
+	# use to show the typed row in its state: the symbols of the void lock or the hexagons of the hive lock, hollow while typed, filled once entered
+
+	validated = state_row != state_row_typing
+
+	if mode_cryptograph == mode_honeycomb:
+		honeycomb_frame_draw(count_typed, validated, pixels_state_row[state_row])
+	else:
+		hexagons_frame_draw(count_typed, validated, images_state_row[state_row])
+
 def key_count_change(count_before, count_after):
 
 	# use to light or dim the cells between two counts of typed characters
@@ -1288,20 +1439,20 @@ def authentication_run(id_saver):
 
 def hexagons_run():
 
-	# use to read the typed keys of the black lock until the password is accepted, escape or a pause cancels
-	# a hollow hexagon per typed character, enter fills them in the typing marker colour, green once accepted, urgent when refused
+	# use to read the typed keys of the void and hive locks until the password is accepted, escape or a pause cancels
+	# a hollow symbol per typed character, on the middle row of the hive for the hive lock, enter fills them in the entered colour, then the accepted or the refused one
 
 	password_typed = bytearray()
 	count_typed = 0
 	seconds_typed = time.monotonic()
 
-	hexagons_frame_draw(count_typed, False, image_cells)
+	row_frame_draw(count_typed, state_row_typing)
 	library_x.XMapRaised(display, window_cryptograph)
 	library_x.XFlush(display)
 
 	while True:
 		if events_expose_read():
-			hexagons_frame_draw(count_typed, False, image_cells)
+			row_frame_draw(count_typed, state_row_typing)
 			library_x.XFlush(display)
 
 		if time.monotonic() - seconds_typed > seconds_authentication_idle:
@@ -1333,25 +1484,25 @@ def hexagons_run():
 			password_clear(password_typed)
 
 		elif byte_typed in (byte_return, byte_newline):
-			hexagons_frame_draw(count_typed, True, image_cells_highlight)
+			row_frame_draw(count_typed, state_row_entered)
 			library_x.XSync(display, 0)
 			seconds_validation = time.monotonic()
 			state_accepted = password_check(password_typed)
 			time.sleep(max(0, seconds_validation_shown - (time.monotonic() - seconds_validation)))
 
 			if state_accepted:
-				hexagons_frame_draw(count_typed, True, image_cells_success)
+				row_frame_draw(count_typed, state_row_accepted)
 				library_x.XSync(display, 0)
 				time.sleep(duration_end_milliseconds / milliseconds_second)
 
 				return status_authenticated
 
-			hexagons_frame_draw(count_typed, True, image_cells_warning)
+			row_frame_draw(count_typed, state_row_refused)
 			library_x.XSync(display, 0)
 			time.sleep(seconds_failure_shown)
 			password_clear(password_typed)
 			count_typed = 0
-			hexagons_frame_draw(count_typed, False, image_cells)
+			row_frame_draw(count_typed, state_row_typing)
 			library_x.XFlush(display)
 			seconds_typed = time.monotonic()
 
@@ -1361,8 +1512,106 @@ def hexagons_run():
 			password_typed.append(byte_typed)
 
 		count_typed = characters_count(password_typed)
-		hexagons_frame_draw(count_typed, False, image_cells)
+		row_frame_draw(count_typed, state_row_typing)
 		library_x.XFlush(display)
+
+# the hexagon of the hive and of the typed row: its radius from the cell width, its corners from its centre, its outline inset to keep the outer edge
+
+radius_hexagon = width_cell * ratio_radius_width_hexagon
+width_beehive = ratio_diameter_radius * count_rings_beehive * radius_hexagon * ratio_column_step_radius + ratio_diameter_radius * radius_hexagon
+height_beehive = count_beehive_middle * radius_hexagon * ratio_row_step_radius
+points_hexagon = (PointX * (sides_hexagon + 1))()
+
+def hexagon_corners_find(radius_corners):
+
+	# use to list the corner offsets of a flat top hexagon of radius_corners
+
+	return [(radius_corners * math.cos(math.radians(angle_hexagon_first_degrees + index_corner * angle_hexagon_step_degrees)), radius_corners * math.sin(math.radians(angle_hexagon_first_degrees + index_corner * angle_hexagon_step_degrees))) for index_corner in range(sides_hexagon)]
+
+class ShapeHive:
+
+	# the hexagon of the hive and of the typed row at a scale of the setting size: its steps, its corners, its outline inset to keep inside the outer edge
+
+	def __init__(self, scale_shape):
+
+		radius_scaled = radius_hexagon * scale_shape
+		radius_drawn = radius_scaled * (percent_whole - percent_gap_beehive) / percent_whole
+
+		self.step_column = radius_scaled * ratio_column_step_radius
+		self.step_row = radius_scaled * ratio_row_step_radius
+		self.width_line = max(width_line_minimum, round(width_cell * scale_shape * percent_line_hexagon / percent_whole))
+		self.corners_filled = hexagon_corners_find(radius_drawn)
+		self.corners_outline = hexagon_corners_find(radius_drawn - self.width_line * ratio_inset_line - pixels_inset_outline)
+
+def hexagon_draw(x_hexagon, y_hexagon, filled, shape_hive):
+
+	# use to draw one hexagon of shape_hive centred on x_hexagon and y_hexagon, filled or as its outline, in the current colour
+
+	corners_drawn = shape_hive.corners_filled if filled else shape_hive.corners_outline
+
+	for index_corner, (offset_x, offset_y) in enumerate(corners_drawn + corners_drawn[:1]):
+		points_hexagon[index_corner].x = round(x_hexagon + offset_x)
+		points_hexagon[index_corner].y = round(y_hexagon + offset_y)
+
+	if filled:
+		library_x.XFillPolygon(display, drawable_cryptograph, context_cryptograph, points_hexagon, sides_hexagon, shape_convex, mode_coordinates_origin)
+	else:
+		library_x.XSetLineAttributes(display, context_cryptograph, shape_hive.width_line, style_line_solid, style_cap_butt, style_join_miter)
+		library_x.XDrawLines(display, drawable_cryptograph, context_cryptograph, points_hexagon, sides_hexagon + 1, mode_coordinates_origin)
+
+def monitors_hive_find():
+
+	# use to list the centre of every monitor with the hive shape that fits it, the setting size unless the hive would pass the margin
+
+	hives_monitor = []
+
+	for index_monitor in range(0, len(values_monitors) - count_fields_monitor + 1, count_fields_monitor):
+		width_monitor, height_monitor, x_monitor, y_monitor = values_monitors[index_monitor:index_monitor + count_fields_monitor]
+		share_fit = (percent_whole - count_sides_margin * percent_margin_beehive) / percent_whole
+		scale_fit = min(scale_whole, width_monitor * share_fit / width_beehive, height_monitor * share_fit / height_beehive)
+		hives_monitor.append((x_monitor + width_monitor / divisor_centre, y_monitor + height_monitor / divisor_centre, ShapeHive(scale_fit)))
+
+	return hives_monitor
+
+hives_monitor = monitors_hive_find()
+
+fills_beehive = {}
+
+def beehive_frame_draw():
+
+	# use to draw the beehive centred on every monitor as one whole frame, columns of hexagons in the symbol colour, each filled or hollow as first picked
+
+	def beehive_draw():
+		library_x.XSetForeground(display, context_cryptograph, pixel_symbol)
+
+		for index_monitor, (x_centre, y_centre, shape_hive) in enumerate(hives_monitor):
+			for index_column in range(-count_rings_beehive, count_rings_beehive + 1):
+				count_column = count_beehive_middle - abs(index_column)
+				y_first = y_centre - (count_column - 1) * shape_hive.step_row / divisor_centre
+
+				for index_hexagon in range(count_column):
+					key_hexagon = (index_monitor, index_column, index_hexagon)
+
+					if key_hexagon not in fills_beehive:
+						fills_beehive[key_hexagon] = random.randrange(percent_whole) < percent_filled_beehive
+
+					hexagon_draw(x_centre + index_column * shape_hive.step_column, y_first + index_hexagon * shape_hive.step_row, fills_beehive[key_hexagon], shape_hive)
+
+	frame_draw(beehive_draw)
+
+def beehive_run():
+
+	# use to keep the beehive shown in the locker window until the locker ends it, redrawn when uncovered
+
+	beehive_frame_draw()
+	library_x.XFlush(display)
+
+	while True:
+		if events_expose_read():
+			beehive_frame_draw()
+			library_x.XFlush(display)
+
+		time.sleep(seconds_beehive_poll)
 
 # the saver keeps its process number for the password window, the saver resumes after every end of the password window but an unlock
 
@@ -1378,8 +1627,11 @@ if mode_cryptograph == mode_saver and directory_runtime:
 		pass
 
 try:
-	if mode_cryptograph == mode_hexagons:
+	if mode_cryptograph in modes_row:
 		sys.exit(hexagons_run())
+
+	if mode_cryptograph == mode_beehive:
+		beehive_run()
 
 	if mode_cryptograph == mode_authentication:
 		id_saver_frozen = saver_find()
@@ -1397,7 +1649,7 @@ except InterruptionReceived:
 
 	# the saver ends cleanly and the authentication window cancels at once, the own window keeps its end line
 
-	if mode_cryptograph == mode_saver:
+	if mode_cryptograph in modes_locker:
 		sys.exit(status_authenticated)
 
 	if mode_cryptograph in modes_password:
@@ -1494,12 +1746,14 @@ do
 
 			if [ "${mode_cryptograph}" != "${mode_cryptograph_saver}" ] &&
 			   [ "${mode_cryptograph}" != "${mode_cryptograph_authentication}" ] &&
-			   [ "${mode_cryptograph}" != "${mode_cryptograph_black}" ] &&
+			   [ "${mode_cryptograph}" != "${mode_cryptograph_void}" ] &&
 			   [ "${mode_cryptograph}" != "${mode_cryptograph_hexagons}" ] &&
+			   [ "${mode_cryptograph}" != "${mode_cryptograph_hive}" ] &&
+			   [ "${mode_cryptograph}" != "${mode_cryptograph_honeycomb}" ] &&
 			   [ "${mode_cryptograph}" != "${mode_cryptograph_check}" ]
 			then
 				echo
-				echo -e "Usage: ./${script} -c ${mode_cryptograph_saver}|${mode_cryptograph_authentication}|${mode_cryptograph_black}|${mode_cryptograph_hexagons}|${mode_cryptograph_check}"
+				echo -e "Usage: ./${script} -c ${mode_cryptograph_saver}|${mode_cryptograph_authentication}|${mode_cryptograph_void}|${mode_cryptograph_hexagons}|${mode_cryptograph_hive}|${mode_cryptograph_honeycomb}|${mode_cryptograph_check}"
 				echo
 				echo -e "Unknown cryptograph mode: '${mode_cryptograph}'"
 				echo
@@ -1817,6 +2071,15 @@ option_parameters_add () {
 	if [ "${entry_picked}" = "${list_entries_option[0]}" ] &&
 	   [ -n "${ranges_option[${key_option}]}" ] &&
 	   number_range_check "${value_kept}" "${minimum_option}" "${maximum_option}"
+	then
+		entry_picked="${value_kept}"
+	fi
+
+	# a typed colour code of a colour option takes the format like a number
+
+	if [ "${entry_picked}" = "${list_entries_option[0]}" ] &&
+	   [[ "${key_option}" == *"${suffix_option_color}" ]] &&
+	   [[ "${value_kept}" =~ ${pattern_color_code} ]]
 	then
 		entry_picked="${value_kept}"
 	fi
@@ -2218,7 +2481,9 @@ screensaver_cryptograph_command () {
 		shift "${count_fields_parameter}"
 	done
 
-	text_characters="${characters_cryptograph[${parameters_cryptograph[${parameter_characters}]}]:-${characters_cryptograph[base64]}}"
+	# a lock screen without a characters option, the void or hive lock, takes the first set, an empty name is no array key
+
+	text_characters="${characters_cryptograph[${parameters_cryptograph[${parameter_characters}]:-${name_characters_default}}]:-${characters_cryptograph[base64]}}"
 
 	pattern_font="${parameters_cryptograph[${parameter_font}]}"
 
@@ -2232,12 +2497,23 @@ screensaver_cryptograph_command () {
 		fi
 	fi
 
-	# the black lock symbols, its picked pair or the default, from the theme font or a font that has them
+	# the void lock symbols, its picked pair or the default, from the theme font or a font that has them
 
 	symbol_entered="${parameters_cryptograph[${parameter_symbol_entered}]:-${symbol_entered_default}}"
 	symbol_validated="${parameters_cryptograph[${parameter_symbol_validated}]:-${symbol_validated_default}}"
 
-	if [ "${mode_cryptograph}" = "${mode_cryptograph_hexagons}" ]
+	# the hive lock sizes its cells by the horizontal hexagons, its own pair
+
+	if [ "${mode_cryptograph}" = "${mode_cryptograph_beehive}" ] ||
+	   [ "${mode_cryptograph}" = "${mode_cryptograph_honeycomb}" ]
+	then
+		symbol_entered="${symbol_hexagon_horizontal_empty}"
+		symbol_validated="${symbol_hexagon_horizontal_full}"
+	fi
+
+	if [ "${mode_cryptograph}" = "${mode_cryptograph_hexagons}" ] ||
+	   [ "${mode_cryptograph}" = "${mode_cryptograph_beehive}" ] ||
+	   [ "${mode_cryptograph}" = "${mode_cryptograph_honeycomb}" ]
 	then
 		printf -v pattern_font -- "${format_font_charset_pair}" "${pattern_font}" "'${symbol_entered:0:1}" "'${symbol_validated:0:1}"
 	fi
@@ -2249,7 +2525,7 @@ screensaver_cryptograph_command () {
 		return 1
 	fi
 
-	color_text="${color_lock_text:-${colors_text_cryptograph[${parameters_cryptograph[${parameter_color}]}]:-${color_foreground}}}"
+	color_text="${color_lock_text:-$(color_choice_code_find "${parameters_cryptograph[${parameter_color}]}" "${role_color_text}")}"
 	color_fill="${color_lock_fill:-$(background_fill_color_find)}"
 
 	# the key characters first, then each other character of the begin and end lines once
@@ -2266,12 +2542,14 @@ screensaver_cryptograph_command () {
 		fi
 	done
 
-	# the symbol row: an entered symbol in the typing colour per typed character, all of them in the entered colour once entered, on the black lock fill
+	# the symbol row: an entered symbol in the typing colour per typed character, all of them in the entered colour once entered, on the void lock fill
 	# the cryptograph lights its typed keys in the typing colour instead
 
 	color_highlight_cells="${color_lock_typing:-${color_foreground}}"
 
-	if [ "${mode_cryptograph}" = "${mode_cryptograph_hexagons}" ]
+	if [ "${mode_cryptograph}" = "${mode_cryptograph_hexagons}" ] ||
+	   [ "${mode_cryptograph}" = "${mode_cryptograph_beehive}" ] ||
+	   [ "${mode_cryptograph}" = "${mode_cryptograph_honeycomb}" ]
 	then
 		characters_cells="${symbol_entered}${symbol_validated}"
 		text_characters="${symbol_entered}"
@@ -2289,7 +2567,8 @@ screensaver_cryptograph_command () {
 	# the password window strips: the lit cells, a wrong password in the refused colour and an accepted one in the accepted colour
 
 	if [ "${mode_cryptograph}" = "${mode_cryptograph_authentication}" ] ||
-	   [ "${mode_cryptograph}" = "${mode_cryptograph_hexagons}" ]
+	   [ "${mode_cryptograph}" = "${mode_cryptograph_hexagons}" ] ||
+	   [ "${mode_cryptograph}" = "${mode_cryptograph_honeycomb}" ]
 	then
 		IFS="${separator_field}" read -r path_cells_highlight _ < <(cryptograph_cells_create "${file_font}" "${characters_cells}" "${parameters_cryptograph[${parameter_size}]}" "${color_highlight_cells}" "${color_fill}")
 		IFS="${separator_field}" read -r path_cells_warning _ < <(cryptograph_cells_create "${file_font}" "${characters_cells}" "${parameters_cryptograph[${parameter_size}]}" "${color_lock_refused:-${color_urgent}}" "${color_fill}")
@@ -2326,7 +2605,7 @@ screensaver_cryptograph_command () {
 		list_monitors=( "${width_screen}" "${height_screen}" 0 0 )
 	fi
 
-	# a lock screen without a speed option of its own, the black lock, takes the first speed, an empty argument broke the password window (2026-12-28)
+	# a lock screen without a speed option of its own, the void or hive lock, takes the first speed, an empty argument broke the password window (2026-12-28)
 
 	list_arguments_cryptograph=(
 		"${mode_cryptograph}"
@@ -2346,6 +2625,11 @@ screensaver_cryptograph_command () {
 		"${text_begin_cryptograph}"
 		"${text_end_cryptograph}"
 		"${settings_current[${name_setting_duration_unlock}]:-${duration_unlock_default_milliseconds}}"
+		"${color_lock_typing:-${color_foreground}}"
+		"${color_lock_entered:-${color_lock_typing:-${color_foreground}}}"
+		"${color_lock_accepted:-${color_foreground}}"
+		"${color_lock_refused:-${color_urgent}}"
+		"${percents_fill_hive[${parameters_cryptograph[${parameter_fill}]:-${name_fill_default}}]:-${percents_fill_hive[${name_fill_default}]}}"
 		"${list_monitors[@]}"
 	)
 
@@ -2487,14 +2771,19 @@ then
 
 	settings_current_read
 
-	# the lock draws with the options of its lock screen, the cryptograph or black
+	# the lock draws with the options of its lock screen, the cryptograph, void or hive
 
 	name_screen_lock="${name_screen_lock_cryptograph}"
 
-	if [ "${mode_cryptograph}" = "${mode_cryptograph_black}" ] ||
+	if [ "${mode_cryptograph}" = "${mode_cryptograph_void}" ] ||
 	   [ "${mode_cryptograph}" = "${mode_cryptograph_hexagons}" ]
 	then
-		name_screen_lock="${name_screen_lock_black}"
+		name_screen_lock="${name_screen_lock_void}"
+
+	elif [ "${mode_cryptograph}" = "${mode_cryptograph_hive}" ] ||
+	     [ "${mode_cryptograph}" = "${mode_cryptograph_honeycomb}" ]
+	then
+		name_screen_lock="${name_screen_lock_hive}"
 	fi
 
 	# its colours from the lock colour settings, a state colour shared under LOCK while the screen's own is shared
@@ -2514,11 +2803,28 @@ then
 		option_parameters_add "${name_application_cryptograph}${separator_setting}${name_option_selected}" "${prefix_setting_lock}${name_screen_lock}${separator_setting}${name_option_selected}"
 	done
 
-	# the black lock writes its hexagon window command in the background and shows the blank saver at once
+	# the void lock writes its symbol window command in the background and shows the blank saver at once
 
-	if [ "${mode_cryptograph}" = "${mode_cryptograph_black}" ]
+	if [ "${mode_cryptograph}" = "${mode_cryptograph_void}" ]
 	then
 		( cryptograph_authentication_write "${mode_cryptograph_hexagons}" "${list_parameters_options[@]}" > "${sink}" 2>&1 ) &
+
+		exec "${path_saver_blank}" > "${sink}"
+	fi
+
+	# the hive lock writes its hexagon window command in the background and shows the beehive until the first key, the blank saver without it
+
+	if [ "${mode_cryptograph}" = "${mode_cryptograph_hive}" ]
+	then
+		( cryptograph_authentication_write "${mode_cryptograph_honeycomb}" "${list_parameters_options[@]}" > "${sink}" 2>&1 ) &
+
+		mode_cryptograph="${mode_cryptograph_beehive}"
+
+		if screensaver_cryptograph_available &&
+		   screensaver_cryptograph_command "${list_parameters_options[@]}"
+		then
+			exec "${list_command_screensaver[@]}" > "${sink}"
+		fi
 
 		exec "${path_saver_blank}" > "${sink}"
 	fi

@@ -72,7 +72,6 @@ done
 # variables
 
 label_prompt="BLUETOOTH"
-label_empty=""
 marker_paired="${marker_partial}"
 line_powered="Powered: yes"
 filter_paired="Paired"
@@ -283,7 +282,18 @@ do
 		list_entries+=( "${label_unnamed_show}" )
 	fi
 
-	selection="$(printf "${format_line}" "${list_entries[@]}" "${label_empty}" "${list_rows[@]}" | menu_show)"
+	# the devices, then the buttons under the rule like every menu
+
+	selection="$(
+		{
+			if (( ${#list_rows[@]} ))
+			then
+				printf "${format_line}" "${list_rows[@]}"
+			fi
+
+			options_show "${list_entries[@]}"
+		} | menu_show
+	)"
 
 	# stop without a selection
 

@@ -73,7 +73,7 @@ done
 
 label_prompt="DISPLAYS"
 prompt="${label_prompt}${separator}"
-format_only="[ %s Only ]"
+format_only="[ %s ONLY ]"
 state_connected="connected"
 state_disconnected="disconnected"
 marker_primary="primary"

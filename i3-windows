@@ -89,9 +89,9 @@ done
 
 name_scratchpad="__i3_scratch"
 
-label_prompt_focus="SEARCH WINDOWS - SELECT TO FOCUS"
-label_prompt_summon="SEARCH WINDOWS - SELECT TO SUMMON"
-label_prompt_scratchpad="SEARCH SCRATCHPAD - SELECT TO SHOW"
+label_prompt_focus="WINDOWS${separator}FOCUS"
+label_prompt_summon="WINDOWS${separator}SUMMON"
+label_prompt_scratchpad="SCRATCHPAD${separator}SHOW"
 
 command_focus="focus"
 command_summon="move container to workspace current, focus"

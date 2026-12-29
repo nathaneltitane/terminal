@@ -15,16 +15,16 @@ then
 fi
 
 depth_search=2
-pattern_jpg="*.jpg"
-pattern_png="*.png"
-pattern_svg="*.svg"
+format_pattern_extension="*.%s"
+option_find_or="-o"
+option_find_name="-iname"
 pattern_exclude_cache="*.cache*"
 pattern_exclude_configuration="*.config*"
 pattern_exclude_thumbnails="*thumbnails*"
 prefix_method="--bg-"
 
-prompt="CHANGE BACKGROUND IMAGE${separator}"
-prompt_display="SELECT DISPLAY METHOD${separator}"
+prompt="BACKGROUND${separator}IMAGE${separator}"
+prompt_display="BACKGROUND${separator}DISPLAY${separator}"
 
 list_options_display=(
 	center
@@ -143,7 +143,23 @@ done
 
 image_list () {
 
-	# use to list home images
+	# use to list home images, the extensions of the background image list in any case
+
+	local item_extension
+	local pattern_extension
+	local list_names=()
+
+	for item_extension in "${list_extensions_background_image[@]}"
+	do
+		printf -v pattern_extension "${format_pattern_extension}" "${item_extension}"
+
+		if (( ${#list_names[@]} ))
+		then
+			list_names+=( "${option_find_or}" )
+		fi
+
+		list_names+=( "${option_find_name}" "${pattern_extension}" )
+	done
 
 	find "${directory_home}"							\
 		-maxdepth "${depth_search}"						\
@@ -152,11 +168,7 @@ image_list () {
 		-not -path "${pattern_exclude_configuration}"	\
 		-not -path "${pattern_exclude_thumbnails}"		\
 		\(												\
-		-iname "${pattern_jpg}"							\
-		-o												\
-		-iname "${pattern_png}"							\
-		-o												\
-		-iname "${pattern_svg}"							\
+		"${list_names[@]}"								\
 		\)
 
 }

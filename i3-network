@@ -73,7 +73,6 @@ done
 
 label_prompt="WIFI"
 label_password="PASSWORD"
-label_empty=""
 marker_in_use="*"
 security_open="open"
 security_none="--"
@@ -370,7 +369,18 @@ do
 
 	networks_parse
 
-	selection="$(printf "${format_line}" "${label_rescan}" "${label_disconnect}" "${label_radio_off}" "${label_empty}" "${list_rows[@]}" | menu_show)"
+	# the networks, then the buttons under the rule like every menu
+
+	selection="$(
+		{
+			if (( ${#list_rows[@]} ))
+			then
+				printf "${format_line}" "${list_rows[@]}"
+			fi
+
+			options_show "${label_rescan}" "${label_disconnect}" "${label_radio_off}"
+		} | menu_show
+	)"
 
 	# stop without a selection
 

@@ -69,7 +69,7 @@ do
 
 done
 
-prompt="EXIT SESSION?"
+prompt="EXIT SESSION?${separator}"
 
 format_menu="%s\n"
 action_poweroff="poweroff"

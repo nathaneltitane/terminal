@@ -89,9 +89,9 @@ done
 
 label_prompt="SCREENSHOT"
 prompt="${label_prompt}${separator}"
-label_full="FULL"
-label_window="WINDOW"
-label_area="AREA"
+label_full="${label_capture_full}"
+label_window="${label_capture_window}"
+label_area="${label_capture_area}"
 name_setting_folder="screenshot_folder"
 
 # the folder kept by the settings, the pictures folder of the desktop without them

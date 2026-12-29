@@ -328,13 +328,13 @@ declare -A choices_setting=(
 	[color_terminal]="$(IFS="${separator_choices}"; printf '%s' "${list_color_terminals[*]}")"
 	[drag_preview_opacity_percent]="10|25|50|75|100"
 	[background]="color|image"
-	[background_color]="solid|${value_background_color_highlight}"
+	[background_color]="$(IFS="${separator_choices}"; printf '%s' "${list_colors_choice[*]}")"
 	[background_display]="center|fill|scale|tile|zoom"
 	[screensaver]="${choices_switch}"
 	[screensaver_application]="$(IFS="${separator_choices}"; printf '%s' "${list_applications_screensaver[*]}")"
 	[screensaver_delay_minutes]="${choices_minutes_idle}"
 	[lock_delay_minutes]="${choices_minutes_idle}"
-	[lock_screen]="cryptograph|black|symbol"
+	[lock_screen]="cryptograph|void|hive|symbol"
 	[lock_symbol]="${choices_symbol}"
 	[lock_symbol_size_percent]="10|15|20|25|30|40|50"
 	[unlock_symbol]="${choices_symbol}"
@@ -370,10 +370,11 @@ declare -A patterns_setting=(
 	[font_size]='^[1-9][0-9]*$'
 	[pointer_size_pixels]="${pattern_size_cursor_pixels}"
 	[color_highlight]='^#[0-9a-f]{6}$'
+	[background_color]='^#[0-9a-f]{6}$'
 	[background_image]='^/.+'
 	[screensaver_delay_minutes]='^[1-9][0-9]*$'
 	[lock_delay_minutes]='^[1-9][0-9]*$'
-	[lock_screen]='^(cryptograph|black|symbol)$'
+	[lock_screen]='^(cryptograph|void|hive|symbol)$'
 	[lock_symbol]='^.$'
 	[lock_symbol_size_percent]='^([1-9]|[1-9][0-9])$'
 	[unlock_symbol]='^.$'
@@ -533,6 +534,7 @@ declare -A stores_setting=(
 
 declare -A finders_color_setting=(
 	[color_highlight]="color_highlight_code_find"
+	[background_color]="background_color_code_find"
 )
 
 # values shown by the name their finder prints, kept and typed by their own name
@@ -541,6 +543,7 @@ declare -A finders_name_setting=(
 	[pointer_theme]="cursor_theme_title_find"
 	[color_scheme]="color_scheme_title_find"
 	[color_highlight]="color_highlight_title_find"
+	[background_color]="color_highlight_title_find"
 	[border_tiled_size_pixels]="size_pixels_title_find"
 	[border_floating_size_pixels]="size_pixels_title_find"
 	[background_image]="background_image_title_find"
@@ -604,6 +607,12 @@ format_size_pixels="%s px"
 declare -A finders_choices_setting=(
 	[font_style]="font_style_choices_find"
 	[background_image]="background_images_find"
+)
+
+# settings whose value menu opens with a browse button, its browser picks a path anywhere, the last folder kept for the next browse (2026-12-29)
+
+declare -A browsers_setting=(
+	[background_image]="background_image_browse"
 )
 
 # defaults that follow the values of other settings, printed by their finder when needed
@@ -842,11 +851,16 @@ group_colors_lock_shared="shared colors"
 word_color_setting="color"
 separator_label_color=" "
 pattern_color_setting='^#[0-9a-f]{6}$'
-name_finder_color_lock="lock_color_code_find"
+name_finder_color_text="color_choice_text_code_find"
+name_finder_color_fill="color_choice_fill_code_find"
+suffix_setting_color="_color"
 name_finder_title_color="color_highlight_title_find"
-format_finder_color_lock_state="lock_color_%s_code_find"
+
+# a lock screen colour holding the shared value follows the shared colour it names here, shown and marked as that colour, never by the word (2026-12-29)
+
+declare -A settings_followed_shared=()
 name_script_lock="i3-lock"
-list_screens_color_lock=( black cryptograph symbol )
+list_screens_color_lock=( void hive cryptograph symbol )
 
 screensaver_settings_add () {
 
@@ -904,6 +918,15 @@ screensaver_settings_add () {
 			patterns_setting[${name_setting}]="${pattern_number_whole}"
 			ranges_setting[${name_setting}]="${minimum_option} ${maximum_option}"
 		fi
+
+		# a colour option picked in the colour menu like every colour setting
+
+		if [[ "${name_setting}" == *"${suffix_setting_color}" ]]
+		then
+			patterns_setting[${name_setting}]="${pattern_color_setting}"
+			finders_color_setting[${name_setting}]="${name_finder_color_text}"
+			finders_name_setting[${name_setting}]="${name_finder_title_color}"
+		fi
 	done < <("${directory_script}/${name_script_screensaver}" "${option_screensaver_options}" 2> "${sink}")
 
 	for item_setting in "${list_settings[@]}"
@@ -925,48 +948,6 @@ screensaver_settings_add () {
 
 }
 
-lock_color_code_shared_find () {
-
-	# use to print the code of a lock screen state colour, the shared state colour for the shared value
-
-	local name_state="${1}"
-	local value_color="${2}"
-
-	if [ "${value_color}" = "${value_color_lock_shared}" ]
-	then
-		value_color="${values_setting[${prefix_setting_color_lock}${name_state}]:-${defaults_color_lock[${name_state}]}}"
-	fi
-
-	lock_color_code_find "${value_color}"
-
-}
-
-# the colour finder of each state, the colour menu hands a finder the value alone
-
-lock_color_typing_code_find () {
-
-	lock_color_code_shared_find "${state_color_lock_typing}" "${1}"
-
-}
-
-lock_color_entered_code_find () {
-
-	lock_color_code_shared_find "${state_color_lock_entered}" "${1}"
-
-}
-
-lock_color_accepted_code_find () {
-
-	lock_color_code_shared_find "${state_color_lock_accepted}" "${1}"
-
-}
-
-lock_color_refused_code_find () {
-
-	lock_color_code_shared_find "${state_color_lock_refused}" "${1}"
-
-}
-
 lock_color_setting_register () {
 
 	# use to fill the registry of one lock colour setting: its name, label, choices, default and finder, a lock screen one under its screen
@@ -975,8 +956,7 @@ lock_color_setting_register () {
 	local name_color="${2}"
 	local text_choices="${3}"
 	local value_default="${4}"
-	local name_finder="${5}"
-	local name_screen="${6}"
+	local name_screen="${5}"
 
 	groups_setting[${name_setting}]="${groups_setting[${name_setting_screen_lock}]}"
 	labels_setting[${name_setting}]="${name_color}${separator_label_color}${word_color_setting}"
@@ -984,8 +964,19 @@ lock_color_setting_register () {
 	patterns_setting[${name_setting}]="${pattern_color_setting}"
 	defaults_setting[${name_setting}]="${value_default}"
 	scripts_setting[${name_setting}]="${name_script_lock}"
-	finders_color_setting[${name_setting}]="${name_finder}"
+	finders_color_setting[${name_setting}]="${name_finder_color_text}"
+
+	if [ "${name_color}" = "${kind_color_lock_fill}" ]
+	then
+		finders_color_setting[${name_setting}]="${name_finder_color_fill}"
+	fi
 	finders_name_setting[${name_setting}]="${name_finder_title_color}"
+
+	if [ -n "${name_screen}" ] &&
+	   [ -n "${defaults_color_lock[${name_color}]}" ]
+	then
+		settings_followed_shared[${name_setting}]="${prefix_setting_color_lock}${name_color}"
+	fi
 
 	if [ -n "${name_screen}" ]
 	then
@@ -1006,7 +997,6 @@ lock_color_settings_add () {
 	local name_screen
 	local name_color
 	local name_setting
-	local name_finder
 	local text_choices
 	local text_choices_screen
 	local list_colors_screen=()
@@ -1014,7 +1004,7 @@ lock_color_settings_add () {
 	local list_settings_screens=()
 	local list_settings_ordered=()
 
-	text_choices="$(IFS="${separator_choices}"; printf "${format_option_fields}" "${list_colors_lock[*]}")"
+	text_choices="$(IFS="${separator_choices}"; printf "${format_option_fields}" "${list_colors_choice[*]}")"
 	text_choices_screen="${value_color_lock_shared}${separator_choices}${text_choices}"
 
 	for name_state in "${list_states_color_lock[@]}"
@@ -1022,7 +1012,7 @@ lock_color_settings_add () {
 		name_setting="${prefix_setting_color_lock}${name_state}"
 		list_settings_shared+=( "${name_setting}" )
 
-		lock_color_setting_register "${name_setting}" "${name_state}" "${text_choices}" "${defaults_color_lock[${name_state}]}" "${name_finder_color_lock}"
+		lock_color_setting_register "${name_setting}" "${name_state}" "${text_choices}" "${defaults_color_lock[${name_state}]}"
 	done
 
 	for name_screen in "${list_screens_color_lock[@]}"
@@ -1036,10 +1026,9 @@ lock_color_settings_add () {
 
 			if [ -n "${defaults_color_lock[${name_color}]}" ]
 			then
-				printf -v name_finder "${format_finder_color_lock_state}" "${name_color}"
-				lock_color_setting_register "${name_setting}" "${name_color}" "${text_choices_screen}" "${value_color_lock_shared}" "${name_finder}" "${name_screen}"
+				lock_color_setting_register "${name_setting}" "${name_color}" "${text_choices_screen}" "${value_color_lock_shared}" "${name_screen}"
 			else
-				lock_color_setting_register "${name_setting}" "${name_color}" "${text_choices}" "${defaults_color_lock_screen[${name_screen}_${name_color}]}" "${name_finder_color_lock}" "${name_screen}"
+				lock_color_setting_register "${name_setting}" "${name_color}" "${text_choices}" "${defaults_color_lock_screen[${name_screen}_${name_color}]}" "${name_screen}"
 			fi
 		done
 	done
@@ -1184,6 +1173,9 @@ option_backgrounds_image="--image"
 option_backgrounds_display="--display"
 option_backgrounds_files="--files"
 text_background_image_none="No image in the home folder for the background."
+file_browse_background="${directory_state}/browse-background"
+suffix_folder="/"
+prefix_path_root="/"
 name_command_confirmed="true"
 name_program_idle="xset"
 option_screensaver_available="--available"
@@ -1230,8 +1222,13 @@ file_theme_cursor_alias="${directory_data}/${name_folder_icons}/${name_theme_cur
 format_theme_cursor_alias='[Icon Theme]\nInherits=%s\n'
 name_program_root="xsetroot"
 name_cursor_root="left_ptr"
+format_title_shade='%s %s'
 suffix_highlight_dark="-dark"
 word_highlight_dark="dark"
+suffix_highlight_light="-light"
+word_highlight_light="light"
+suffix_highlight_pastel="-pastel"
+word_highlight_pastel="pastel"
 
 # loads each named cursor from the theme and size of the variables and swaps it in on the x server through xfixes
 
@@ -1836,7 +1833,15 @@ color_highlight_title_find () {
 
 	if [[ "${1}" == *"${suffix_highlight_dark}" ]]
 	then
-		printf '%s %s' "${word_highlight_dark}" "${1%"${suffix_highlight_dark}"}"
+		printf "${format_title_shade}" "${word_highlight_dark}" "${1%"${suffix_highlight_dark}"}"
+
+	elif [[ "${1}" == *"${suffix_highlight_light}" ]]
+	then
+		printf "${format_title_shade}" "${word_highlight_light}" "${1%"${suffix_highlight_light}"}"
+
+	elif [[ "${1}" == *"${suffix_highlight_pastel}" ]]
+	then
+		printf "${format_title_shade}" "${word_highlight_pastel}" "${1%"${suffix_highlight_pastel}"}"
 	else
 		printf '%s' "${1}"
 	fi
@@ -2020,12 +2025,38 @@ value_case_set () {
 
 }
 
+setting_value_followed_find () {
+
+	# use to print the value a setting stands for, the value of the shared colour it follows while it holds the shared value
+
+	local name_setting="${1}"
+	local value_setting="${2}"
+	local name_followed="${settings_followed_shared[${name_setting}]}"
+
+	if [ "${value_setting}" = "${value_color_lock_shared}" ] &&
+	   [ -n "${name_followed}" ]
+	then
+		value_setting="${values_setting[${name_followed}]:-${defaults_setting[${name_followed}]}}"
+	fi
+
+	printf "${format_plain}" "${value_setting}"
+
+}
+
 value_display_format () {
 
 	# use to print a value for the menus in caps under the name its finder gives, a typed value of a setting that keeps its case as typed
 
 	local item_choice
 	local text_value="${2}"
+
+	if [ "${2}" = "${value_color_lock_shared}" ] &&
+	   [ -n "${settings_followed_shared[${1}]}" ]
+	then
+		value_display_format "${settings_followed_shared[${1}]}" "$(setting_value_followed_find "${1}" "${2}")"
+
+		return
+	fi
 
 	if [ -n "${finders_name_setting[${1}]}" ]
 	then
@@ -2164,9 +2195,180 @@ font_style_choices_find () {
 
 background_images_find () {
 
-	# use to print the home images the background script finds, one path per line
+	# use to print the home images the background script finds, one path per line, then the current image when it was browsed elsewhere
 
-	"${directory_script}/${name_script_backgrounds}" "${option_backgrounds_files}" 2> "${sink}"
+	local list_images=()
+	local item_image
+	local image_current="${values_setting[background_image]}"
+
+	mapfile -t list_images < <("${directory_script}/${name_script_backgrounds}" "${option_backgrounds_files}" 2> "${sink}")
+
+	for item_image in "${list_images[@]}"
+	do
+		printf "${format_line}" "${item_image}"
+
+		if [ "${item_image}" = "${image_current}" ]
+		then
+			image_current=""
+		fi
+	done
+
+	if [ -f "${image_current}" ]
+	then
+		printf "${format_line}" "${image_current}"
+	fi
+
+}
+
+image_extension_check () {
+
+	# use to succeed when the path ends in an image extension the background takes, in any case
+
+	local item_extension
+	local extension_path="${1##*.}"
+
+	if [ "${extension_path}" = "${1}" ]
+	then
+		return 1
+	fi
+
+	for item_extension in "${list_extensions_background_image[@]}"
+	do
+		if [ "${extension_path,,}" = "${item_extension}" ]
+		then
+			return 0
+		fi
+	done
+
+	return 1
+
+}
+
+background_image_browse () {
+
+	# use to browse folders for a background image from the last browsed folder, else the pictures folder, the back button one folder up
+	# folders first then the images, by name, a typed folder opens and a typed image is picked, escape returns to the image menu
+
+	local name_setting="${1}"
+	local directory_browse
+	local item_path
+	local selection
+	local path_picked
+	local row_current
+	local index_row
+	local name_path
+	local list_rows=()
+	local list_paths=()
+
+	directory_browse="$(cat -- "${file_browse_background}" 2> "${sink}")"
+
+	if [ ! -d "${directory_browse}" ]
+	then
+		directory_browse="$(directory_pictures_find)"
+	fi
+
+	if [ ! -d "${directory_browse}" ]
+	then
+		directory_browse="${directory_home}"
+	fi
+
+	while :
+	do
+		mkdir -p -- "${file_browse_background%/*}" &&
+		printf "${format_line}" "${directory_browse}" > "${file_browse_background}"
+
+		list_rows=()
+		list_paths=()
+
+		shopt -s nullglob
+
+		for item_path in "${directory_browse%/}"/*/
+		do
+			item_path="${item_path%/}"
+			name_path="${item_path##*/}"
+			list_rows+=( "$(printf "${format_row_value}" "${marker_value_other}" "${name_path^^}${suffix_folder}")" )
+			list_paths+=( "${item_path}" )
+		done
+
+		for item_path in "${directory_browse%/}"/*
+		do
+			if [ -f "${item_path}" ] &&
+			   image_extension_check "${item_path}"
+			then
+				row_current="${marker_value_other}"
+
+				if [ "${item_path}" = "${values_setting[${name_setting}]}" ]
+				then
+					row_current="${marker_value_current}"
+				fi
+
+				name_path="${item_path##*/}"
+				list_rows+=( "$(printf "${format_row_value}" "${row_current}" "${name_path^^}")" )
+				list_paths+=( "${item_path}" )
+			fi
+		done
+
+		shopt -u nullglob
+
+		# the back button under the rule like every menu button, none at the root
+
+		if [ "${directory_browse}" != "${prefix_path_root}" ]
+		then
+			list_rows+=( "${label_back}" )
+			list_paths+=( "${directory_browse%/*}" )
+		fi
+
+		prompt="${label_prompt}${separator}$(group_path_format "${groups_setting[${name_setting}]}")${separator}${labels_setting[${name_setting}]^^}${separator}${directory_browse}${separator}"
+
+		selection="$(
+			{
+				for item_path in "${list_rows[@]}"
+				do
+					if [ "${item_path}" != "${label_back}" ]
+					then
+						printf "${format_line}" "${item_path}"
+					fi
+				done
+
+				if [ "${directory_browse}" != "${prefix_path_root}" ]
+				then
+					options_show "${label_back}"
+				fi
+			} | menu_show
+		)"
+
+		if [ -z "${selection}" ]
+		then
+			return 1
+		fi
+
+		path_picked="${selection}"
+
+		for (( index_row = 0; index_row < ${#list_rows[@]}; index_row++ ))
+		do
+			if [ "${selection}" = "${list_rows[${index_row}]}" ]
+			then
+				path_picked="${list_paths[${index_row}]}"
+			fi
+		done
+
+		if [ "${path_picked}" = "" ]
+		then
+			path_picked="${prefix_path_root}"
+		fi
+
+		if [ -d "${path_picked}" ]
+		then
+			directory_browse="${path_picked}"
+
+		elif [ -f "${path_picked}" ] &&
+		     image_extension_check "${path_picked}"
+		then
+			setting_set "${name_setting}" "${path_picked}"
+
+			return
+		fi
+	done
 
 }
 
@@ -2384,15 +2586,37 @@ value_menu_show () {
 	prompt="${label_prompt}${separator}$(group_path_format "${groups_setting[${name_setting}]}")${separator}${labels_setting[${name_setting}]^^}${separator}"
 
 	selection="$(
-		for item_choice in "${list_choices[@]}"
-		do
-			printf "${format_line}" "$(value_row_format "${name_setting}" "${item_choice}")"
-		done | menu_show
+		{
+			for item_choice in "${list_choices[@]}"
+			do
+				printf "${format_line}" "$(value_row_format "${name_setting}" "${item_choice}")"
+			done
+
+			# the browse button under the rule like every menu button
+
+			if [ -n "${browsers_setting[${name_setting}]}" ]
+			then
+				options_show "${label_browse}"
+			fi
+		} | menu_show
 	)"
 
 	if [ -z "${selection}" ]
 	then
 		return 1
+	fi
+
+	if [ -n "${browsers_setting[${name_setting}]}" ] &&
+	   [ "${selection}" = "${label_browse}" ]
+	then
+		# escape in the browser returns to this menu
+
+		if ! "${browsers_setting[${name_setting}]}" "${name_setting}"
+		then
+			value_menu_show "${name_setting}"
+		fi
+
+		return
 	fi
 
 	value_selection="$(value_case_set "${name_setting}" "${selection}")"
@@ -2445,10 +2669,25 @@ value_colors_menu_show () {
 	local selection
 	local index_selection
 	local value_selection
+	local value_current
+	local list_choices_shown=()
+
+	# a colour that follows a shared one lists the colours alone, the followed colour marked, picking it keeps following
 
 	setting_choices_list "${name_setting}"
 
+	value_current="$(setting_value_followed_find "${name_setting}" "${values_setting[${name_setting}]}")"
+
 	for item_choice in "${list_choices[@]}"
+	do
+		if [ "${item_choice}" != "${value_color_lock_shared}" ] ||
+		   [ -z "${settings_followed_shared[${name_setting}]}" ]
+		then
+			list_choices_shown+=( "${item_choice}" )
+		fi
+	done
+
+	for item_choice in "${list_choices_shown[@]}"
 	do
 		text_choice="$(value_display_format "${name_setting}" "${item_choice}")"
 
@@ -2461,12 +2700,12 @@ value_colors_menu_show () {
 	prompt="${label_prompt}${separator}$(group_path_format "${groups_setting[${name_setting}]}")${separator}${labels_setting[${name_setting}]^^}${separator}"
 
 	selection="$(
-		for item_choice in "${list_choices[@]}"
+		for item_choice in "${list_choices_shown[@]}"
 		do
 			code_choice="$("${name_finder}" "${item_choice}")"
 			marker_row="${marker_value_other}"
 
-			if [ "${item_choice}" = "${values_setting[${name_setting}]}" ]
+			if [ "${item_choice}" = "${value_current}" ]
 			then
 				marker_row="${marker_value_current}"
 			fi
@@ -2479,13 +2718,19 @@ value_colors_menu_show () {
 
 	if [[ "${index_selection}" =~ ^[0-9]+$ ]]
 	then
-		value_selection="${list_choices[${index_selection}]}"
+		value_selection="${list_choices_shown[${index_selection}]}"
 
 	elif [ "${index_selection}" = "${index_menu_typed}" ]
 	then
 		value_selection="$(value_case_set "${name_setting}" "${selection#* }")"
 	else
 		return
+	fi
+
+	if [ -n "${settings_followed_shared[${name_setting}]}" ] &&
+	   [ "${value_selection}" = "$(setting_value_followed_find "${name_setting}" "${value_color_lock_shared}")" ]
+	then
+		value_selection="${value_color_lock_shared}"
 	fi
 
 	if setting_value_valid_check "${name_setting}" "${value_selection}"

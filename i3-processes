@@ -67,7 +67,7 @@ do
 done
 
 
-prompt="TYPE TO SEARCH - SELECT TO TERMINATE${separator}"
+prompt="PROCESSES${separator}TERMINATE${separator}"
 
 prompt_selection="SELECTION${separator}"
 prompt_terminate="${separator}TERMINATE?"
