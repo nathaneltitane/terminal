@@ -83,18 +83,21 @@ list_settings=(
 	color_highlight
 	color_terminal
 	drag_preview_opacity_percent
+	background
+	background_color
 	background_image
 	background_display
-	background_scheme
 	screensaver
 	screensaver_delay_minutes
 	screensaver_application
+	lock
 	lock_delay_minutes
 	lock_screen
 	lock_symbol
 	lock_symbol_size_percent
 	unlock_symbol
-	unlock_symbol_duration_milliseconds
+	unlock_duration_milliseconds
+	standby
 	standby_delay_minutes
 	focus_timer_duration_minutes
 	focus_timer_break
@@ -155,9 +158,10 @@ declare -A groups_setting=(
 	[color_highlight]="appearance"
 	[color_terminal]="appearance"
 	[drag_preview_opacity_percent]="appearance"
+	[background]="background"
+	[background_color]="background"
 	[background_image]="background"
 	[background_display]="background"
-	[background_scheme]="background"
 	[screensaver]="screensaver"
 	[screensaver_application]="screensaver"
 	[screensaver_delay_minutes]="screensaver"
@@ -166,8 +170,10 @@ declare -A groups_setting=(
 	[lock_symbol]="lock"
 	[lock_symbol_size_percent]="lock"
 	[unlock_symbol]="lock"
-	[unlock_symbol_duration_milliseconds]="lock"
-	[standby_delay_minutes]="lock"
+	[unlock_duration_milliseconds]="lock"
+	[lock]="lock"
+	[standby]="standby"
+	[standby_delay_minutes]="standby"
 	[focus_timer_duration_minutes]="timers"
 	[focus_timer_break]="timers"
 	[focus_timer_break_duration_minutes]="timers"
@@ -235,9 +241,10 @@ declare -A labels_setting=(
 	[color_highlight]="highlight"
 	[color_terminal]="terminal"
 	[drag_preview_opacity_percent]="drag preview opacity"
-	[background_image]="background"
-	[background_display]="background display"
-	[background_scheme]="background scheme"
+	[background]="background"
+	[background_color]="color"
+	[background_image]="image"
+	[background_display]="display"
 	[screensaver]="screensaver"
 	[screensaver_application]="application"
 	[screensaver_delay_minutes]="screensaver minutes"
@@ -246,7 +253,9 @@ declare -A labels_setting=(
 	[lock_symbol]="lock symbol"
 	[lock_symbol_size_percent]="lock symbol size"
 	[unlock_symbol]="unlock symbol"
-	[unlock_symbol_duration_milliseconds]="unlock symbol duration"
+	[unlock_duration_milliseconds]="unlock duration"
+	[lock]="lock"
+	[standby]="standby"
 	[standby_delay_minutes]="standby minutes"
 	[focus_timer_duration_minutes]="focus minutes"
 	[focus_timer_break]="break after focus"
@@ -262,10 +271,12 @@ declare -A labels_setting=(
 
 choices_answer="yes|no"
 choices_switch="on|off"
+# the idle delays share their choices, screensaver, lock and standby alike (2026-12-28)
+choices_minutes_idle="1|2|5|10|15|20|30|45|60"
 choices_gaps_pixels="0|5|10|15|20|25|30|40|50"
 choices_border_type="normal|pixel"
 choices_border_pixels="0|1|2|5|10"
-choices_symbol="⏣|⌬|${symbol_hexagon_empty}|${symbol_hexagon_full}|${symbol_hexagon_flat}|none"
+choices_symbol="$(IFS="|"; printf "%s" "${list_symbols_lock[*]}")|none"
 
 declare -A choices_setting=(
 	[gaps_inner]="${choices_gaps_pixels}"
@@ -315,19 +326,21 @@ declare -A choices_setting=(
 	[color_highlight]="$(IFS="${separator_choices}"; printf '%s' "${list_color_highlights[*]}")"
 	[color_terminal]="$(IFS="${separator_choices}"; printf '%s' "${list_color_terminals[*]}")"
 	[drag_preview_opacity_percent]="10|25|50|75|100"
-	[background_image]="solid"
+	[background]="color|image"
+	[background_color]="solid|${value_background_color_highlight}"
 	[background_display]="center|fill|scale|tile|zoom"
-	[background_scheme]="${choices_switch}"
 	[screensaver]="${choices_switch}"
 	[screensaver_application]="$(IFS="${separator_choices}"; printf '%s' "${list_applications_screensaver[*]}")"
-	[screensaver_delay_minutes]="1|5|10|15|20|30|45|60"
-	[lock_delay_minutes]="5|10|15|20|30|45|60"
-	[lock_screen]="cryptograph|symbol"
+	[screensaver_delay_minutes]="${choices_minutes_idle}"
+	[lock_delay_minutes]="${choices_minutes_idle}"
+	[lock_screen]="cryptograph|black|symbol"
 	[lock_symbol]="${choices_symbol}"
 	[lock_symbol_size_percent]="10|15|20|25|30|40|50"
 	[unlock_symbol]="${choices_symbol}"
-	[unlock_symbol_duration_milliseconds]="250|500|750|1000"
-	[standby_delay_minutes]="5|10|15|20|30|45|60|none"
+	[unlock_duration_milliseconds]="250|500|750|1000"
+	[standby_delay_minutes]="${choices_minutes_idle}"
+	[lock]="${choices_switch}"
+	[standby]="${choices_switch}"
 	[focus_timer_duration_minutes]="5|10|15|20|25|30|45|60"
 	[focus_timer_break]="${choices_switch}"
 	[focus_timer_break_duration_minutes]="5|10|15"
@@ -359,11 +372,11 @@ declare -A patterns_setting=(
 	[background_image]='^/.+'
 	[screensaver_delay_minutes]='^[1-9][0-9]*$'
 	[lock_delay_minutes]='^[1-9][0-9]*$'
-	[lock_screen]='^(cryptograph|symbol)$'
+	[lock_screen]='^(cryptograph|black|symbol)$'
 	[lock_symbol]='^.$'
 	[lock_symbol_size_percent]='^([1-9]|[1-9][0-9])$'
 	[unlock_symbol]='^.$'
-	[unlock_symbol_duration_milliseconds]='^[1-9][0-9]{0,3}$'
+	[unlock_duration_milliseconds]='^[1-9][0-9]{0,3}$'
 	[standby_delay_minutes]='^[1-9][0-9]*$'
 	[focus_timer_duration_minutes]='^[1-9][0-9]*$'
 	[focus_timer_break_duration_minutes]='^[1-9][0-9]*$'
@@ -423,18 +436,21 @@ declare -A defaults_setting=(
 	[color_highlight]="${list_color_highlights[0]}"
 	[color_terminal]="${list_color_terminals[0]}"
 	[drag_preview_opacity_percent]="${opacity_drag_percent_default}"
-	[background_image]="solid"
+	[background]="${value_background_color}"
+	[background_color]="${background_color_default}"
+	[background_image]=""
 	[background_display]="fill"
-	[background_scheme]="${background_scheme_default}"
 	[screensaver]="off"
 	[screensaver_application]="${list_applications_screensaver[0]}"
 	[screensaver_delay_minutes]="5"
 	[lock_delay_minutes]="10"
 	[lock_screen]="cryptograph"
-	[lock_symbol]="⏣"
+	[lock_symbol]="${symbol_benzene_circle}"
 	[lock_symbol_size_percent]="25"
-	[unlock_symbol]="⌬"
-	[unlock_symbol_duration_milliseconds]="500"
+	[unlock_symbol]="${symbol_benzene_open}"
+	[unlock_duration_milliseconds]="500"
+	[lock]="on"
+	[standby]="on"
 	[standby_delay_minutes]="10"
 	[focus_timer_duration_minutes]="25"
 	[focus_timer_break]="off"
@@ -465,11 +481,13 @@ declare -A arguments_command_setting=(
 # settings outside i3, applied by their function instead of x resources, counted from the last input
 
 declare -A appliers_setting=(
-	[background_scheme]="background_apply"
+	[background_color]="background_apply"
 	[borders]="borders_apply"
 	[screensaver]="idle_timers_apply"
 	[screensaver_delay_minutes]="idle_timers_apply"
+	[lock]="idle_timers_apply"
 	[lock_delay_minutes]="idle_timers_apply"
+	[standby]="idle_timers_apply"
 	[standby_delay_minutes]="idle_timers_apply"
 	[drag_preview_opacity_percent]="compositor_apply"
 )
@@ -489,7 +507,7 @@ declare -A scripts_setting=(
 	[lock_symbol]="i3-lock"
 	[lock_symbol_size_percent]="i3-lock"
 	[unlock_symbol]="i3-lock"
-	[unlock_symbol_duration_milliseconds]="i3-lock"
+	[unlock_duration_milliseconds]="i3-lock"
 	[volume_step_percent]="i3-audio"
 	[picker_format]="i3-picker"
 	[picker_history_count]="i3-picker"
@@ -505,6 +523,7 @@ declare -A stores_setting=(
 	[color_scheme]="colors"
 	[color_highlight]="highlight"
 	[color_terminal]="terminal"
+	[background]="background"
 	[background_image]="background"
 	[background_display]="background"
 )
@@ -523,6 +542,7 @@ declare -A finders_name_setting=(
 	[color_highlight]="color_highlight_title_find"
 	[border_tiled_size_pixels]="size_pixels_title_find"
 	[border_floating_size_pixels]="size_pixels_title_find"
+	[background_image]="background_image_title_find"
 )
 
 # menu names of i3 values, the map of each setting, i3 keeps its own words
@@ -582,6 +602,7 @@ format_size_pixels="%s px"
 
 declare -A finders_choices_setting=(
 	[font_style]="font_style_choices_find"
+	[background_image]="background_images_find"
 )
 
 # defaults that follow the values of other settings, printed by their finder when needed
@@ -600,15 +621,27 @@ declare -A followers_setting=(
 
 declare -A parents_setting=(
 	[focus_timer_break_duration_minutes]="focus_timer_break"
+	[screensaver_delay_minutes]="screensaver"
+	[lock_delay_minutes]="lock"
+	[standby_delay_minutes]="standby"
 	[lock_symbol]="lock_screen"
 	[lock_symbol_size_percent]="lock_screen"
 	[unlock_symbol]="lock_screen"
+	[background_color]="background"
+	[background_image]="background"
+	[background_display]="background"
 )
 declare -A values_parent_setting=(
 	[focus_timer_break_duration_minutes]="on"
+	[screensaver_delay_minutes]="on"
+	[lock_delay_minutes]="on"
+	[standby_delay_minutes]="on"
 	[lock_symbol]="symbol"
 	[lock_symbol_size_percent]="symbol"
 	[unlock_symbol]="symbol"
+	[background_color]="${value_background_color}"
+	[background_image]="${value_background_image}"
+	[background_display]="${value_background_image}"
 )
 
 # whole numbers typed beyond the choices, "minimum maximum", an empty maximum leaves it open
@@ -798,6 +831,7 @@ blocks_settings_add
 
 option_screensaver_options="--options"
 name_setting_screensaver_application="screensaver_application"
+name_setting_screen_lock="lock_screen"
 separator_option_fields=$'\t'
 format_option_fields='%s'
 
@@ -814,7 +848,9 @@ screensaver_settings_add () {
 	local item_setting
 	local list_fields_option=()
 	local list_choices_option=()
+	local name_setting_parent
 	local list_settings_option=()
+	local list_settings_lock=()
 	local list_settings_ordered=()
 
 	# tab is whitespace to read, the fields are split one by one so empty ones keep their place
@@ -830,13 +866,24 @@ screensaver_settings_add () {
 		maximum_option="${list_fields_option[4]}"
 		list_choices_option=( "${list_fields_option[@]:5}" )
 
-		list_settings_option+=( "${name_setting}" )
-		groups_setting[${name_setting}]="${groups_setting[${name_setting_screensaver_application}]}"
+		name_setting_parent="${name_setting_screensaver_application}"
+
+		# a lock screen option goes under the lock screen, an application option under the screensaver application
+
+		if [[ "${name_setting}" == "${prefix_setting_lock}"* ]]
+		then
+			name_setting_parent="${name_setting_screen_lock}"
+			list_settings_lock+=( "${name_setting}" )
+		else
+			list_settings_option+=( "${name_setting}" )
+		fi
+
+		groups_setting[${name_setting}]="${groups_setting[${name_setting_parent}]}"
 		labels_setting[${name_setting}]="${label_option}"
 		choices_setting[${name_setting}]="$(IFS="${separator_choices}"; printf "${format_option_fields}" "${list_choices_option[*]}")"
 		defaults_setting[${name_setting}]="${list_choices_option[0]}"
 		scripts_setting[${name_setting}]="${name_script_screensaver}"
-		parents_setting[${name_setting}]="${name_setting_screensaver_application}"
+		parents_setting[${name_setting}]="${name_setting_parent}"
 		values_parent_setting[${name_setting}]="${name_application}"
 
 		if [ -n "${minimum_option}" ]
@@ -853,6 +900,11 @@ screensaver_settings_add () {
 		if [ "${item_setting}" = "${name_setting_screensaver_application}" ]
 		then
 			list_settings_ordered+=( "${list_settings_option[@]}" )
+		fi
+
+		if [ "${item_setting}" = "${name_setting_screen_lock}" ]
+		then
+			list_settings_ordered+=( "${list_settings_lock[@]}" )
 		fi
 	done
 
@@ -972,18 +1024,23 @@ name_script_colors="i3-colors"
 option_colors_color="--color"
 option_colors_highlight="--highlight"
 option_colors_terminal="--terminal"
-format_row_color="<span foreground='%s'>%s %-*s </span><span background='%s' foreground='%s'> %s </span>"
+# the label in the menu text colour, the swatch alone in the colour, a label in its own colour vanished on the selected row of the same colour (2026-12-28)
+format_row_color="%s %-*s <span background='%s' foreground='%s'> %s </span>"
 index_menu_typed="-1"
 option_backgrounds_list="--list"
 option_backgrounds_image="--image"
 option_backgrounds_display="--display"
+option_backgrounds_files="--files"
+text_background_image_none="No image in the home folder for the background."
 name_command_confirmed="true"
 name_program_idle="xset"
 option_screensaver_available="--available"
 value_screensaver_off="off"
 # a lock not later than the screensaver moves this many minutes after it, the screensaver always gets its turn
 minutes_lock_after_screensaver=5
-value_standby_none="none"
+value_switch_on="on"
+# the longest cycle the x server keeps, the screensaver of a lock switched off runs this long before xss-lock calls the lock, which then stays off
+seconds_cycle_maximum=32767
 file_fonts_applied="${directory_state}/fonts-applied"
 name_script_compositor="i3-compositor"
 option_compositor_restart="--restart"
@@ -1346,6 +1403,7 @@ idle_timers_apply () {
 	# with the screensaver on, a lock at or before it moves after it and is kept, shown so in the menu
 
 	if [ "${values_setting[screensaver]}" != "${value_screensaver_off}" ] &&
+	   [ "${values_setting[lock]}" = "${value_switch_on}" ] &&
 	   [ "${values_setting[lock_delay_minutes]}" -le "${values_setting[screensaver_delay_minutes]}" ]
 	then
 		values_setting[lock_delay_minutes]=$(( values_setting[screensaver_delay_minutes] + minutes_lock_after_screensaver ))
@@ -1358,7 +1416,7 @@ idle_timers_apply () {
 	local seconds_standby=0
 	local seconds_cycle=$(( seconds_lock - seconds_screensaver ))
 
-	if [ "${values_setting[standby_delay_minutes]}" != "${value_standby_none}" ]
+	if [ "${values_setting[standby]}" = "${value_switch_on}" ]
 	then
 		seconds_standby=$(( values_setting[standby_delay_minutes] * seconds_minute ))
 	fi
@@ -1393,6 +1451,21 @@ idle_timers_apply () {
 	then
 		seconds_screensaver="${seconds_lock}"
 		seconds_cycle=0
+	fi
+
+	# the lock switched off: the screensaver alone runs at its delay, without the screensaver nothing starts on idle, sleep still locks
+
+	if [ "${values_setting[lock]}" != "${value_switch_on}" ]
+	then
+		seconds_cycle="${seconds_cycle_maximum}"
+
+		if [ "${values_setting[screensaver]}" = "${value_screensaver_off}" ]
+		then
+			seconds_screensaver=0
+			seconds_cycle=0
+		else
+			seconds_screensaver=$(( values_setting[screensaver_delay_minutes] * seconds_minute ))
+		fi
 	fi
 
 	if ! command -v "${name_program_idle}" > "${sink}"
@@ -1476,20 +1549,37 @@ background_store_read () {
 
 	# use to take the background image and display method its script keeps
 
+	# the background shows its colour without a kept image, the image setting keeps the last picked image either way
+
 	local name_line
 	local value_line
+	local image_kept="${value_image_solid}"
+	local image_last=""
 
 	while read -r name_line value_line
 	do
 		if [ "${name_line}" = "${name_list_image}" ]
 		then
-			values_setting[background_image]="${value_line}"
+			image_kept="${value_line:-${value_image_solid}}"
 
 		elif [ "${name_line}" = "${name_list_display}" ]
 		then
-			values_setting[background_display]="${value_line}"
+			values_setting[background_display]="${value_line:-${defaults_setting[background_display]}}"
+
+		elif [ "${name_line}" = "${name_list_image_last}" ]
+		then
+			image_last="${value_line}"
 		fi
 	done < <("${directory_script}/${name_script_backgrounds}" "${option_backgrounds_list}" 2> "${sink}")
+
+	values_setting[background]="${value_background_color}"
+	values_setting[background_image]="${image_last}"
+
+	if [ "${image_kept}" != "${value_image_solid}" ]
+	then
+		values_setting[background]="${value_background_image}"
+		values_setting[background_image]="${image_kept}"
+	fi
 
 }
 
@@ -1497,12 +1587,44 @@ background_store_write () {
 
 	# use to set the background image or its display method through its script
 
-	if [ "${1}" = "background_image" ]
-	then
-		"${directory_script}/${name_script_backgrounds}" "${option_backgrounds_image}" "${2}" > "${sink}" 2>&1
-	else
-		"${directory_script}/${name_script_backgrounds}" "${option_backgrounds_display}" "${2}" > "${sink}" 2>&1
-	fi
+	# the image setting or the image choice show the image, the last picked one or else the first home image, the colour choice the solid fill
+
+	local image_shown
+
+	case "${1}"
+	in
+		background)
+			if [ "${2}" = "${value_background_color}" ]
+			then
+				"${directory_script}/${name_script_backgrounds}" "${option_backgrounds_image}" "${value_image_solid}" > "${sink}" 2>&1
+
+				return
+			fi
+
+			image_shown="${values_setting[background_image]}"
+
+			if [ ! -f "${image_shown}" ]
+			then
+				image_shown="$(background_images_find | head -n 1)"
+			fi
+
+			if [ ! -f "${image_shown}" ]
+			then
+				echo -e "${text_background_image_none}"
+				values_setting[background]="${value_background_color}"
+
+				return 1
+			fi
+
+			"${directory_script}/${name_script_backgrounds}" "${option_backgrounds_image}" "${image_shown}" > "${sink}" 2>&1
+		;;
+		background_image)
+			"${directory_script}/${name_script_backgrounds}" "${option_backgrounds_image}" "${2}" > "${sink}" 2>&1
+		;;
+		*)
+			"${directory_script}/${name_script_backgrounds}" "${option_backgrounds_display}" "${2}" > "${sink}" 2>&1
+		;;
+	esac
 
 }
 
@@ -1888,6 +2010,22 @@ font_style_choices_find () {
 
 }
 
+background_images_find () {
+
+	# use to print the home images the background script finds, one path per line
+
+	"${directory_script}/${name_script_backgrounds}" "${option_backgrounds_files}" 2> "${sink}"
+
+}
+
+background_image_title_find () {
+
+	# use to print an image by its file name, the menus show no folders
+
+	printf "${format_plain}" "${1##*/}"
+
+}
+
 font_style_default_find () {
 
 	# use to print the regular style of the picked family
@@ -2181,7 +2319,7 @@ value_colors_menu_show () {
 				marker_row="${marker_value_current}"
 			fi
 
-			printf "${format_row_color}${format_line}" "${code_choice}" "${marker_row}" "${width_choices}" "$(markup_escape "$(value_display_format "${name_setting}" "${item_choice}")")" "${code_choice}" "$(color_selected_text_find "${code_choice}")" "${code_choice}"
+			printf "${format_row_color}${format_line}" "${marker_row}" "${width_choices}" "$(markup_escape "$(value_display_format "${name_setting}" "${item_choice}")")" "${code_choice}" "$(color_selected_text_find "${code_choice}")" "${code_choice}"
 		done | menu_colors_show
 	)"
 

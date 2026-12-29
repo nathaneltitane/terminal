@@ -34,19 +34,18 @@ list_options_display=(
 	zoom
 )
 
-value_image_solid="solid"
 display_default="fill"
 pattern_background_kept="${prefix_method}([a-z]+) '(.*)'"
-quote_escaped="'\\''"
-quote_single="'"
 list_arguments_trash=(
 	trash
 	--force
 )
 
+option_files="files"
+
 # version
 
-version="2026-12-19"
+version="2026-12-28"
 
 # defaults
 
@@ -83,10 +82,13 @@ do
 		-l|--list)
 			option="list"
 		;;
+		-f|--files)
+			option="${option_files}"
+		;;
 
 		-h|--help)
 			echo
-			echo -e "Usage: ./${script} -m | -r | -i [Path] | -d [Method] | -l | -h"
+			echo -e "Usage: ./${script} -m | -r | -i [Path] | -d [Method] | -l | -f | -h"
 			echo
 			echo -e "Options:"
 			echo
@@ -100,7 +102,9 @@ do
 			echo
 			echo -e "-d, --display     Set the image [d]isplay method: ${list_options_display[*]}"
 			echo
-			echo -e "-l, --list        [L]ist the image and display method."
+			echo -e "-l, --list        [L]ist the image, the display method and the last picked image."
+			echo
+			echo -e "-f, --files       List the home image [f]iles."
 			echo
 			echo -e "-h, --help        Show [h]elp and usage information."
 			echo
@@ -119,7 +123,7 @@ do
 
 		*)
 			echo
-			echo -e "Usage: ./${script} -m | -r | -i [Path] | -d [Method] | -l | -h"
+			echo -e "Usage: ./${script} -m | -r | -i [Path] | -d [Method] | -l | -f | -h"
 			echo
 			echo -e "Unknown option: '${script} ${1}':"
 			echo -e "Type './${script} -h' for help and usage information."
@@ -162,12 +166,25 @@ background_kept_read () {
 	# use to set image_kept and display_kept from the feh start file, the solid fill and the default method without one
 
 	local line_kept
+	local -a list_last
 
 	image_kept="${value_image_solid}"
 	display_kept="${display_default}"
 
+	# without a kept image the display method is the one last used with an image
+
 	if [ ! -f "${file_background}" ]
 	then
+		if [ -f "${file_background_last}" ]
+		then
+			mapfile -t list_last < "${file_background_last}"
+
+			if display_known_check "${list_last[1]}"
+			then
+				display_kept="${list_last[1]}"
+			fi
+		fi
+
 		return
 	fi
 
@@ -176,7 +193,7 @@ background_kept_read () {
 		if [[ "${line_kept}" =~ ${pattern_background_kept} ]]
 		then
 			display_kept="${BASH_REMATCH[1]}"
-			image_kept="${BASH_REMATCH[2]//"${quote_escaped}"/"${quote_single}"}"
+			image_kept="${BASH_REMATCH[2]//"${quote_single_escaped}"/"${quote_single}"}"
 		fi
 	done < "${file_background}"
 
@@ -217,6 +234,31 @@ background_image_set () {
 	fi
 
 	feh "${prefix_method}${2}" "${1}"
+
+	# the picked image and its display method stay known while the background shows its colour
+
+	mkdir --parents "${file_background_last%/*}"
+	printf "${format_line}" "${1}" "${2}" > "${file_background_last}"
+
+}
+
+background_last_read () {
+
+	# use to print the last picked image when it is still there, nothing without one
+
+	local image_last
+
+	if [ ! -f "${file_background_last}" ]
+	then
+		return
+	fi
+
+	IFS= read -r image_last < "${file_background_last}"
+
+	if [ -f "${image_last}" ]
+	then
+		printf "${format_plain}" "${image_last}"
+	fi
 
 }
 
@@ -267,7 +309,14 @@ fi
 
 if [ "${option}" = "list" ]
 then
-	printf "${format_list}" "${name_list_image}" "${image_kept}" "${name_list_display}" "${display_kept}"
+	printf "${format_list}" "${name_list_image}" "${image_kept}" "${name_list_display}" "${display_kept}" "${name_list_image_last}" "$(background_last_read)"
+
+	exit
+fi
+
+if [ "${option}" = "${option_files}" ]
+then
+	image_list | sort
 
 	exit
 fi
@@ -279,13 +328,19 @@ then
 	exit
 fi
 
-# a method waits for an image, the solid fill has none
+# a method waits for an image, the solid fill keeps it for the last image
 
 if [ "${option}" = "display" ]
 then
 	if [ "${image_kept}" != "${value_image_solid}" ]
 	then
 		background_image_set "${image_kept}" "${display_requested}"
+
+	# the colour shown keeps the method for the last image
+
+	elif [ -n "$(background_last_read)" ]
+	then
+		printf "${format_line}" "$(background_last_read)" "${display_requested}" > "${file_background_last}"
 	fi
 
 	exit
@@ -320,5 +375,5 @@ done
 
 if [ "${state_match}" = 1 ]
 then
-	feh "${prefix_method}${display}" "${selection}"
+	background_image_set "${selection}" "${display}"
 fi

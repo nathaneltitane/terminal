@@ -70,6 +70,23 @@ declare -A labels_option=(
 	[cryptograph_characters_per_second]="speed"
 )
 
+# lock screens drawn by the cryptograph program, each with the cryptograph options it uses, settings lock_<screen>_<option> of their own
+
+declare -A options_lock_screen=(
+	[cryptograph]="characters characters_per_second font font_size color"
+	[black]="symbol_entered symbol_validated font_size"
+)
+
+declare -A labels_option_lock=(
+	[cryptograph_characters_per_second]="speed"
+	[black_symbol_entered]="entered symbol"
+	[black_symbol_validated]="validated symbol"
+	[black_font_size]="symbol size"
+)
+
+name_screen_lock_cryptograph="cryptograph"
+name_screen_lock_black="black"
+
 declare -A formats_option=(
 	[studworx_turn_seconds]=$'--turntable-turn-time\t%s'
 	[studworx_frame_rate]=$'--turntable-frame-rate\t%s'
@@ -138,6 +155,46 @@ axis_cryptograph_characters=(
 axis_cryptograph_characters_per_second=( 30 10 20 60 120 )
 
 axis_cryptograph_font_size=( 50 10 20 30 40 60 70 80 90 100 )
+
+# the black lock symbols: one shown per typed character, one for all of them once entered, both from the lock glyph list of the theme (2026-12-28)
+
+symbol_entered_default="${symbol_hexagon_empty}"
+symbol_validated_default="${symbol_hexagon_full}"
+parameter_symbol_entered="--symbol-entered"
+parameter_symbol_validated="--symbol-validated"
+format_entry_axis='%s\t%s\t%s\n'
+
+symbols_axis_print () {
+
+	# use to print the axis entries of a black lock symbol, the default first, then the rest of the glyph list in its order
+
+	local symbol_default="${1}"
+	local parameter_symbol="${2}"
+	local symbol_item
+
+	printf "${format_entry_axis}" "${symbol_default}" "${parameter_symbol}" "${symbol_default}"
+
+	for symbol_item in "${list_symbols_lock[@]}"
+	do
+		if [ "${symbol_item}" != "${symbol_default}" ]
+		then
+			printf "${format_entry_axis}" "${symbol_item}" "${parameter_symbol}" "${symbol_item}"
+		fi
+	done
+
+}
+
+axis_cryptograph_symbol_entered () {
+
+	symbols_axis_print "${symbol_entered_default}" "${parameter_symbol_entered}"
+
+}
+
+axis_cryptograph_symbol_validated () {
+
+	symbols_axis_print "${symbol_validated_default}" "${parameter_symbol_validated}"
+
+}
 
 axis_cryptograph_color=(
 	$'scheme\t--color\tscheme'
@@ -215,6 +272,8 @@ quote_shell="'"
 quote_shell_escaped="'\\''"
 format_command_authentication='#!/bin/sh\nexec%s > "%s"\n'
 permissions_command_authentication="700"
+# the black lock shows the blank saver of xsecurelock, its password window a row of hexagons on black (2026-12-28)
+path_saver_blank="/usr/libexec/xsecurelock/saver_blank"
 parameter_characters="--characters"
 parameter_speed="--speed"
 parameter_font="--font"
@@ -289,6 +348,35 @@ offset_row_key = 1
 divisor_centre = 2
 count_rows_minimum = count_rows_frame + 1
 duration_end_default_milliseconds = 0
+
+# every argument has a default, a missing or malformed one never breaks the window, only an unusable strip does (2026-12-28)
+
+characters_per_second_default = 30
+pixel_background_default = 0
+name_class_default = "i3-screensaver"
+text_begin_default = "-----BEGIN PRIVATE KEY-----"
+text_end_default = "-----END PRIVATE KEY-----"
+count_fields_monitor_default = 4
+# the positions of the arguments, in the order the command line hands them
+
+index_argument_mode = 1
+index_argument_cells_highlight = 2
+index_argument_cells_warning = 3
+index_argument_cells_success = 4
+index_argument_cells = 5
+index_argument_width_screen = 6
+index_argument_height_screen = 7
+index_argument_width_cell = 8
+index_argument_height_cell = 9
+index_argument_speed = 10
+index_argument_background = 11
+index_argument_class = 12
+index_argument_characters = 13
+index_argument_count_key = 14
+index_argument_text_begin = 15
+index_argument_text_end = 16
+index_argument_duration_end = 17
+index_argument_monitors = 18
 signals_interruption = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)
 
 # modes: its own window over the screen, the saver window of the locker, or the authentication window of the locker reading the keys typed
@@ -296,6 +384,8 @@ signals_interruption = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)
 mode_window = "window"
 mode_saver = "saver"
 mode_authentication = "auth"
+mode_hexagons = "hexagons"
+modes_password = (mode_authentication, mode_hexagons)
 name_variable_window = "XSCREENSAVER_WINDOW"
 name_variable_protocol = "XSECURELOCK_AUTHPROTO"
 name_variable_user = "USER"
@@ -352,6 +442,10 @@ length_password_maximum = 1024
 seconds_authentication_idle = 30
 seconds_failure_shown = 0.5
 
+# the filled hexagons stay teal at least this long before turning green or red, a quick check had skipped past them (2026-12-28)
+
+seconds_validation_shown = 0.5
+
 # protocol packets: type, space, length, newline, message, newline
 
 type_prompt_password = "P"
@@ -404,6 +498,8 @@ class HintClass(ctypes.Structure):
 library_x.XOpenDisplay.restype = ctypes.c_void_p
 library_x.XOpenDisplay.argtypes = [ctypes.c_char_p]
 library_x.XDefaultScreen.argtypes = [ctypes.c_void_p]
+library_x.XDisplayWidth.argtypes = [ctypes.c_void_p, ctypes.c_int]
+library_x.XDisplayHeight.argtypes = [ctypes.c_void_p, ctypes.c_int]
 library_x.XDefaultRootWindow.restype = ctypes.c_ulong
 library_x.XDefaultRootWindow.argtypes = [ctypes.c_void_p]
 library_x.XDefaultVisual.restype = ctypes.c_void_p
@@ -436,42 +532,88 @@ library_x.XNextEvent.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
 library_x.XFlush.argtypes = [ctypes.c_void_p]
 library_x.XSync.argtypes = [ctypes.c_void_p, ctypes.c_int]
 
-mode_cryptograph = sys.argv[1]
-path_cells_highlight = sys.argv[2]
-path_cells_warning = sys.argv[3]
-path_cells_success = sys.argv[4]
-path_cells = sys.argv[5]
-width_screen = int(sys.argv[6])
-height_screen = int(sys.argv[7])
-width_cell = int(sys.argv[8])
-height_cell = int(sys.argv[9])
-characters_per_second = int(sys.argv[10])
-pixel_background = int(sys.argv[11].lstrip("#"), base_color)
-name_class_window = sys.argv[12].encode()
-characters_cells = sys.argv[13]
-count_characters_key = int(sys.argv[14])
-text_begin = sys.argv[15]
-text_end = sys.argv[16]
-duration_end_milliseconds = int(sys.argv[17] or duration_end_default_milliseconds)
-values_monitors = [int(value_monitor) for value_monitor in sys.argv[18:]]
+# any fault from here on ends broken, the authentication module then hands the lock to the stock prompt
+# an argument parse fault before the full handler ended as cancelled and locked out (2026-12-28)
+
+def fault_early_exit(type_fault, value_fault, trace_fault):
+	traceback.print_exception(type_fault, value_fault, trace_fault)
+	sys.stderr.flush()
+	os._exit(status_broken)
+
+sys.excepthook = fault_early_exit
+
+def argument_read(index_argument, value_default):
+
+	# use to read an argument of the command line, its default when missing or empty
+
+	if len(sys.argv) > index_argument and sys.argv[index_argument]:
+		return sys.argv[index_argument]
+
+	return value_default
+
+def argument_number_read(index_argument, value_default):
+
+	# use to read a whole number argument, its default when missing, empty or no whole number
+
+	text_argument = argument_read(index_argument, "")
+
+	try:
+		return int(text_argument)
+	except ValueError:
+		return value_default
+
+def argument_color_read(index_argument, value_default):
+
+	# use to read a colour argument as #rrggbb, its default when missing or malformed
+
+	try:
+		return int(argument_read(index_argument, "").lstrip("#"), base_color)
+	except ValueError:
+		return value_default
+
+mode_cryptograph = argument_read(index_argument_mode, "")
+path_cells_highlight = argument_read(index_argument_cells_highlight, "")
+path_cells_warning = argument_read(index_argument_cells_warning, "")
+path_cells_success = argument_read(index_argument_cells_success, "")
+path_cells = argument_read(index_argument_cells, "")
+width_screen = argument_number_read(index_argument_width_screen, 0)
+height_screen = argument_number_read(index_argument_height_screen, 0)
+width_cell = argument_number_read(index_argument_width_cell, 0)
+height_cell = argument_number_read(index_argument_height_cell, 0)
+characters_per_second = max(1, argument_number_read(index_argument_speed, characters_per_second_default))
+pixel_background = argument_color_read(index_argument_background, pixel_background_default)
+name_class_window = argument_read(index_argument_class, name_class_default).encode()
+characters_cells = argument_read(index_argument_characters, "")
+count_characters_key = min(len(characters_cells), argument_number_read(index_argument_count_key, len(characters_cells) // divisor_centre if mode_cryptograph == mode_hexagons else len(characters_cells)))
+text_begin = argument_read(index_argument_text_begin, text_begin_default)
+text_end = argument_read(index_argument_text_end, text_end_default)
+duration_end_milliseconds = max(0, argument_number_read(index_argument_duration_end, duration_end_default_milliseconds))
+values_monitors = [argument_number_read(index_argument, -1) for index_argument in range(index_argument_monitors, len(sys.argv))]
 indexes_character = {character_cell: index_cell for index_cell, character_cell in enumerate(characters_cells)}
 
-if mode_cryptograph not in (mode_window, mode_saver, mode_authentication):
-	sys.exit(1)
+# without a mode, strip or cell size nothing can be drawn, the lock then takes the stock prompt
+
+if mode_cryptograph not in (mode_window, mode_saver, mode_authentication, mode_hexagons) or not path_cells or width_cell <= 0 or height_cell <= 0 or not characters_cells:
+	sys.exit(status_broken)
+
+# monitors come as width height x y, any malformed value leaves the whole screen as one monitor once its size is known
+
+if not values_monitors or len(values_monitors) % count_fields_monitor_default or min(values_monitors) < 0:
+	values_monitors = []
 
 def pixels_read(path_strip):
 
 	pixels_strip = open(path_strip, "rb").read()
 
 	if len(pixels_strip) // (width_cell * height_cell * count_bytes_pixel) != len(characters_cells):
-		sys.exit(1)
+		sys.exit(status_broken)
 
 	return pixels_strip
 
 pixels_cells = pixels_read(path_cells)
 
 if not count_characters_key:
-	sys.exit(1)
+	count_characters_key = len(characters_cells)
 
 # faults end with the fault status and the report on the error output, the locker records it: exceptions, x protocol and connection errors
 
@@ -504,9 +646,18 @@ library_x.XSetIOErrorHandler(handler_error_connection)
 display = library_x.XOpenDisplay(None)
 
 if not display:
-	sys.exit(1)
+	sys.exit(status_broken)
 
 number_screen = library_x.XDefaultScreen(display)
+
+# a screen size missing from the arguments is the size of the display, the monitors without their own the whole screen
+
+if width_screen <= 0 or height_screen <= 0:
+	width_screen = library_x.XDisplayWidth(display, number_screen)
+	height_screen = library_x.XDisplayHeight(display, number_screen)
+
+if not values_monitors:
+	values_monitors = [width_screen, height_screen, 0, 0]
 window_root = library_x.XDefaultRootWindow(display)
 depth_screen = library_x.XDefaultDepth(display, number_screen)
 
@@ -526,7 +677,7 @@ image_cells_highlight = image_cells
 image_cells_warning = image_cells
 image_cells_success = image_cells
 
-if mode_cryptograph == mode_authentication:
+if mode_cryptograph in modes_password:
 	image_cells_highlight = image_create(pixels_read(path_cells_highlight))
 	image_cells_warning = image_create(pixels_read(path_cells_warning))
 	image_cells_success = image_create(pixels_read(path_cells_success))
@@ -558,7 +709,7 @@ else:
 	window_cryptograph = int(text_window) if text_window.isdigit() else 0
 
 	if not window_cryptograph:
-		sys.exit(1)
+		sys.exit(status_broken)
 
 	library_x.XChangeWindowAttributes(display, window_cryptograph, mask_back_pixel | mask_backing_store, ctypes.byref(attributes_set))
 	library_x.XSelectInput(display, window_cryptograph, mask_exposure)
@@ -576,7 +727,7 @@ drawable_cryptograph = window_cryptograph
 
 # the password window maps once its first frame is its background, it never shows empty
 
-if mode_cryptograph != mode_authentication:
+if mode_cryptograph not in modes_password:
 	library_x.XMapRaised(display, window_cryptograph)
 
 # a grid of whole cells centred on each monitor, the begin line on its first row, the key rows after it and the end line after the key
@@ -591,6 +742,7 @@ class GridMonitor:
 		self.rows = rows
 		self.cells_key = columns * (rows - count_rows_frame)
 		self.seconds_start = 0
+		self.count_settled = 0
 		self.ended = False
 		self.characters_key = []
 		self.order_highlight = []
@@ -617,14 +769,18 @@ def cells_clear(grid_monitor, index_row, index_column, count_rows_cleared, count
 
 def line_draw(grid_monitor, index_row, text_line):
 
+	# a character the strip lacks stays empty instead of breaking the line
+
 	for index_column, character_line in enumerate(text_line[:grid_monitor.columns]):
-		cell_draw(grid_monitor, index_row, index_column, indexes_character[character_line])
+		if character_line in indexes_character:
+			cell_draw(grid_monitor, index_row, index_column, indexes_character[character_line])
 
 def key_start(grid_monitor, seconds_now):
 
 	cells_clear(grid_monitor, 0, 0, grid_monitor.rows, grid_monitor.columns)
 	line_draw(grid_monitor, 0, text_begin)
 	grid_monitor.seconds_start = seconds_now
+	grid_monitor.count_settled = 0
 	grid_monitor.ended = False
 
 def key_settled_count(grid_monitor, seconds_now):
@@ -637,6 +793,16 @@ def key_settled_count(grid_monitor, seconds_now):
 def key_frame_draw(grid_monitor, seconds_now):
 
 	count_settled = key_settled_count(grid_monitor, seconds_now)
+
+	# every cell settled since the last frame is drawn once, on any row, a frame a cell late skipped the first cell of a row and of every new key (2026-12-28)
+
+	for index_cell in range(grid_monitor.count_settled, count_settled):
+		index_character = random.randrange(count_characters_key)
+		grid_monitor.characters_shown[index_cell] = index_character
+		index_row_settled, index_column = divmod(index_cell, grid_monitor.columns)
+		cell_draw(grid_monitor, index_row_settled + offset_row_key, index_column, index_character)
+
+	grid_monitor.count_settled = count_settled
 
 	if count_settled == grid_monitor.cells_key:
 		if not grid_monitor.ended:
@@ -881,9 +1047,9 @@ def key_draw(grid_monitor, count_lit, image_lit):
 	for index_cell in key_lit_find(grid_monitor, count_lit):
 		key_cell_draw(grid_monitor, index_cell, image_lit)
 
-def keys_frame_draw(count_lit, image_lit):
+def frame_draw(function_draw):
 
-	# use to draw the key of every monitor off screen with the margins, then copy the whole frame over the window in one request
+	# use to draw a whole frame off screen with the margins through function_draw, then copy it over the window in one request
 	# a compositor shows complete frames only, never the window cleared or half drawn
 
 	global drawable_cryptograph
@@ -894,8 +1060,7 @@ def keys_frame_draw(count_lit, image_lit):
 	library_x.XSetForeground(display, context_cryptograph, pixel_background)
 	library_x.XFillRectangle(display, pixmap_frame, context_cryptograph, 0, 0, width_screen, height_screen)
 
-	for grid_monitor in grids_monitor:
-		key_draw(grid_monitor, count_lit, image_lit)
+	function_draw()
 
 	# the frame becomes the background too, the window maps and repaints with it instead of the plain fill
 
@@ -903,6 +1068,34 @@ def keys_frame_draw(count_lit, image_lit):
 	library_x.XSetWindowBackgroundPixmap(display, window_cryptograph, pixmap_frame)
 	library_x.XCopyArea(display, pixmap_frame, window_cryptograph, context_cryptograph, 0, 0, width_screen, height_screen, 0, 0)
 	library_x.XFreePixmap(display, pixmap_frame)
+
+def keys_frame_draw(count_lit, image_lit):
+
+	# use to show the key of every monitor with count_lit cells lit, as one whole frame
+
+	def keys_draw():
+		for grid_monitor in grids_monitor:
+			key_draw(grid_monitor, count_lit, image_lit)
+
+	frame_draw(keys_draw)
+
+def hexagons_frame_draw(count_typed, state_validated, image_hexagon):
+
+	# use to show a row of count_typed symbols centred on every monitor, the entered or the validated one, as many as fit its width, as one whole frame
+	# the cells hold the entered symbol first, then the validated one, a symbol of several characters takes as many cells
+
+	indexes_symbol = list(range(count_characters_key, len(characters_cells))) if state_validated else list(range(count_characters_key))
+
+	def hexagons_draw():
+		for grid_monitor in grids_monitor:
+			count_shown = min(count_typed, grid_monitor.columns // max(1, len(indexes_symbol)))
+			index_column_first = (grid_monitor.columns - count_shown * len(indexes_symbol)) // divisor_centre
+
+			for index_shown in range(count_shown):
+				for offset_symbol, index_cell in enumerate(indexes_symbol):
+					cell_draw(grid_monitor, grid_monitor.rows // divisor_centre, index_column_first + index_shown * len(indexes_symbol) + offset_symbol, index_cell, image_hexagon)
+
+	frame_draw(hexagons_draw)
 
 def key_count_change(count_before, count_after):
 
@@ -1084,6 +1277,84 @@ def authentication_run(id_saver):
 		key_count_change(count_lit, count_typed)
 		count_lit = count_typed
 
+def hexagons_run():
+
+	# use to read the typed keys of the black lock until the password is accepted, escape or a pause cancels
+	# a hollow hexagon per typed character, enter fills them in the typing marker colour, green once accepted, urgent when refused
+
+	password_typed = bytearray()
+	count_typed = 0
+	seconds_typed = time.monotonic()
+
+	hexagons_frame_draw(count_typed, False, image_cells)
+	library_x.XMapRaised(display, window_cryptograph)
+	library_x.XFlush(display)
+
+	while True:
+		if events_expose_read():
+			hexagons_frame_draw(count_typed, False, image_cells)
+			library_x.XFlush(display)
+
+		if time.monotonic() - seconds_typed > seconds_authentication_idle:
+			password_clear(password_typed)
+			return status_cancelled
+
+		list_ready, _, _ = select.select([sys.stdin.fileno()], [], [], 1 / frames_per_second)
+
+		if not list_ready:
+			continue
+
+		bytes_typed = os.read(sys.stdin.fileno(), 1)
+
+		if not bytes_typed:
+			password_clear(password_typed)
+			return status_cancelled
+
+		seconds_typed = time.monotonic()
+		byte_typed = bytes_typed[0]
+
+		if byte_typed in (byte_escape, byte_null):
+			password_clear(password_typed)
+			return status_cancelled
+
+		if byte_typed in (byte_backspace, byte_delete):
+			character_last_remove(password_typed)
+
+		elif byte_typed in (byte_clear_line, byte_clear_all):
+			password_clear(password_typed)
+
+		elif byte_typed in (byte_return, byte_newline):
+			hexagons_frame_draw(count_typed, True, image_cells_highlight)
+			library_x.XSync(display, 0)
+			seconds_validation = time.monotonic()
+			state_accepted = password_check(password_typed)
+			time.sleep(max(0, seconds_validation_shown - (time.monotonic() - seconds_validation)))
+
+			if state_accepted:
+				hexagons_frame_draw(count_typed, True, image_cells_success)
+				library_x.XSync(display, 0)
+				time.sleep(duration_end_milliseconds / milliseconds_second)
+
+				return status_authenticated
+
+			hexagons_frame_draw(count_typed, True, image_cells_warning)
+			library_x.XSync(display, 0)
+			time.sleep(seconds_failure_shown)
+			password_clear(password_typed)
+			count_typed = 0
+			hexagons_frame_draw(count_typed, False, image_cells)
+			library_x.XFlush(display)
+			seconds_typed = time.monotonic()
+
+			continue
+
+		elif byte_typed > byte_control_last and len(password_typed) < length_password_maximum:
+			password_typed.append(byte_typed)
+
+		count_typed = characters_count(password_typed)
+		hexagons_frame_draw(count_typed, False, image_cells)
+		library_x.XFlush(display)
+
 # the saver keeps its process number for the password window, the saver resumes after every end of the password window but an unlock
 
 id_saver_frozen = 0
@@ -1098,6 +1369,9 @@ if mode_cryptograph == mode_saver and directory_runtime:
 		pass
 
 try:
+	if mode_cryptograph == mode_hexagons:
+		sys.exit(hexagons_run())
+
 	if mode_cryptograph == mode_authentication:
 		id_saver_frozen = saver_find()
 		status_authentication = authentication_run(id_saver_frozen)
@@ -1117,7 +1391,7 @@ except InterruptionReceived:
 	if mode_cryptograph == mode_saver:
 		sys.exit(status_authenticated)
 
-	if mode_cryptograph == mode_authentication:
+	if mode_cryptograph in modes_password:
 		saver_signal(id_saver_frozen, signal_resume)
 		sys.exit(status_cancelled)
 
@@ -1211,10 +1485,12 @@ do
 
 			if [ "${mode_cryptograph}" != "${mode_cryptograph_saver}" ] &&
 			   [ "${mode_cryptograph}" != "${mode_cryptograph_authentication}" ] &&
+			   [ "${mode_cryptograph}" != "${mode_cryptograph_black}" ] &&
+			   [ "${mode_cryptograph}" != "${mode_cryptograph_hexagons}" ] &&
 			   [ "${mode_cryptograph}" != "${mode_cryptograph_check}" ]
 			then
 				echo
-				echo -e "Usage: ./${script} -c ${mode_cryptograph_saver}|${mode_cryptograph_authentication}|${mode_cryptograph_check}"
+				echo -e "Usage: ./${script} -c ${mode_cryptograph_saver}|${mode_cryptograph_authentication}|${mode_cryptograph_black}|${mode_cryptograph_hexagons}|${mode_cryptograph_check}"
 				echo
 				echo -e "Unknown cryptograph mode: '${mode_cryptograph}'"
 				echo
@@ -1437,6 +1713,41 @@ options_list () {
 		done
 	done
 
+	# the lock screens of the cryptograph program list theirs the same way, named lock_<screen>_<option>, the screen in place of the application
+
+	if ! screensaver_cryptograph_available
+	then
+		return
+	fi
+
+	for name_application in "${!options_lock_screen[@]}"
+	do
+		read -r -a list_options <<< "${options_lock_screen[${name_application}]}"
+
+		for name_option in "${list_options[@]}"
+		do
+			key_option="${name_application_cryptograph}${separator_setting}${name_option}"
+			text_choices=""
+			minimum_option=""
+			maximum_option=""
+
+			option_entries_read "${key_option}"
+
+			for entry_option in "${list_entries_option[@]}"
+			do
+				entry_option="${entry_option%%${separator_field}*}"
+				text_choices+="${separator_field}${entry_option,,}"
+			done
+
+			if [ -n "${ranges_option[${key_option}]}" ]
+			then
+				read -r minimum_option maximum_option <<< "${ranges_option[${key_option}]}"
+			fi
+
+			printf "${format_line}" "${prefix_setting_lock}${name_application}${separator_setting}${name_option}${separator_field}${name_application}${separator_field}${labels_option_lock[${name_application}${separator_setting}${name_option}]:-${name_option//${separator_setting}/${separator_label}}}${separator_field}${minimum_option}${separator_field}${maximum_option}${text_choices}"
+		done
+	done
+
 }
 
 application_selected_find () {
@@ -1463,10 +1774,12 @@ application_selected_find () {
 option_parameters_add () {
 
 	# use to add to list_parameters_options the parameters of the kept choice of the option in the first argument, <application>_<option>
+	# the second argument names the setting when it is not screensaver_<application>_<option>, a lock screen option
 	# a kept choice matches in any case, a typed number in its range takes the format, anything else the first choice
 
 	local key_option="${1}"
-	local value_kept="${settings_current[${prefix_setting_option}${key_option}]}"
+	local name_setting_kept="${2:-${prefix_setting_option}${key_option}}"
+	local value_kept="${settings_current[${name_setting_kept}]}"
 	local entry_option
 	local entry_picked
 	local label_entry
@@ -1875,6 +2188,8 @@ screensaver_cryptograph_command () {
 	local character_frame
 	local index_character
 	local text_frame="${text_begin_cryptograph}${text_end_cryptograph}"
+	local symbol_entered
+	local symbol_validated
 	local text_screen
 	local line_monitor
 	local width_screen
@@ -1908,6 +2223,16 @@ screensaver_cryptograph_command () {
 		fi
 	fi
 
+	# the black lock symbols, its picked pair or the default, from the theme font or a font that has them
+
+	symbol_entered="${parameters_cryptograph[${parameter_symbol_entered}]:-${symbol_entered_default}}"
+	symbol_validated="${parameters_cryptograph[${parameter_symbol_validated}]:-${symbol_validated_default}}"
+
+	if [ "${mode_cryptograph}" = "${mode_cryptograph_hexagons}" ]
+	then
+		printf -v pattern_font -- "${format_font_charset_pair}" "${pattern_font}" "'${symbol_entered:0:1}" "'${symbol_validated:0:1}"
+	fi
+
 	file_font="$("${command_font}" -f "${format_font_file}" "${pattern_font}" 2> "${sink}")"
 
 	if [ ! -f "${file_font}" ]
@@ -1932,6 +2257,16 @@ screensaver_cryptograph_command () {
 		fi
 	done
 
+	# the hexagon row: a hollow hexagon in the scheme text colour per typed character, solid ones once entered, on black
+
+	if [ "${mode_cryptograph}" = "${mode_cryptograph_hexagons}" ]
+	then
+		characters_cells="${symbol_entered}${symbol_validated}"
+		text_characters="${symbol_entered}"
+		color_text="${color_foreground}"
+		color_fill="${color_lock_black}"
+	fi
+
 	IFS="${separator_field}" read -r path_cells width_cell height_cell < <(cryptograph_cells_create "${file_font}" "${characters_cells}" "${parameters_cryptograph[${parameter_size}]}" "${color_text}" "${color_fill}")
 
 	if [ ! -s "${path_cells}" ]
@@ -1941,7 +2276,8 @@ screensaver_cryptograph_command () {
 
 	# the password window lights typed cells in the typing marker colour of the theme, a wrong password in the urgent colour and an accepted one in the success marker colour
 
-	if [ "${mode_cryptograph}" = "${mode_cryptograph_authentication}" ]
+	if [ "${mode_cryptograph}" = "${mode_cryptograph_authentication}" ] ||
+	   [ "${mode_cryptograph}" = "${mode_cryptograph_hexagons}" ]
 	then
 		color_highlight_cells="${color_marker_typing}"
 
@@ -1980,6 +2316,8 @@ screensaver_cryptograph_command () {
 		list_monitors=( "${width_screen}" "${height_screen}" 0 0 )
 	fi
 
+	# a lock screen without a speed option of its own, the black lock, takes the first speed, an empty argument broke the password window (2026-12-28)
+
 	list_arguments_cryptograph=(
 		"${mode_cryptograph}"
 		"${path_cells_highlight}"
@@ -1990,14 +2328,14 @@ screensaver_cryptograph_command () {
 		"${height_screen}"
 		"${width_cell}"
 		"${height_cell}"
-		"${parameters_cryptograph[${parameter_speed}]}"
+		"${parameters_cryptograph[${parameter_speed}]:-${axis_cryptograph_characters_per_second[0]}}"
 		"${color_fill}"
 		"${name_window_screensaver}"
 		"${characters_cells}"
 		"${#text_characters}"
 		"${text_begin_cryptograph}"
 		"${text_end_cryptograph}"
-		"${settings_current[${name_setting_duration_unlock}]}"
+		"${settings_current[${name_setting_duration_unlock}]:-${duration_unlock_default_milliseconds}}"
 		"${list_monitors[@]}"
 	)
 
@@ -2018,7 +2356,8 @@ cryptograph_authentication_write () {
 	local argument_command
 	local text_arguments=""
 
-	mode_cryptograph="${mode_cryptograph_authentication}"
+	mode_cryptograph="${1}"
+	shift
 
 	if ! screensaver_cryptograph_command "$@"
 	then
@@ -2138,13 +2477,32 @@ then
 
 	settings_current_read
 
+	# the lock draws with the options of its lock screen, the cryptograph or black
+
+	name_screen_lock="${name_screen_lock_cryptograph}"
+
+	if [ "${mode_cryptograph}" = "${mode_cryptograph_black}" ] ||
+	   [ "${mode_cryptograph}" = "${mode_cryptograph_hexagons}" ]
+	then
+		name_screen_lock="${name_screen_lock_black}"
+	fi
+
 	list_parameters_options=()
-	read -r -a list_options_selected <<< "${options_application[${name_application_cryptograph}]}"
+	read -r -a list_options_selected <<< "${options_lock_screen[${name_screen_lock}]}"
 
 	for name_option_selected in "${list_options_selected[@]}"
 	do
-		option_parameters_add "${name_application_cryptograph}${separator_setting}${name_option_selected}"
+		option_parameters_add "${name_application_cryptograph}${separator_setting}${name_option_selected}" "${prefix_setting_lock}${name_screen_lock}${separator_setting}${name_option_selected}"
 	done
+
+	# the black lock writes its hexagon window command in the background and shows the blank saver at once
+
+	if [ "${mode_cryptograph}" = "${mode_cryptograph_black}" ]
+	then
+		( cryptograph_authentication_write "${mode_cryptograph_hexagons}" "${list_parameters_options[@]}" > "${sink}" 2>&1 ) &
+
+		exec "${path_saver_blank}" > "${sink}"
+	fi
 
 	if ! screensaver_cryptograph_available ||
 	   ! screensaver_cryptograph_command "${list_parameters_options[@]}"
@@ -2156,7 +2514,7 @@ then
 
 	if [ "${mode_cryptograph}" = "${mode_cryptograph_saver}" ]
 	then
-		( cryptograph_authentication_write "${list_parameters_options[@]}" > "${sink}" 2>&1 ) &
+		( cryptograph_authentication_write "${mode_cryptograph_authentication}" "${list_parameters_options[@]}" > "${sink}" 2>&1 ) &
 	fi
 
 	# the locker records the error output of its saver and authentication windows

@@ -138,7 +138,20 @@ settings_write () {
 
 	color_notification="$(color_mix "${color_background}" "${color_black}" "${percent_tone_darker}")"
 
-	text_menu="dmenu -i -l ${lines} -p '${label_action}${separator}' -fn '${font}' -nb ${color_background} -nf ${color_foreground} -sb ${color_selected_background} -sf ${color_selected_foreground}"
+	# the action menu is the menu of every script, rofi with its arguments, each quoted for the command line dunst splits (2026-12-28)
+
+	local prompt="${label_action}${separator}"
+	local item_argument
+	local -a list_arguments_menu
+
+	menu_arguments_build
+
+	text_menu="${name_menu_colors}"
+
+	for item_argument in "${list_arguments_menu[@]}"
+	do
+		text_menu+=" ${quote_single}${item_argument//"${quote_single}"/"${quote_single_escaped}"}${quote_single}"
+	done
 
 	printf "${format_section}" global
 	printf "${format_entry}"												\

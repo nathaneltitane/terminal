@@ -14,7 +14,8 @@ fi
 
 # version
 
-version="2026-12-26"
+version="2026-12-28"
+option_idle="idle"
 
 # defaults
 
@@ -34,9 +35,13 @@ do
 			option="menu"
 		;;
 
+		-i|--idle)
+			option="${option_idle}"
+		;;
+
 		-h|--help)
 			echo
-			echo -e "Usage: ./${script} -l | -m | -h"
+			echo -e "Usage: ./${script} -l | -m | -i | -h"
 			echo
 			echo -e "Options:"
 			echo
@@ -48,6 +53,9 @@ do
 			echo -e "-l, --lock        [L]ock the screen until unlocked."
 			echo
 			echo -e "-m, --menu        Open the lock [m]enu."
+			echo
+			echo -e "-i, --idle        Lock for an [i]dle screen, nothing while the lock setting is off."
+			echo -e "                  A suspend through xss-lock always locks."
 			echo
 			echo -e "-h, --help        Show [h]elp and usage information."
 			echo
@@ -66,7 +74,7 @@ do
 
 		*)
 			echo
-			echo -e "Usage: ./${script} -l | -m | -h"
+			echo -e "Usage: ./${script} -l | -m | -i | -h"
 			echo
 			echo -e "Unknown option: '${script} ${1}':"
 			echo -e "Type './${script} -h' for help and usage information."
@@ -88,7 +96,7 @@ label_prompt="LOCK"
 prompt="${label_prompt}${separator}"
 color_fill_lock="$(background_fill_color_find)"
 color_lock="${color_fill_lock#\#}"
-symbol_lock="⏣"
+symbol_lock="${symbol_benzene_circle}"
 color_symbol_lock="${color_foreground}"
 color_image_lock="${color_fill_lock}"
 percentage_symbol_lock=25
@@ -100,8 +108,8 @@ size_canvas_symbol=2000
 
 # unlock symbol, a window under the lock with its own image, uncovered when the locker ends unlocked and closed after its duration (2026-12-21)
 
-symbol_unlock="⌬"
-duration_unlock_milliseconds=500
+symbol_unlock="${symbol_benzene_open}"
+duration_unlock_milliseconds="${duration_unlock_default_milliseconds}"
 name_setting_symbol_unlock="unlock_symbol"
 
 # lock screen: the cryptograph through xsecurelock, a settled key lighting a cell for every typed character, or the symbol through i3lock
@@ -110,6 +118,12 @@ name_setting_symbol_unlock="unlock_symbol"
 name_setting_screen="lock_screen"
 value_screen_cryptograph="cryptograph"
 value_screen_symbol="symbol"
+# black: the blank saver of xsecurelock, a hexagon per typed character (2026-12-28)
+value_screen_black="black"
+
+# the lock setting: off leaves the idle screen unlocked, the lock menu and a suspend still lock (2026-12-28)
+
+switch_lock="on"
 screen_lock="${value_screen_cryptograph}"
 path_screensaver="${directory_script}/${name_script_screensaver}"
 argument_cryptograph="--cryptograph"
@@ -150,7 +164,6 @@ status_unlocked=0
 format_seconds_duration='%d.%03d'
 event_log_unlock="unlock"
 command_fonts="fc-list"
-format_font_charset="%s:charset=%x"
 locale_symbol="C.UTF-8"
 list_arguments_trash=(
 	trash
@@ -320,13 +333,50 @@ library_x.XConfigureWindow.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c
 library_x.XMapWindow.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
 library_x.XSync.argtypes = [ctypes.c_void_p, ctypes.c_int]
 
-width_image = int(sys.argv[1])
-height_image = int(sys.argv[2])
-name_class_locker = sys.argv[3].encode()
-name_class_window = sys.argv[4].encode()
-count_attempts_locker = int(sys.argv[5])
-seconds_attempt_locker = float(sys.argv[6])
+# every argument has a default, the image size has none to match, without it the window is left out and the lock goes on (2026-12-28)
+
+name_class_locker_default = "i3lock"
+name_class_window_default = "i3-unlock"
+count_attempts_locker_default = 50
+seconds_attempt_locker_default = 0.1
 count_bytes_pixel = 4
+
+# the positions of the arguments, in the order the command line hands them
+
+index_argument_width = 1
+index_argument_height = 2
+index_argument_class_locker = 3
+index_argument_class_window = 4
+index_argument_attempts = 5
+index_argument_seconds_attempt = 6
+
+def argument_read(index_argument, value_default):
+
+	# use to read an argument of the command line, its default when missing or empty
+
+	if len(sys.argv) > index_argument and sys.argv[index_argument]:
+		return sys.argv[index_argument]
+
+	return value_default
+
+def argument_number_read(index_argument, value_default, type_number = int):
+
+	# use to read a number argument, its default when missing, empty or no number
+
+	try:
+		return type_number(argument_read(index_argument, ""))
+	except ValueError:
+		return value_default
+
+width_image = argument_number_read(index_argument_width, 0)
+height_image = argument_number_read(index_argument_height, 0)
+name_class_locker = argument_read(index_argument_class_locker, name_class_locker_default).encode()
+name_class_window = argument_read(index_argument_class_window, name_class_window_default).encode()
+count_attempts_locker = max(1, argument_number_read(index_argument_attempts, count_attempts_locker_default))
+seconds_attempt_locker = max(0, argument_number_read(index_argument_seconds_attempt, seconds_attempt_locker_default, float))
+
+if width_image <= 0 or height_image <= 0:
+	sys.exit(1)
 id_parent = os.getppid()
 
 display = library_x.XOpenDisplay(None)
@@ -577,6 +627,7 @@ lock_settings_read () {
 	symbol_unlock="${settings_current[${name_setting_symbol_unlock}]:-${symbol_unlock}}"
 	screen_lock="${settings_current[${name_setting_screen}]:-${screen_lock}}"
 	duration_unlock_milliseconds="${settings_current[${name_setting_duration_unlock}]:-${duration_unlock_milliseconds}}"
+	switch_lock="${settings_current[${name_setting_lock}]:-${switch_lock}}"
 
 }
 
@@ -601,9 +652,9 @@ lock_arguments_set () {
 
 lock_secure_check () {
 
-	# use to succeed when the lock screen is the cryptograph and xsecurelock with the cryptograph programs can show it
+	# use to succeed when the lock screen is the cryptograph or black and xsecurelock with the cryptograph programs can show it
 
-	[ "${screen_lock}" = "${value_screen_cryptograph}" ] &&
+	[[ "${screen_lock}" = "${value_screen_cryptograph}" || "${screen_lock}" = "${value_screen_black}" ]] &&
 	command -v "${name_locker_secure}" > "${sink}" &&
 	"${path_screensaver}" "${argument_cryptograph}" "${mode_cryptograph_check}" > "${sink}" 2>&1
 
@@ -621,6 +672,14 @@ lock_modules_write () {
 		[${name_module_authentication}]="${mode_cryptograph_authentication}"
 	)
 	local -a list_variables
+
+	# the black lock: its saver writes the hexagon window and shows black, its password window draws the hexagons
+
+	if [ "${screen_lock}" = "${value_screen_black}" ]
+	then
+		modes_module[${name_module_saver}]="${mode_cryptograph_black}"
+		modes_module[${name_module_authentication}]="${mode_cryptograph_hexagons}"
+	fi
 
 	path_screensaver_absolute="$(cd -- "${path_screensaver%/*}" && pwd)/${path_screensaver##*/}"
 
@@ -787,12 +846,12 @@ lock_wait () {
 
 	lock_log_write "${event_log_end}" "${text_status_end}"
 
-	# the cryptograph showed its end line before xsecurelock ended
+	# the cryptograph or the black lock showed its accepted password before xsecurelock ended
 
 	if (( state_secure )) &&
 	   [ "${status_locker}" = "${status_unlocked}" ]
 	then
-		lock_log_write "${event_log_unlock}" "${value_screen_cryptograph}"
+		lock_log_write "${event_log_unlock}" "${screen_lock}"
 	fi
 
 	unlock_window_close "${status_locker}"
@@ -1114,6 +1173,15 @@ lock_menu_show () {
 # main
 
 lock_settings_read
+
+# an idle lock stays off with the lock setting, a suspend hands its sleep lock and always locks
+
+if [ "${option}" = "${option_idle}" ] &&
+   [ "${switch_lock}" = "${value_lock_off}" ] &&
+   [ -z "${descriptor_sleep_lock}" ]
+then
+	exit
+fi
 
 if [ "${option}" = "menu" ]
 then

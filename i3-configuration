@@ -76,7 +76,7 @@ $execute i3-backgrounds --restore
 
 # screensaver and lock screen - screensaver when idle, lock after its cycle and before sleep, timings from i3-settings
 
-$execute xss-lock --notifier i3-screensaver --transfer-sleep-lock -- i3-lock
+$execute xss-lock --notifier i3-screensaver --transfer-sleep-lock -- i3-lock --idle
 
 # notifications
 

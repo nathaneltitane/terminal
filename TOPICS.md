@@ -10,7 +10,7 @@ script
 proot
 chroot
 conky
-dmenu
+rofi
 functions
 library
 scripting

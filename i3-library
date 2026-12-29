@@ -115,6 +115,15 @@ format_list="%s %s\n"
 format_plain='%s'
 name_list_display="display"
 name_list_image="image"
+# the last picked image, kept while the background shows its colour so the image comes back (2026-12-28)
+name_list_image_last="last"
+value_image_solid="solid"
+# a single quote and its escape inside single quotes
+quote_single="'"
+quote_single_escaped="'\\''"
+value_background_color="color"
+value_background_image="image"
+file_background_last="${directory_state}/background-image"
 name_locker="i3lock"
 name_locker_secure="xsecurelock"
 name_program_python="python3"
@@ -127,6 +136,23 @@ name_script_screensaver="i3-screensaver"
 mode_cryptograph_saver="saver"
 mode_cryptograph_authentication="auth"
 mode_cryptograph_check="check"
+# the black lock: a blank saver, the password window marks each typed character with a hexagon (2026-12-28)
+mode_cryptograph_black="black"
+mode_cryptograph_hexagons="hexagons"
+
+# a font pattern asking for a character, a symbol the theme font lacks comes from a font that has it
+
+format_font_charset="%s:charset=%x"
+format_font_charset_pair="%s:charset=%x %x"
+
+# lock screen options are settings named lock_<screen>_<option>, shown under the lock screen like application options under the screensaver application (2026-12-28)
+
+prefix_setting_lock="lock_"
+
+# the lock setting, shared by the lock, the settings and the bar: off leaves an idle screen unlocked and counts no lock (2026-12-28)
+
+name_setting_lock="lock"
+value_lock_off="off"
 
 # the saver writes the command of the password window, the authentication module starts it at the first key without the screensaver script while it is newer than the module (2026-12-28)
 
@@ -137,7 +163,8 @@ path_authentication_cryptograph="${directory_runtime}/i3-screensaver-cryptograph
 extension_partial=".partial"
 name_script_session="i3-session"
 name_setting_bar_position="bar_position"
-name_setting_duration_unlock="unlock_symbol_duration_milliseconds"
+name_setting_duration_unlock="unlock_duration_milliseconds"
+duration_unlock_default_milliseconds=500
 option_backgrounds_restore="--restore"
 option_menu="menu"
 option_notifications_restart="--restart"

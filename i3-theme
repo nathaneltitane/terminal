@@ -36,11 +36,11 @@ size_image_solid="1x1"
 directory_image_solid="${directory_runtime}"
 prefix_image_solid="i3-background-"
 extension_image_solid=".png"
-# the solid fill one tone darker than the window background, or than the highlight with background_scheme on, the step of the dark highlight variants
+# the solid fill one tone darker than the window background, or than the highlight with the background colour on highlight, the step of the dark highlight variants
 percent_tone_darker=28
-name_setting_background_scheme="background_scheme"
-value_background_scheme_on="on"
-background_scheme_default="off"
+name_setting_background_color="background_color"
+value_background_color_highlight="highlight"
+background_color_default="solid"
 
 # window borders in the scheme border colour, off draws them in the window background
 
@@ -90,7 +90,19 @@ from fontTools.ttLib import TTFont
 
 base_hexadecimal = 16
 separator_range = "-"
-code_range_start, code_range_end = (int(text_bound, base_hexadecimal) for text_bound in sys.argv[2].split(separator_range))
+
+# the characters and range have defaults, a missing or malformed argument checks the box drawing range with the width probe (2026-12-28)
+
+characters_width_default = "iMW0 aZ."
+range_default = "2500-259F"
+index_argument_characters = 1
+index_argument_range = 2
+characters_width = sys.argv[index_argument_characters] if len(sys.argv) > index_argument_characters and sys.argv[index_argument_characters] else characters_width_default
+
+try:
+	code_range_start, code_range_end = (int(text_bound, base_hexadecimal) for text_bound in (sys.argv[index_argument_range] if len(sys.argv) > index_argument_range else range_default).split(separator_range))
+except ValueError:
+	code_range_start, code_range_end = (int(text_bound, base_hexadecimal) for text_bound in range_default.split(separator_range))
 
 for line in sys.stdin:
 	name_family, path_font = line.rstrip("\n").split("\t", 1)
@@ -101,7 +113,7 @@ for line in sys.stdin:
 		metrics = font["hmtx"]
 		widths = set()
 
-		for character in sys.argv[1]:
+		for character in characters_width:
 			widths.add(metrics[map_characters[ord(character)]][0] if ord(character) in map_characters else 0)
 
 		if len(widths) == 1 and 0 not in widths:
@@ -309,6 +321,10 @@ declare -gA colors_highlight=(
 color_marker_typing="${colors_highlight[teal-dark]}"
 color_marker_success="${colors_highlight[green]}"
 
+# the black lock fills the screen in black whatever the scheme (2026-12-28)
+
+color_lock_black="#000000"
+
 pattern_color_code='^#[0-9A-Fa-f]{6}$'
 file_color_highlight="${directory_state}/color-highlight"
 
@@ -319,14 +335,31 @@ weight_luminance_green=7152
 weight_luminance_blue=722
 divisor_luminance_offset=20
 
-# colour menus through rofi, dmenu draws a row in one colour, the rofi theme copies the dmenu look and size
+# every menu through rofi in the look of the colour menu, rows of its height, the launcher a bar along the bottom (2026-12-28)
 
 name_menu_colors="rofi"
-file_theme_menu_colors="${directory_runtime}/i3-menu-colors.rasi"
+# each theme file named by its content, a changed look changes the menu arguments, the launcher early menu compares them
+prefix_theme_menu="${directory_runtime}/i3-menu-"
+extension_theme_menu=".rasi"
+command_checksum="md5sum"
 format_output_menu_colors="i s"
+format_output_menu="s"
+option_menu_bottom_dmenu="-b"
+option_menu_grab_dmenu="-f"
+location_menu_top="north"
+location_menu_bottom="south"
+orientation_menu_list="vertical"
+orientation_menu_bar="horizontal"
 monitor_menu_colors=-4
 width_padding_menu_cells=1
+padding_prompt_pixels=1
+format_margin_menu="listview { margin: 0 0 0 %sch; }"
+format_width_entry_menu="width: %sch; expand: false;"
+count_sides_padding=2
 height_menu_row_extra_pixels=2
+# the launcher bar: one row of entries beside an entry field this wide, a list leaves the entry its natural width
+lines_menu_bar=1
+width_entry_menu_bar_cells=30
 resolution_font_fallback=96
 pattern_resolution_font='^Xft\.dpi:[[:space:]]*([0-9]+)'
 name_font_match="fc-match"
@@ -423,9 +456,9 @@ percentage_menu_height=50
 
 percentage_menu_height_full=100
 
-# dmenu row height in pixels for the theme font size, measure again when size_font changes
+# menu row height in pixels for the theme font size, a rofi row of the colour menu, measure again when size_font changes (2026-12-28)
 
-height_menu_row_pixels=22
+height_menu_row_pixels=17
 increment_menu_lines=5
 lines_menu_fallback=15
 
@@ -456,7 +489,17 @@ bars_signal_none="${frame_gauge_open}${cell_gauge_empty}${cell_gauge_empty}${cel
 
 symbol_hexagon_empty="⬡"
 symbol_hexagon_full="⬢"
-symbol_hexagon_flat="⬣"
+symbol_benzene_circle="⏣"
+symbol_benzene_open="⌬"
+
+# the lock glyphs: benzene rings and hexagons, one list for every lock symbol setting (2026-12-28)
+
+list_symbols_lock=(
+	"${symbol_benzene_circle}"
+	"${symbol_benzene_open}"
+	"${symbol_hexagon_empty}"
+	"${symbol_hexagon_full}"
+)
 
 # colour sample in the colour menus, a block the theme fonts cover
 
@@ -1466,15 +1509,15 @@ colors_resources_load () {
 background_fill_color_find () {
 
 	# use to print the solid fill colour, one tone darker than the window background of the active scheme
-	# with background_scheme on the fill follows the highlight instead, every other place takes the highlight either way
+	# with the background colour on highlight the fill follows the highlight instead, every other place takes the highlight either way
 
-	local state_background_scheme
+	local value_background_color
 	local color_base
 
-	state_background_scheme="$(setting_saved_value_read "${name_setting_background_scheme}" "${background_scheme_default}")"
+	value_background_color="$(setting_saved_value_read "${name_setting_background_color}" "${background_color_default}")"
 	color_base="${color_background}"
 
-	if [ "${state_background_scheme}" = "${value_background_scheme_on}" ]
+	if [ "${value_background_color}" = "${value_background_color_highlight}" ]
 	then
 		color_base="${color_selected_background}"
 	fi
@@ -1562,33 +1605,137 @@ options_title_set () {
 
 }
 
+menu_theme_write () {
+
+	# use to set path_theme_menu to a rofi theme of the menu look, written once under a name from its content
+	# the location in the first argument, its rows in the orientation in the second, the row padding in pixels in the third
+	# the bar shows the rows beside the prompt and an entry field of fixed width, each row padded like the prompt, the list shows them under the entry
+
+	local location_menu="${1:-${location_menu_top}}"
+	local orientation_menu="${2:-${orientation_menu_list}}"
+	local padding_row_pixels="${3:-0}"
+	local text_theme
+	local checksum_theme
+	local orientation_main="${orientation_menu_list}"
+	local padding_element_cells=0
+	local text_width_entry=""
+
+	if [ "${orientation_menu}" = "${orientation_menu_bar}" ]
+	then
+		orientation_main="${orientation_menu_bar}"
+		padding_element_cells="${width_padding_menu_cells}"
+		printf -v text_width_entry "${format_width_entry_menu}" "${width_entry_menu_bar_cells}"
+	fi
+
+	text_theme="$(cat <<- THEME
+		* {
+			background-color: ${color_background};
+			text-color: ${color_foreground};
+			border: 0;
+			margin: 0;
+			padding: 0;
+			spacing: 0;
+			font: "${description_font}";
+		}
+		window { location: ${location_menu}; anchor: ${location_menu}; width: 100%; }
+		mainbox { orientation: ${orientation_main}; children: [ inputbar, listview ]; }
+		inputbar { children: [ prompt, entry ]; expand: false; }
+		prompt { background-color: ${color_selected_background}; text-color: ${color_selected_foreground}; padding: ${padding_prompt_pixels}px ${width_padding_menu_cells}ch; }
+		entry { padding: ${padding_prompt_pixels}px ${width_padding_menu_cells}ch; placeholder: ""; cursor-width: 2px; ${text_width_entry} }
+		listview { layout: ${orientation_menu}; scrollbar: false; fixed-height: false; dynamic: true; }
+		element { children: [ element-text ]; padding: ${padding_row_pixels}px ${padding_element_cells}ch; }
+		element normal.normal, element alternate.normal, element normal.active, element alternate.active, element normal.urgent, element alternate.urgent { background-color: ${color_background}; text-color: ${color_foreground}; }
+		element selected.normal, element selected.active, element selected.urgent { background-color: ${color_selected_background}; text-color: ${color_selected_foreground}; }
+		element-text { background-color: inherit; text-color: inherit; highlight: none; }
+	THEME
+	)"
+
+	checksum_theme="$("${command_checksum}" <<< "${text_theme}")"
+	path_theme_menu="${prefix_theme_menu}${checksum_theme%% *}${extension_theme_menu}"
+
+	# written beside its name and moved over it, a menu starting at the same time reads it whole
+
+	if [ ! -s "${path_theme_menu}" ]
+	then
+		printf "${format_line}" "${text_theme}" > "${path_theme_menu}.${BASHPID}" &&
+			mv -f "${path_theme_menu}.${BASHPID}" "${path_theme_menu}"
+	fi
+
+}
+
 menu_arguments_build () {
 
-	# use to set list_arguments_menu to the dmenu arguments of menu_show, the given arguments follow the appearance
+	# use to set list_arguments_menu to the rofi arguments of menu_show and write its theme, the given dmenu flags still read: -b the bar along the bottom, -f the keyboard taken at once, rofi takes it always
+
+	local path_theme_menu
+	local location_menu="${location_menu_top}"
+	local orientation_menu="${orientation_menu_list}"
+	local count_lines="${lines}"
+	local item_argument
+	local -a list_arguments_other=()
+
+	# the bottom and grab flags of dmenu read as such, any other argument goes to rofi after the appearance
+
+	for item_argument in "${@}"
+	do
+		if [ "${item_argument}" = "${option_menu_bottom_dmenu}" ]
+		then
+			location_menu="${location_menu_bottom}"
+
+		elif [ "${item_argument}" != "${option_menu_grab_dmenu}" ]
+		then
+			list_arguments_other+=( "${item_argument}" )
+		fi
+	done
+
+	# no rows asked is the dmenu bar: the rows side by side after the prompt
+
+	if [[ ! "${count_lines}" =~ ${pattern_number_whole} ]] || (( ! count_lines ))
+	then
+		orientation_menu="${orientation_menu_bar}"
+		count_lines="${lines_menu_bar}"
+	fi
+
+	menu_theme_write "${location_menu}" "${orientation_menu}" 0
 
 	list_arguments_menu=(
+		-dmenu
 		-i
-		-l "${lines}"
+		-l "${count_lines}"
 		-p "${prompt}"
-		-fn "${font}"
-		-nb "${color_background}"
-		-nf "${color_foreground}"
-		-sb "${color_selected_background}"
-		-sf "${color_selected_foreground}"
-		"${@}"
+		-m "${monitor_menu_colors}"
+		-format "${format_output_menu}"
+		-theme "${path_theme_menu}"
 	)
+
+	# the list starts under the entry, past the prompt of this menu, the theme file is the same for every prompt
+
+	if [ "${orientation_menu}" = "${orientation_menu_list}" ]
+	then
+		list_arguments_menu+=( -theme-str "$(menu_margin_format)" )
+	fi
+
+	list_arguments_menu+=( "${list_arguments_other[@]}" )
+
+}
+
+menu_margin_format () {
+
+	# use to print the rofi theme text that starts the list under the entry, past the prompt
+
+	printf "${format_margin_menu}" $(( ${#prompt} + count_sides_padding * width_padding_menu_cells ))
 
 }
 
 menu_show () {
 
-	# use to show a menu from standard input
+	# use to show a menu from standard input, the picked row or the typed text on the output
 
 	local -a list_arguments_menu
 
 	menu_arguments_build "${@}"
 
-	dmenu "${list_arguments_menu[@]}"
+	"${name_menu_colors}" "${list_arguments_menu[@]}"
 
 }
 
@@ -1812,7 +1959,6 @@ menu_colors_show () {
 
 	local height_font_pixels
 	local factor_height_row="1"
-	local width_prompt_cells=$(( ${#prompt} + 2 * width_padding_menu_cells ))
 	local line_row
 
 	# the rows wait on standard input, the measure reads nothing from it
@@ -1824,27 +1970,9 @@ menu_colors_show () {
 		printf -v factor_height_row '%d.%03d' $(( (height_font_pixels + height_menu_row_extra_pixels) / height_font_pixels )) $(( (height_font_pixels + height_menu_row_extra_pixels) % height_font_pixels * 1000 / height_font_pixels ))
 	fi
 
-	cat > "${file_theme_menu_colors}" <<- THEME
-		* {
-			background-color: ${color_background};
-			text-color: ${color_foreground};
-			border: 0;
-			margin: 0;
-			padding: 0;
-			spacing: 0;
-			font: "${description_font}";
-		}
-		window { location: north; anchor: north; width: 100%; }
-		mainbox { children: [ inputbar, listview ]; }
-		inputbar { children: [ prompt, entry ]; }
-		prompt { background-color: ${color_selected_background}; text-color: ${color_selected_foreground}; padding: 1px ${width_padding_menu_cells}ch; }
-		entry { padding: 1px ${width_padding_menu_cells}ch; placeholder: ""; cursor-width: 2px; }
-		listview { scrollbar: false; fixed-height: false; dynamic: true; margin: 0 0 0 ${width_prompt_cells}ch; }
-		element { children: [ element-text ]; }
-		element normal.normal, element alternate.normal, element normal.active, element alternate.active, element normal.urgent, element alternate.urgent { background-color: ${color_background}; text-color: ${color_foreground}; }
-		element selected.normal, element selected.active, element selected.urgent { background-color: ${color_selected_background}; text-color: ${color_selected_foreground}; }
-		element-text { background-color: inherit; text-color: inherit; highlight: none; }
-	THEME
+	local path_theme_menu
+
+	menu_theme_write "${location_menu_top}" "${orientation_menu_list}" 0
 
 	while IFS= read -r line_row
 	do
@@ -1857,7 +1985,8 @@ menu_colors_show () {
 		-p "${prompt}"							\
 		-m "${monitor_menu_colors}"				\
 		-format "${format_output_menu_colors}"	\
-		-theme "${file_theme_menu_colors}"
+		-theme "${path_theme_menu}"				\
+		-theme-str "$(menu_margin_format)"
 
 }
 

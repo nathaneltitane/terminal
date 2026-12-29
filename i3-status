@@ -1861,6 +1861,8 @@ idle_timers_read () {
 	local milliseconds_until
 	local milliseconds_idle
 	local line_query
+	local name_timers
+	local -a list_timers_idle_arrays=( milliseconds_timer seconds_delay_timer )
 	local seconds_timeout=0
 	local seconds_cycle=0
 	local seconds_standby=0
@@ -1926,6 +1928,14 @@ idle_timers_read () {
 	   [[ "${milliseconds_idle}" =~ ${pattern_number_signed} ]]
 	then
 		milliseconds_timer[standby]=$(( seconds_standby * milliseconds_per_second - milliseconds_idle ))
+	fi
+
+	if [ "${settings_current[${name_setting_lock}]}" = "${value_lock_off}" ]
+	then
+		for name_timers in "${list_timers_idle_arrays[@]}"
+		do
+			unset -v "${name_timers}[${name_setting_lock}]"
+		done
 	fi
 
 }

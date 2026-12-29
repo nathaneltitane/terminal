@@ -66,7 +66,8 @@ done
 
 # early menu
 
-# dmenu takes the keyboard before the theme loads, with the menu arguments the last launch of the same type saved
+# the menu takes the keyboard before the theme loads, with the menu arguments the last launch of the same type saved
+# rofi since 2026-12-28, arguments saved for dmenu before that start no early menu
 # the list reaches it through a channel, a changed appearance replaces it with the menu of the current one
 # the runtime folder and user are its own, read before the theme and its library load
 
@@ -79,6 +80,8 @@ mode_channel="600"
 type_applications="applications"
 type_commands="commands"
 type_menu_early=""
+name_menu_early="rofi"
+argument_menu_early="-dmenu"
 
 if [ "${option}" = "${type_applications}" ] || [ "${option}" = "${type_commands}" ]
 then
@@ -95,7 +98,15 @@ id_menu_early=""
 if [ -n "${type_menu_early}" ] && [ -f "${path_arguments_kept}" ]
 then
 	mapfile -d '' -t list_arguments_early < "${path_arguments_kept}"
+fi
 
+if [ "${list_arguments_early[0]}" != "${argument_menu_early}" ]
+then
+	list_arguments_early=()
+fi
+
+if (( ${#list_arguments_early[@]} ))
+then
 	for path_channel in "${path_channel_menu}" "${path_channel_pick}"
 	do
 		if [ ! -p "${path_channel}" ]
@@ -107,7 +118,7 @@ then
 	# each channel opens in its own process, the menu starts without waiting for the list or the reader
 
 	(
-		cat "${path_channel_menu}" | dmenu "${list_arguments_early[@]}" | cat > "${path_channel_pick}"
+		cat "${path_channel_menu}" | "${name_menu_early}" "${list_arguments_early[@]}" | cat > "${path_channel_pick}"
 	) &
 
 	id_menu_early=$!
@@ -167,7 +178,7 @@ script_selection_send='{ [ -z "${1}" ] || printf "%s\n" "${1}"; } > "${2}"'
 
 script_channel_release=': > "${1}"'
 
-# dmenu takes the keyboard before it reads the list, keys typed while the list builds wait for it
+# the menu takes the keyboard before it reads the list, keys typed while the list builds wait for it, rofi always does, dmenu read it as a flag
 
 option_menu_grab="-f"
 
