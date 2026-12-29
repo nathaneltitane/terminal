@@ -73,7 +73,7 @@ declare -A labels_option=(
 # lock screens drawn by the cryptograph program, each with the cryptograph options it uses, settings lock_<screen>_<option> of their own
 
 declare -A options_lock_screen=(
-	[cryptograph]="characters characters_per_second font font_size color"
+	[cryptograph]="characters characters_per_second font font_size"
 	[black]="symbol_entered symbol_validated font_size"
 )
 
@@ -86,6 +86,15 @@ declare -A labels_option_lock=(
 
 name_screen_lock_cryptograph="cryptograph"
 name_screen_lock_black="black"
+
+# the colours of the lock screen, from the lock colour settings, empty outside the lock where the cryptograph keeps its own
+
+color_lock_fill=""
+color_lock_text=""
+color_lock_typing=""
+color_lock_entered=""
+color_lock_accepted=""
+color_lock_refused=""
 
 declare -A formats_option=(
 	[studworx_turn_seconds]=$'--turntable-turn-time\t%s'
@@ -2240,8 +2249,8 @@ screensaver_cryptograph_command () {
 		return 1
 	fi
 
-	color_text="${colors_text_cryptograph[${parameters_cryptograph[${parameter_color}]}]:-${color_foreground}}"
-	color_fill="$(background_fill_color_find)"
+	color_text="${color_lock_text:-${colors_text_cryptograph[${parameters_cryptograph[${parameter_color}]}]:-${color_foreground}}}"
+	color_fill="${color_lock_fill:-$(background_fill_color_find)}"
 
 	# the key characters first, then each other character of the begin and end lines once
 
@@ -2257,14 +2266,17 @@ screensaver_cryptograph_command () {
 		fi
 	done
 
-	# the hexagon row: a hollow hexagon in the scheme text colour per typed character, solid ones once entered, on black
+	# the symbol row: an entered symbol in the typing colour per typed character, all of them in the entered colour once entered, on the black lock fill
+	# the cryptograph lights its typed keys in the typing colour instead
+
+	color_highlight_cells="${color_lock_typing:-${color_foreground}}"
 
 	if [ "${mode_cryptograph}" = "${mode_cryptograph_hexagons}" ]
 	then
 		characters_cells="${symbol_entered}${symbol_validated}"
 		text_characters="${symbol_entered}"
-		color_text="${color_foreground}"
-		color_fill="${color_lock_black}"
+		color_text="${color_lock_typing:-${color_foreground}}"
+		color_highlight_cells="${color_lock_entered:-${color_text}}"
 	fi
 
 	IFS="${separator_field}" read -r path_cells width_cell height_cell < <(cryptograph_cells_create "${file_font}" "${characters_cells}" "${parameters_cryptograph[${parameter_size}]}" "${color_text}" "${color_fill}")
@@ -2274,16 +2286,14 @@ screensaver_cryptograph_command () {
 		return 1
 	fi
 
-	# the password window lights typed cells in the typing marker colour of the theme, a wrong password in the urgent colour and an accepted one in the success marker colour
+	# the password window strips: the lit cells, a wrong password in the refused colour and an accepted one in the accepted colour
 
 	if [ "${mode_cryptograph}" = "${mode_cryptograph_authentication}" ] ||
 	   [ "${mode_cryptograph}" = "${mode_cryptograph_hexagons}" ]
 	then
-		color_highlight_cells="${color_marker_typing}"
-
 		IFS="${separator_field}" read -r path_cells_highlight _ < <(cryptograph_cells_create "${file_font}" "${characters_cells}" "${parameters_cryptograph[${parameter_size}]}" "${color_highlight_cells}" "${color_fill}")
-		IFS="${separator_field}" read -r path_cells_warning _ < <(cryptograph_cells_create "${file_font}" "${characters_cells}" "${parameters_cryptograph[${parameter_size}]}" "${color_urgent}" "${color_fill}")
-		IFS="${separator_field}" read -r path_cells_success _ < <(cryptograph_cells_create "${file_font}" "${characters_cells}" "${parameters_cryptograph[${parameter_size}]}" "${color_marker_success}" "${color_fill}")
+		IFS="${separator_field}" read -r path_cells_warning _ < <(cryptograph_cells_create "${file_font}" "${characters_cells}" "${parameters_cryptograph[${parameter_size}]}" "${color_lock_refused:-${color_urgent}}" "${color_fill}")
+		IFS="${separator_field}" read -r path_cells_success _ < <(cryptograph_cells_create "${file_font}" "${characters_cells}" "${parameters_cryptograph[${parameter_size}]}" "${color_lock_accepted:-${color_foreground}}" "${color_fill}")
 
 		if [ ! -s "${path_cells_highlight}" ] ||
 		   [ ! -s "${path_cells_warning}" ] ||
@@ -2486,6 +2496,15 @@ then
 	then
 		name_screen_lock="${name_screen_lock_black}"
 	fi
+
+	# its colours from the lock colour settings, a state colour shared under LOCK while the screen's own is shared
+
+	color_lock_fill="$(lock_color_find "${name_screen_lock}" "${kind_color_lock_fill}")"
+	color_lock_text="$(lock_color_find "${name_screen_lock}" "${kind_color_lock_text}")"
+	color_lock_typing="$(lock_color_find "${name_screen_lock}" "${state_color_lock_typing}")"
+	color_lock_entered="$(lock_color_find "${name_screen_lock}" "${state_color_lock_entered}")"
+	color_lock_accepted="$(lock_color_find "${name_screen_lock}" "${state_color_lock_accepted}")"
+	color_lock_refused="$(lock_color_find "${name_screen_lock}" "${state_color_lock_refused}")"
 
 	list_parameters_options=()
 	read -r -a list_options_selected <<< "${options_lock_screen[${name_screen_lock}]}"

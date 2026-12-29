@@ -98,6 +98,7 @@ color_fill_lock="$(background_fill_color_find)"
 color_lock="${color_fill_lock#\#}"
 symbol_lock="${symbol_benzene_circle}"
 color_symbol_lock="${color_foreground}"
+color_symbol_unlock="${color_foreground}"
 color_image_lock="${color_fill_lock}"
 percentage_symbol_lock=25
 name_setting_symbol="lock_symbol"
@@ -110,7 +111,6 @@ size_canvas_symbol=2000
 
 symbol_unlock="${symbol_benzene_open}"
 duration_unlock_milliseconds="${duration_unlock_default_milliseconds}"
-name_setting_symbol_unlock="unlock_symbol"
 
 # lock screen: the cryptograph through xsecurelock, a settled key lighting a cell for every typed character, or the symbol through i3lock
 # the symbol whenever xsecurelock or the cryptograph programs are missing (2026-12-26)
@@ -497,6 +497,7 @@ lock_image_create () {
 	local path_image_temporary
 
 	local symbol_image="${1}"
+	local color_symbol_image="${2:-${color_symbol_lock}}"
 
 	local -a list_composites
 
@@ -569,7 +570,7 @@ lock_image_create () {
 			"("
 				-size "${size_canvas_symbol}x${size_canvas_symbol}"
 				xc:none
-				-fill "${color_symbol_lock}"
+				-fill "${color_symbol_image}"
 				-font "${file_font}"
 				-pointsize "${size_render_symbol}"
 				-gravity center
@@ -618,7 +619,7 @@ lock_image_create () {
 
 lock_settings_read () {
 
-	# use to take the symbols, the lock symbol size and the unlock duration from i3-settings, the values above without them
+	# use to take the symbols, the lock symbol size, the unlock duration and the symbol lock colours from i3-settings, the values above without them
 
 	settings_current_read
 
@@ -628,6 +629,14 @@ lock_settings_read () {
 	screen_lock="${settings_current[${name_setting_screen}]:-${screen_lock}}"
 	duration_unlock_milliseconds="${settings_current[${name_setting_duration_unlock}]:-${duration_unlock_milliseconds}}"
 	switch_lock="${settings_current[${name_setting_lock}]:-${switch_lock}}"
+
+	# the symbol lock colours: its fill, the lock symbol, and the unlock symbol in the accepted colour, shared under LOCK while its own is shared
+
+	color_fill_lock="$(lock_color_find "${value_screen_symbol}" "${kind_color_lock_fill}")"
+	color_lock="${color_fill_lock#\#}"
+	color_image_lock="${color_fill_lock}"
+	color_symbol_lock="$(lock_color_find "${value_screen_symbol}" "${kind_color_lock_symbol}")"
+	color_symbol_unlock="$(lock_color_find "${value_screen_symbol}" "${state_color_lock_accepted}")"
 
 }
 
@@ -1013,7 +1022,7 @@ unlock_window_open () {
 
 	if [ "${symbol_unlock}" = "${value_symbol_none}" ] ||
 	   ! command -v "${name_program_python}" > "${sink}" ||
-	   ! path_image="$(lock_image_create "${symbol_unlock}")"
+	   ! path_image="$(lock_image_create "${symbol_unlock}" "${color_symbol_unlock}")"
 	then
 		return
 	fi

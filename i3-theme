@@ -33,6 +33,7 @@ list_arguments_background_solid=(
 )
 command_image_solid="convert"
 size_image_solid="1x1"
+prefix_canvas_solid="xc:"
 directory_image_solid="${directory_runtime}"
 prefix_image_solid="i3-background-"
 extension_image_solid=".png"
@@ -316,14 +317,65 @@ declare -gA colors_highlight=(
 	[grey-dark]="#4B4D50"
 )
 
-# the cryptograph lock marks the typed characters in the dark teal of the highlight colours, plain to see on any scheme, and an accepted password in their green (2026-12-28)
+# lock colours: every lock colour setting offers the scheme text, the highlight, the background fill, black, white and the named highlight colours, a typed #rrggbb code stands for itself
+# the four states are shared under LOCK, each lock screen follows them while its own holds the shared value, its fill and text or symbol colours are its own (2026-12-29)
 
-color_marker_typing="${colors_highlight[teal-dark]}"
-color_marker_success="${colors_highlight[green]}"
+value_color_lock_shared="shared"
+value_color_lock_scheme="scheme"
+value_color_lock_highlight="highlight"
+value_color_lock_background="background"
+value_color_lock_black="black"
+value_color_lock_white="white"
 
-# the black lock fills the screen in black whatever the scheme (2026-12-28)
+list_colors_lock=(
+	"${value_color_lock_scheme}"
+	"${value_color_lock_highlight}"
+	"${value_color_lock_background}"
+	"${value_color_lock_black}"
+	"${value_color_lock_white}"
+	"${list_color_highlights[@]:1}"
+)
 
-color_lock_black="#000000"
+prefix_setting_color_lock="lock_color_"
+format_setting_color_lock_screen="lock_%s_color_%s"
+
+state_color_lock_typing="typing"
+state_color_lock_entered="entered"
+state_color_lock_accepted="accepted"
+state_color_lock_refused="refused"
+kind_color_lock_fill="fill"
+kind_color_lock_text="text"
+kind_color_lock_symbol="symbol"
+
+list_states_color_lock=(
+	"${state_color_lock_typing}"
+	"${state_color_lock_entered}"
+	"${state_color_lock_accepted}"
+	"${state_color_lock_refused}"
+)
+
+declare -gA defaults_color_lock=(
+	[typing]="${value_color_lock_scheme}"
+	[entered]="teal-dark"
+	[accepted]="green"
+	[refused]="red"
+)
+
+# the colours of each lock screen in menu order, its own first, then the states it shows
+
+declare -gA colors_lock_screen=(
+	[black]="fill typing entered accepted refused"
+	[cryptograph]="fill text typing accepted refused"
+	[symbol]="fill symbol accepted"
+)
+
+declare -gA defaults_color_lock_screen=(
+	[black_fill]="${value_color_lock_black}"
+	[cryptograph_fill]="${value_color_lock_background}"
+	[cryptograph_text]="${value_color_lock_scheme}"
+	[symbol_fill]="${value_color_lock_background}"
+	[symbol_symbol]="${value_color_lock_scheme}"
+)
 
 pattern_color_code='^#[0-9A-Fa-f]{6}$'
 file_color_highlight="${directory_state}/color-highlight"
@@ -1526,6 +1578,71 @@ background_fill_color_find () {
 
 }
 
+lock_color_code_find () {
+
+	# use to print the #RRGGBB code of a lock colour value, the scheme text for an unknown one
+
+	local value_color="${1}"
+
+	if [[ "${value_color}" =~ ${pattern_color_code} ]]
+	then
+		printf "${format_plain}" "${value_color^^}"
+
+	elif [ "${value_color}" = "${value_color_lock_highlight}" ]
+	then
+		printf "${format_plain}" "${color_selected_background}"
+
+	elif [ "${value_color}" = "${value_color_lock_background}" ]
+	then
+		background_fill_color_find
+
+	elif [ "${value_color}" = "${value_color_lock_black}" ]
+	then
+		printf "${format_plain}" "${color_black}"
+
+	elif [ "${value_color}" = "${value_color_lock_white}" ]
+	then
+		printf "${format_plain}" "${color_white}"
+
+	elif [ -n "${colors_highlight[${value_color}]}" ]
+	then
+		printf "${format_plain}" "${colors_highlight[${value_color}]}"
+	else
+		printf "${format_plain}" "${color_foreground}"
+	fi
+
+}
+
+lock_color_value_find () {
+
+	# use to print the value of a lock screen colour from the caller's settings_current, the shared state value while it is shared or unset, the default without either
+
+	local name_screen="${1}"
+	local name_color="${2}"
+	local name_setting
+	local value_color
+
+	printf -v name_setting "${format_setting_color_lock_screen}" "${name_screen}" "${name_color}"
+
+	value_color="${settings_current[${name_setting}]:-${defaults_color_lock_screen[${name_screen}_${name_color}]:-${value_color_lock_shared}}}"
+
+	if [ "${value_color}" = "${value_color_lock_shared}" ]
+	then
+		value_color="${settings_current[${prefix_setting_color_lock}${name_color}]:-${defaults_color_lock[${name_color}]}}"
+	fi
+
+	printf "${format_plain}" "${value_color}"
+
+}
+
+lock_color_find () {
+
+	# use to print the #RRGGBB code of a lock screen colour, its own, shared or default value
+
+	lock_color_code_find "$(lock_color_value_find "${1}" "${2}")"
+
+}
+
 background_draw () {
 
 	# use to show the last picked background image, or without one the solid fill of background_fill_color_find
@@ -1546,7 +1663,7 @@ background_draw () {
 
 	if [ ! -s "${path_image_solid}" ]
 	then
-		"${command_image_solid}" -size "${size_image_solid}" "xc:${color_fill}" "${path_image_solid}" || return 1
+		"${command_image_solid}" -size "${size_image_solid}" "${prefix_canvas_solid}${color_fill}" "${path_image_solid}" || return 1
 	fi
 
 	"${command_background}" "${list_arguments_background_solid[@]}" "${path_image_solid}"

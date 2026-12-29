@@ -188,6 +188,7 @@ declare -A groups_setting=(
 
 declare -A parents_group=(
 	["outer gaps"]="gaps"
+	["shared colors"]="lock"
 	[tiled]="borders"
 	[floating]="borders"
 )
@@ -835,6 +836,18 @@ name_setting_screen_lock="lock_screen"
 separator_option_fields=$'\t'
 format_option_fields='%s'
 
+# lock colour settings, the shared ones in a group of their own under the lock
+
+group_colors_lock_shared="shared colors"
+word_color_setting="color"
+separator_label_color=" "
+pattern_color_setting='^#[0-9a-f]{6}$'
+name_finder_color_lock="lock_color_code_find"
+name_finder_title_color="color_highlight_title_find"
+format_finder_color_lock_state="lock_color_%s_code_find"
+name_script_lock="i3-lock"
+list_screens_color_lock=( black cryptograph symbol )
+
 screensaver_settings_add () {
 
 	# use to add a setting for every option the screensaver script lists, right after the application setting, its first choice the default
@@ -911,6 +924,145 @@ screensaver_settings_add () {
 	list_settings=( "${list_settings_ordered[@]}" )
 
 }
+
+lock_color_code_shared_find () {
+
+	# use to print the code of a lock screen state colour, the shared state colour for the shared value
+
+	local name_state="${1}"
+	local value_color="${2}"
+
+	if [ "${value_color}" = "${value_color_lock_shared}" ]
+	then
+		value_color="${values_setting[${prefix_setting_color_lock}${name_state}]:-${defaults_color_lock[${name_state}]}}"
+	fi
+
+	lock_color_code_find "${value_color}"
+
+}
+
+# the colour finder of each state, the colour menu hands a finder the value alone
+
+lock_color_typing_code_find () {
+
+	lock_color_code_shared_find "${state_color_lock_typing}" "${1}"
+
+}
+
+lock_color_entered_code_find () {
+
+	lock_color_code_shared_find "${state_color_lock_entered}" "${1}"
+
+}
+
+lock_color_accepted_code_find () {
+
+	lock_color_code_shared_find "${state_color_lock_accepted}" "${1}"
+
+}
+
+lock_color_refused_code_find () {
+
+	lock_color_code_shared_find "${state_color_lock_refused}" "${1}"
+
+}
+
+lock_color_setting_register () {
+
+	# use to fill the registry of one lock colour setting: its name, label, choices, default and finder, a lock screen one under its screen
+
+	local name_setting="${1}"
+	local name_color="${2}"
+	local text_choices="${3}"
+	local value_default="${4}"
+	local name_finder="${5}"
+	local name_screen="${6}"
+
+	groups_setting[${name_setting}]="${groups_setting[${name_setting_screen_lock}]}"
+	labels_setting[${name_setting}]="${name_color}${separator_label_color}${word_color_setting}"
+	choices_setting[${name_setting}]="${text_choices}"
+	patterns_setting[${name_setting}]="${pattern_color_setting}"
+	defaults_setting[${name_setting}]="${value_default}"
+	scripts_setting[${name_setting}]="${name_script_lock}"
+	finders_color_setting[${name_setting}]="${name_finder}"
+	finders_name_setting[${name_setting}]="${name_finder_title_color}"
+
+	if [ -n "${name_screen}" ]
+	then
+		parents_setting[${name_setting}]="${name_setting_screen_lock}"
+		values_parent_setting[${name_setting}]="${name_screen}"
+	else
+		groups_setting[${name_setting}]="${group_colors_lock_shared}"
+	fi
+
+}
+
+lock_color_settings_add () {
+
+	# use to add the lock colour settings: the colours of each lock screen after its symbol settings, the shared state colours last in their own group
+
+	local item_setting
+	local name_state
+	local name_screen
+	local name_color
+	local name_setting
+	local name_finder
+	local text_choices
+	local text_choices_screen
+	local list_colors_screen=()
+	local list_settings_shared=()
+	local list_settings_screens=()
+	local list_settings_ordered=()
+
+	text_choices="$(IFS="${separator_choices}"; printf "${format_option_fields}" "${list_colors_lock[*]}")"
+	text_choices_screen="${value_color_lock_shared}${separator_choices}${text_choices}"
+
+	for name_state in "${list_states_color_lock[@]}"
+	do
+		name_setting="${prefix_setting_color_lock}${name_state}"
+		list_settings_shared+=( "${name_setting}" )
+
+		lock_color_setting_register "${name_setting}" "${name_state}" "${text_choices}" "${defaults_color_lock[${name_state}]}" "${name_finder_color_lock}"
+	done
+
+	for name_screen in "${list_screens_color_lock[@]}"
+	do
+		read -r -a list_colors_screen <<< "${colors_lock_screen[${name_screen}]}"
+
+		for name_color in "${list_colors_screen[@]}"
+		do
+			printf -v name_setting "${format_setting_color_lock_screen}" "${name_screen}" "${name_color}"
+			list_settings_screens+=( "${name_setting}" )
+
+			if [ -n "${defaults_color_lock[${name_color}]}" ]
+			then
+				printf -v name_finder "${format_finder_color_lock_state}" "${name_color}"
+				lock_color_setting_register "${name_setting}" "${name_color}" "${text_choices_screen}" "${value_color_lock_shared}" "${name_finder}" "${name_screen}"
+			else
+				lock_color_setting_register "${name_setting}" "${name_color}" "${text_choices}" "${defaults_color_lock_screen[${name_screen}_${name_color}]}" "${name_finder_color_lock}" "${name_screen}"
+			fi
+		done
+	done
+
+	for item_setting in "${list_settings[@]}"
+	do
+		list_settings_ordered+=( "${item_setting}" )
+
+		if [ "${item_setting}" = "${name_setting_symbol_unlock}" ]
+		then
+			list_settings_ordered+=( "${list_settings_screens[@]}" )
+
+		elif [ "${item_setting}" = "${name_setting_duration_unlock}" ]
+		then
+			list_settings_ordered+=( "${list_settings_shared[@]}" )
+		fi
+	done
+
+	list_settings=( "${list_settings_ordered[@]}" )
+
+}
+
+lock_color_settings_add
 
 screensaver_settings_add
 

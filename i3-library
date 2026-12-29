@@ -164,6 +164,7 @@ extension_partial=".partial"
 name_script_session="i3-session"
 name_setting_bar_position="bar_position"
 name_setting_duration_unlock="unlock_duration_milliseconds"
+name_setting_symbol_unlock="unlock_symbol"
 duration_unlock_default_milliseconds=500
 option_backgrounds_restore="--restore"
 option_menu="menu"
