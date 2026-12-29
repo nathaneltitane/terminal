@@ -13,7 +13,6 @@ media () {
 	local display_x11="${DISPLAY}"
 	local display_wayland="${WAYLAND_DISPLAY}"
 	local directory_binary="${directory_home}/.local/bin"
-	local directory_origin="${PWD}"
 
 	local type_audio="audio"
 	local type_video="video"
@@ -401,8 +400,6 @@ media () {
 		fi
 	fi
 
-	cd "${directory_output}"
-
 	duration_sleep=$(( RANDOM % count_sleep_range + count_sleep_minimum ))
 
 	# download in the background without job notices, progress ticker until it ends
@@ -420,6 +417,7 @@ media () {
 			--no-overwrites												\
 			--sleep-requests		"${duration_sleep}"					\
 			--yes-playlist												\
+			--paths					"${directory_output}"				\
 			--format				"${format_download}"				\
 			"${list_options_site[@]}"									\
 			"${list_options_type[@]}"									\
@@ -428,7 +426,7 @@ media () {
 
 	# downloaded files in output folder only
 
-	list_files_media="$(find "${PWD}" -maxdepth "${depth_find}" -type "${type_find}" -iname "*.${extension_media}")"
+	list_files_media="$(find "${directory_output}" -maxdepth "${depth_find}" -type "${type_find}" -iname "*.${extension_media}")"
 
 	IFS=$'\n'
 
@@ -446,8 +444,4 @@ media () {
 	done
 
 	unset IFS
-
-	# back to the directory the function was called from
-
-	cd "${directory_origin}"
 }
