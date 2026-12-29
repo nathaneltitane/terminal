@@ -1102,7 +1102,13 @@ if [ "${option_mirror}" = "true" ] && [ "${option_process}" = "true" ]
 then
 	frobulator.inf "Mirroring in the background" "[ ${url_mirror} ]"
 
-	gutenberg_mirror &
+	# background commands ignore ctrl+c without job control - default handling put back
+
+	{
+		trap - INT QUIT
+
+		gutenberg_mirror
+	} &
 
 	# mirror alive check
 
