@@ -14,13 +14,12 @@ then
 	source "${file_theme}"
 fi
 
-depth_search=2
+# the image list holds the selected directory alone, the folder the settings browser was last in, the pictures folder by default, its subfolders left to the browser, two images never share a name in it (2026-12-29)
+
+depth_search=1
 format_pattern_extension="*.%s"
 option_find_or="-o"
 option_find_name="-iname"
-pattern_exclude_cache="*.cache*"
-pattern_exclude_configuration="*.config*"
-pattern_exclude_thumbnails="*thumbnails*"
 prefix_method="--bg-"
 
 prompt="BACKGROUND${separator}IMAGE${separator}"
@@ -104,7 +103,7 @@ do
 			echo
 			echo -e "-l, --list        [L]ist the image, the display method and the last picked image."
 			echo
-			echo -e "-f, --files       List the home image [f]iles."
+			echo -e "-f, --files       List the image [f]iles of the selected directory."
 			echo
 			echo -e "-h, --help        Show [h]elp and usage information."
 			echo
@@ -143,7 +142,7 @@ done
 
 image_list () {
 
-	# use to list home images, the extensions of the background image list in any case
+	# use to list the images of the selected directory without its subfolders, the extensions of the background image list in any case
 
 	local item_extension
 	local pattern_extension
@@ -161,12 +160,9 @@ image_list () {
 		list_names+=( "${option_find_name}" "${pattern_extension}" )
 	done
 
-	find "${directory_home}"							\
+	find "$(directory_background_find)"			\
 		-maxdepth "${depth_search}"						\
 		-type f											\
-		-not -path "${pattern_exclude_cache}"			\
-		-not -path "${pattern_exclude_configuration}"	\
-		-not -path "${pattern_exclude_thumbnails}"		\
 		\(												\
 		"${list_names[@]}"								\
 		\)

@@ -1172,8 +1172,7 @@ option_backgrounds_list="--list"
 option_backgrounds_image="--image"
 option_backgrounds_display="--display"
 option_backgrounds_files="--files"
-text_background_image_none="No image in the home folder for the background."
-file_browse_background="${directory_state}/browse-background"
+text_background_image_none="No image in the selected directory for the background."
 suffix_folder="/"
 prefix_path_root="/"
 name_command_confirmed="true"
@@ -1736,7 +1735,7 @@ background_store_write () {
 
 	# use to set the background image or its display method through its script
 
-	# the image setting or the image choice show the image, the last picked one or else the first home image, the colour choice the solid fill
+	# the image setting or the image choice show the image, the last picked one or else the first image of the selected directory, the colour choice the solid fill
 
 	local image_shown
 
@@ -2195,7 +2194,7 @@ font_style_choices_find () {
 
 background_images_find () {
 
-	# use to print the home images the background script finds, one path per line, then the current image when it was browsed elsewhere
+	# use to print the images of the selected directory the background script finds, one path per line, then the current image when it was browsed elsewhere
 
 	local list_images=()
 	local item_image

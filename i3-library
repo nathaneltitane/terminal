@@ -9,6 +9,10 @@ directory_cache="${XDG_CACHE_HOME:-${directory_home}/.cache}"
 directory_data="${XDG_DATA_HOME:-${directory_home}/.local/share}"
 directory_runtime="${XDG_RUNTIME_DIR:-/tmp}"
 directory_state="${directory_home}/.local/state/i3"
+
+# the folder the background browser was last in, the selected directory of the background image list
+
+file_browse_background="${directory_state}/browse-background"
 directory_session_configuration="${directory_state}/configuration"
 name_user="${USER}"
 name_color_scheme_session="${I3_COLOR_SCHEME}"
@@ -235,6 +239,23 @@ settings_current_read () {
 	do
 		settings_current[${line_setting%% *}]="${line_setting#* }"
 	done < <("${directory_script}/${name_script_settings}" "${option_settings_list}" 2> "${sink}")
+
+}
+
+directory_background_find () {
+
+	# use to print the selected directory of the background images, the folder the browser was last in while it exists, else the pictures folder
+
+	local directory_selected
+
+	directory_selected="$(cat -- "${file_browse_background}" 2> "${sink}")"
+
+	if [ ! -d "${directory_selected}" ]
+	then
+		directory_selected="$(directory_pictures_find)"
+	fi
+
+	printf "${format_plain}" "${directory_selected}"
 
 }
 

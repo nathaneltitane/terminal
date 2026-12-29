@@ -99,6 +99,10 @@ color_lock_entered=""
 color_lock_accepted=""
 color_lock_refused=""
 
+# the seed of the hive, one per lock for its saver and its password window, empty elsewhere
+
+seed_beehive=""
+
 declare -A formats_option=(
 	[studworx_turn_seconds]=$'--turntable-turn-time\t%s'
 	[studworx_frame_rate]=$'--turntable-frame-rate\t%s'
@@ -405,6 +409,10 @@ ratio_row_step_radius = math.sqrt(3)
 ratio_inset_line = 1 / math.sqrt(3)
 percent_gap_beehive = 10
 percent_filled_beehive_default = 50
+
+# the saver and the password window of one lock draw the same hive from one seed, the hive comes back the same whenever the typed password is empty (2026-12-29)
+
+seed_none = -1
 percent_whole = 100
 shape_convex = 2
 mode_coordinates_origin = 0
@@ -421,8 +429,10 @@ seconds_beehive_poll = 0.1
 # the typed row zigzags across the middle of the hive on its positions, a column each from the middle outward, right first
 # each column half a hexagon up or down from the one before it at random, never more than one hexagon from the middle, the zigzag picked once per lock
 # one hollow hexagon per typed character, all filled once entered (2026-12-29)
+# a password longer than the zigzag goes on in the rows beside it, the same zigzag a hexagon up, then a hexagon down, further out in turn until the hive is full (2026-12-29)
 
 levels_zigzag_maximum = 2
+levels_row = 2
 # a hollow hexagon keeps inside the outer edge of a filled one, one pixel in for the rounded corners, its line a share of the cell width
 
 count_beehive_middle = 2 * count_rings_beehive + 1
@@ -459,7 +469,8 @@ index_argument_color_entered = 19
 index_argument_color_accepted = 20
 index_argument_color_refused = 21
 index_argument_percent_filled = 22
-index_argument_monitors = 23
+index_argument_seed = 23
+index_argument_monitors = 24
 signals_interruption = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)
 
 # modes: its own window over the screen, the saver window of the locker, or the authentication window of the locker reading the keys typed
@@ -697,6 +708,8 @@ pixel_entered = argument_color_read(index_argument_color_entered, pixel_symbol)
 pixel_accepted = argument_color_read(index_argument_color_accepted, pixel_symbol)
 pixel_refused = argument_color_read(index_argument_color_refused, pixel_symbol)
 percent_filled_beehive = min(percent_whole, max(0, argument_number_read(index_argument_percent_filled, percent_filled_beehive_default)))
+seed_beehive = argument_number_read(index_argument_seed, seed_none)
+random_beehive = random.Random(seed_beehive if seed_beehive != seed_none else None)
 values_monitors = [argument_number_read(index_argument, -1) for index_argument in range(index_argument_monitors, len(sys.argv))]
 indexes_character = {character_cell: index_cell for index_cell, character_cell in enumerate(characters_cells)}
 
@@ -1212,6 +1225,7 @@ def hexagons_frame_draw(count_typed, state_validated, image_hexagon):
 	frame_draw(hexagons_draw)
 
 levels_zigzag = {}
+positions_typed = []
 
 def zigzag_pick():
 
@@ -1227,22 +1241,33 @@ def zigzag_pick():
 			level_last += random.choice(steps_allowed)
 			levels_zigzag[direction_side * index_ring] = level_last
 
+	# the positions of the typed hexagons in typing order: the zigzag from the middle outward, right first, then the rows beside it in turn, a column keeps a level its hexagons reach
+
+	offsets_middle = [0] + [offset_side for index_ring in range(1, count_rings_beehive + 1) for offset_side in (index_ring, -index_ring)]
+	offsets_row = [0] + [offset_side for index_row in range(1, count_beehive_middle + 1) for offset_side in (-index_row, index_row)]
+
+	for offset_row in offsets_row:
+		for offset_column in offsets_middle:
+			level_hexagon = levels_zigzag[offset_column] + offset_row * levels_row
+
+			if abs(level_hexagon) <= count_beehive_middle - 1 - abs(offset_column):
+				positions_typed.append((offset_column, level_hexagon))
+
 def honeycomb_frame_draw(count_typed, filled, pixel_hexagon):
 
 	# use to show count_typed hexagons zigzagging across the middle of the hive of every monitor, hollow or filled in pixel_hexagon, as one whole frame
 
-	count_shown = min(count_typed, count_beehive_middle)
-	offsets_middle = [0] + [offset_side for index_ring in range(1, count_rings_beehive + 1) for offset_side in (index_ring, -index_ring)]
-
 	if not levels_zigzag:
 		zigzag_pick()
+
+	positions_shown = positions_typed[:count_typed]
 
 	def honeycomb_draw():
 		library_x.XSetForeground(display, context_cryptograph, pixel_hexagon)
 
 		for x_centre, y_centre, shape_hive in hives_monitor:
-			for offset_middle in offsets_middle[:count_shown]:
-				hexagon_draw(x_centre + offset_middle * shape_hive.step_column, y_centre + levels_zigzag[offset_middle] * shape_hive.step_row / divisor_centre, filled, shape_hive)
+			for offset_column, level_hexagon in positions_shown:
+				hexagon_draw(x_centre + offset_column * shape_hive.step_column, y_centre + level_hexagon * shape_hive.step_row / divisor_centre, filled, shape_hive)
 
 	frame_draw(honeycomb_draw)
 
@@ -1252,7 +1277,12 @@ def row_frame_draw(count_typed, state_row):
 
 	validated = state_row != state_row_typing
 
-	if mode_cryptograph == mode_honeycomb:
+	# the hive lock shows its hive again while nothing is typed, after a refused password or a cleared one
+
+	if mode_cryptograph == mode_honeycomb and not count_typed:
+		beehive_frame_draw()
+
+	elif mode_cryptograph == mode_honeycomb:
 		honeycomb_frame_draw(count_typed, validated, pixels_state_row[state_row])
 	else:
 		hexagons_frame_draw(count_typed, validated, images_state_row[state_row])
@@ -1593,7 +1623,7 @@ def beehive_frame_draw():
 					key_hexagon = (index_monitor, index_column, index_hexagon)
 
 					if key_hexagon not in fills_beehive:
-						fills_beehive[key_hexagon] = random.randrange(percent_whole) < percent_filled_beehive
+						fills_beehive[key_hexagon] = random_beehive.randrange(percent_whole) < percent_filled_beehive
 
 					hexagon_draw(x_centre + index_column * shape_hive.step_column, y_first + index_hexagon * shape_hive.step_row, fills_beehive[key_hexagon], shape_hive)
 
@@ -2630,6 +2660,7 @@ screensaver_cryptograph_command () {
 		"${color_lock_accepted:-${color_foreground}}"
 		"${color_lock_refused:-${color_urgent}}"
 		"${percents_fill_hive[${parameters_cryptograph[${parameter_fill}]:-${name_fill_default}}]:-${percents_fill_hive[${name_fill_default}]}}"
+		"${seed_beehive}"
 		"${list_monitors[@]}"
 	)
 
@@ -2816,6 +2847,8 @@ then
 
 	if [ "${mode_cryptograph}" = "${mode_cryptograph_hive}" ]
 	then
+		seed_beehive="${SRANDOM}"
+
 		( cryptograph_authentication_write "${mode_cryptograph_honeycomb}" "${list_parameters_options[@]}" > "${sink}" 2>&1 ) &
 
 		mode_cryptograph="${mode_cryptograph_beehive}"
