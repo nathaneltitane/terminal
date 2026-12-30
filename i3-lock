@@ -219,6 +219,31 @@ argument_window_identifier="-id"
 pattern_window_viewable='Map State: IsViewable'
 count_windows_top=3
 
+# a window manager restarted under the lock stacks its frames above the locker window, the watch raises the locker back over them (2026-12-30)
+
+pattern_window_locker='"(xsecurelock|i3lock)"\)'
+event_log_raise="raise"
+
+program_window_raise='
+import ctypes
+import sys
+
+library_x = ctypes.CDLL("libX11.so.6")
+base_identifier = 16
+index_argument_window = 1
+status_broken = 2
+
+library_x.XOpenDisplay.restype = ctypes.c_void_p
+display = library_x.XOpenDisplay(None)
+
+if not display or len(sys.argv) <= index_argument_window:
+	sys.exit(status_broken)
+
+library_x.XRaiseWindow(ctypes.c_void_p(display), ctypes.c_ulong(int(sys.argv[index_argument_window], base_identifier)))
+library_x.XFlush(ctypes.c_void_p(display))
+library_x.XCloseDisplay(ctypes.c_void_p(display))
+'
+
 # sleep lock xss-lock hands to the locker, the locker closes it once locked, this script lets go of its own copy
 
 descriptor_sleep_lock="${XSS_SLEEP_LOCK_FD:-}"
@@ -976,13 +1001,45 @@ window_top_read () {
 
 }
 
+lock_window_raise () {
+
+	# use to raise the locker window over the windows stacked above it, the first locker window of the listing, nothing without one or without python
+
+	local identifier_window=""
+	local line_window
+
+	while IFS= read -r line_window
+	do
+		if [[ "${line_window}" =~ ${pattern_window_child} ]] && [[ "${line_window}" =~ ${pattern_window_locker} ]]
+		then
+			identifier_window="${line_window#"${line_window%%[! ]*}"}"
+			identifier_window="${identifier_window%% *}"
+
+			break
+		fi
+	done < <("${command_windows}" "${list_arguments_windows[@]}" 2> "${sink}")
+
+	if [ -z "${identifier_window}" ] || ! command -v "${name_program_python}" > "${sink}"
+	then
+		return
+	fi
+
+	if "${name_program_python}" -I -c "${program_window_raise}" "${identifier_window}" 2> "${sink}"
+	then
+		lock_log_write "${event_log_raise}" "${identifier_window}"
+	fi
+
+}
+
 lock_watch () {
 
 	# use to log monitor and topmost window changes while the locker runs, until it ends
+	# a topmost window other than the locker once the locker showed is raised over
 
 	local id_locker="${1}"
 	local text_monitors_previous=""
 	local text_top_previous=""
+	local state_locker_shown=0
 	local text_monitors
 	local text_top
 
@@ -1001,6 +1058,14 @@ lock_watch () {
 		then
 			lock_log_write "${event_log_top}" "${text_top}"
 			text_top_previous="${text_top}"
+		fi
+
+		if [[ "${text_top%%"${separator_log}"*}" =~ ${pattern_window_locker} ]]
+		then
+			state_locker_shown=1
+		elif (( state_locker_shown ))
+		then
+			lock_window_raise
 		fi
 
 		sleep "${seconds_watch_lock}"
