@@ -73,7 +73,7 @@ do
 			echo -e "Options:"
 			echo
 			echo -e "Note:                    Without an option, the file manager opens."
-			echo -e "                         Folders open inside, files open selected."
+			echo -e "                         Directories open inside, files open selected."
 			echo
 			echo -e "-o, --open [Directory]   [O]pen the file manager."
 			echo
@@ -81,7 +81,7 @@ do
 			echo
 			echo -e "-l, --list [Type]        Open the menu with one [l]ist: ${list_types[*]}"
 			echo
-			echo -e "-c, --clear              [C]lear the recent folders."
+			echo -e "-c, --clear              [C]lear the recent directories."
 			echo
 			echo -e "-h, --help               Show [h]elp and usage information."
 			echo
@@ -137,7 +137,6 @@ option_ranger_select="--selectfile="
 file_history="${directory_state}/history-file-manager"
 format_name='%f\n'
 format_name_directory='%f/\n'
-suffix_directory="/"
 depth_search=1
 count_history=15
 list_places_common=(
@@ -149,7 +148,7 @@ list_places_common=(
 
 history_clear () {
 
-	# use to empty the recent folders
+	# use to empty the recent directories
 
 	if [ -f "${file_history}" ]
 	then
@@ -160,7 +159,7 @@ history_clear () {
 
 history_add () {
 
-	# use to keep a folder once, newest first, latest entries only
+	# use to keep a directory once, newest first, latest entries only
 
 	local directory="${1}"
 	local item_directory
@@ -188,7 +187,7 @@ history_add () {
 
 manager_open () {
 
-	# use to open the file manager in a terminal, in a folder or on a file when given
+	# use to open the file manager in a terminal, in a directory or on a file when given
 
 	local path_target="${1}"
 
@@ -213,7 +212,7 @@ manager_open () {
 
 places_list () {
 
-	# use to list recent folders first, then common places not listed yet
+	# use to list recent directories first, then common places not listed yet
 
 	local item_place
 	local item_history
@@ -253,7 +252,7 @@ places_list () {
 
 directories_list () {
 
-	# use to list home folders, marked with a trailing slash
+	# use to list home directories, marked with a trailing slash
 
 	find "${directory_home}"			\
 		-mindepth "${depth_search}"		\
@@ -277,7 +276,7 @@ files_list () {
 
 all_list () {
 
-	# use to list places, then home folders and files
+	# use to list places, then home directories and files
 
 	places_list
 
@@ -300,7 +299,7 @@ selection_path_resolve () {
 		selection="${directory_home}/${selection}"
 	fi
 
-	# home folders carry a trailing slash in the list
+	# home directories carry a trailing slash in the list
 
 	if [ "${selection}" != "${suffix_directory}" ]
 	then
@@ -313,7 +312,7 @@ selection_path_resolve () {
 
 manager_menu_show () {
 
-	# use to pick or type a folder or file, or run an option
+	# use to pick or type a directory or file, or run an option
 
 	local selection
 	local path_target
@@ -367,7 +366,7 @@ manager_menu_show () {
 			manager_open "${path_target}"
 		fi
 
-		# typed text that is no folder or file opens nothing
+		# typed text that is no directory or file opens nothing
 	fi
 
 }

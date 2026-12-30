@@ -144,7 +144,7 @@ axis_feh_scaling=(
 axis_feh_order=(
 	$'random order\t--randomize'
 	$'by name\t--sort\tname'
-	$'by folder\t--sort\tdirname'
+	$'by directory\t--sort\tdirname'
 	$'by date\t--sort\tmtime'
 	$'by file size\t--sort\tsize'
 	$'by resolution\t--sort\tpixels'
@@ -244,11 +244,11 @@ axis_cryptograph_color () {
 }
 
 # options left out on purpose
-# studworx folder, order, change and models options play a folder, this script picks one model not shown before each run
+# studworx directory, order, change and models options play a directory, this script picks one model not shown before each run
 # xscreensaver effect parameters, the effects run with their own defaults
 # feh captions, file information, geometry, montage, index, thumbnail and list modes are no slideshow, cycle once would end the screensaver
 
-# studworx turntable parameters of a run of one model, the other turntable options pick and change models of a folder, this script picks the model
+# studworx turntable parameters of a run of one model, the other turntable options pick and change models of a directory, this script picks the model
 
 list_parameters_studworx=(
 	--turntable-change 0
@@ -260,7 +260,7 @@ list_parameters_studworx=(
 command_environment="env"
 variable_crash_handler_off="KDE_DEBUG=1"
 
-# feh slideshow of the pictures folder and its subfolders
+# feh slideshow of the pictures directory and its subdirectories
 
 list_parameters_feh=(
 	--fullscreen
@@ -507,7 +507,7 @@ name_global_saver = "id_saver_frozen"
 text_fault_protocol = "x protocol error\n"
 text_fault_connection = "x connection lost\n"
 
-# the saver freezes at the first key like an interrupted screensaver and hands its screen over in the runtime folder
+# the saver freezes at the first key like an interrupted screensaver and hands its screen over in the runtime directory
 # the password window draws that screen and lights its characters, a cancel starts the next key
 
 name_variable_runtime = "XDG_RUNTIME_DIR"
@@ -1695,7 +1695,7 @@ except InterruptionReceived:
 	time.sleep(duration_end_milliseconds / milliseconds_second)
 '
 
-# folders searched after the path, games install outside it
+# directories searched after the path, games install outside it
 
 list_directories_program=(
 	/usr/games
@@ -1706,7 +1706,7 @@ list_directories_program=(
 
 name_window_screensaver="i3-screensaver"
 
-# xscreensaver effects, a program counts as an effect when xscreensaver describes it in its configuration folder, helpers have no description
+# xscreensaver effects, a program counts as an effect when xscreensaver describes it in its configuration directory, helpers have no description
 # each effect is named by the label of its description, in the encoding the description declares, random picks one each run
 
 list_directories_effects=(
@@ -1734,7 +1734,7 @@ declare -A characters_entity=(
 
 list_entities_order=( "&lt;" "&gt;" "&quot;" "&apos;" "&amp;" )
 
-# studworx models of the folder and its subfolders, each run shows one not shown before, all shown starts a new round
+# studworx models of the directory and its subdirectories, each run shows one not shown before, all shown starts a new round
 
 directory_models="/media/internal/Lego/models"
 list_suffixes_model=( ldr mpd dat lcd lxf lxfml )
@@ -1804,7 +1804,7 @@ do
 			echo -e "                  Configured in the screensaver settings of ${name_script_settings}."
 			echo -e "                  Applications: ${list_applications_screensaver[*]}"
 			echo -e "                  studworx shows every model of ${directory_models} once before repeating."
-			echo -e "                  xscreensaver shows the picked or a random effect, feh the pictures folder."
+			echo -e "                  xscreensaver shows the picked or a random effect, feh the pictures directory."
 			echo -e "                  cryptograph generates keys over every monitor, closing on its end line."
 			echo
 			echo -e "-s, --start       [S]tart the screensaver."
@@ -1857,7 +1857,7 @@ done
 
 program_find () {
 
-	# use to print the path of the program named in the first argument, from the path or the program folders
+	# use to print the path of the program named in the first argument, from the path or the program directories
 
 	local directory_program
 
@@ -2158,7 +2158,7 @@ screensaver_studworx_command () {
 
 effect_described () {
 
-	# use to succeed when an effects configuration folder describes the effect named in the first argument
+	# use to succeed when an effects configuration directory describes the effect named in the first argument
 
 	local directory_configuration_effects
 
@@ -2176,7 +2176,7 @@ effect_described () {
 
 effects_find () {
 
-	# use to fill list_files_effects once a run with every described xscreensaver effect of the first effects folder that holds any
+	# use to fill list_files_effects once a run with every described xscreensaver effect of the first effects directory that holds any
 
 	local directory_effects
 	local file_effect
@@ -2340,7 +2340,7 @@ screensaver_xscreensaver_command () {
 
 screensaver_feh_command () {
 
-	# use to fill list_command_screensaver with a fullscreen slideshow of the pictures folder and its subfolders with the option parameters
+	# use to fill list_command_screensaver with a fullscreen slideshow of the pictures directory and its subdirectories with the option parameters
 
 	list_command_screensaver=(
 		feh

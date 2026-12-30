@@ -14,7 +14,7 @@ then
 	source "${file_theme}"
 fi
 
-# the image list holds the selected directory alone, the folder the settings browser was last in, the pictures folder by default, its subfolders left to the browser, two images never share a name in it (2026-12-29)
+# the image list holds the selected directory alone, the directory the settings browser was last in, the pictures directory by default, its subdirectories left to the browser, two images never share a name in it (2026-12-29)
 
 depth_search=1
 format_pattern_extension="*.%s"
@@ -142,7 +142,7 @@ done
 
 image_list () {
 
-	# use to list the images of the selected directory without its subfolders, the extensions of the background image list in any case
+	# use to list the images of the selected directory without its subdirectories, the extensions of the background image list in any case
 
 	local item_extension
 	local pattern_extension

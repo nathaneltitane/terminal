@@ -719,10 +719,10 @@ size_cursor_default_pixels=24
 pattern_size_cursor_pixels='^[1-9][0-9]*$'
 format_resources_cursor='Xcursor.theme: %s\nXcursor.size: %s\n'
 
-# cursor themes, every icon theme folder holding cursors in the xcursor search folders, the default alias left out
+# cursor themes, every icon theme directory holding cursors in the xcursor search directories, the default alias left out
 
-name_folder_icons="icons"
-name_folder_cursors="cursors"
+name_directory_icons="icons"
+name_directory_cursors="cursors"
 name_theme_cursor_alias="default"
 directories_data_cursor_fallback="/usr/local/share:/usr/share"
 separator_directories_data=":"
@@ -1000,12 +1000,12 @@ mouse_setting_write () {
 
 cursor_directories_list () {
 
-	# use to fill list_directories_cursors with every installed cursor theme folder, the first folder of a name wins, in name order
+	# use to fill list_directories_cursors with every installed cursor theme directory, the first directory of a name wins, in name order
 
 	local list_directories_data
 	local list_directories_icons=(
-		"${directory_data}/${name_folder_icons}"
-		"${directory_home}/.${name_folder_icons}"
+		"${directory_data}/${name_directory_icons}"
+		"${directory_home}/.${name_directory_icons}"
 	)
 	local item_directory_data
 	local item_directory_icons
@@ -1018,14 +1018,14 @@ cursor_directories_list () {
 
 	for item_directory_data in "${list_directories_data[@]}"
 	do
-		list_directories_icons+=( "${item_directory_data}/${name_folder_icons}" )
+		list_directories_icons+=( "${item_directory_data}/${name_directory_icons}" )
 	done
 
 	list_directories_cursors=()
 
 	for item_directory_icons in "${list_directories_icons[@]}"
 	do
-		for path_cursors in "${item_directory_icons}"/*/"${name_folder_cursors}"
+		for path_cursors in "${item_directory_icons}"/*/"${name_directory_cursors}"
 		do
 			name_theme="${path_cursors%/*}"
 			name_theme="${name_theme##*/}"
@@ -1067,7 +1067,7 @@ cursor_themes_find () {
 
 cursor_theme_directory_find () {
 
-	# use to print the folder of a cursor theme given in any case, nothing when none matches
+	# use to print the directory of a cursor theme given in any case, nothing when none matches
 
 	local path_theme
 	local name_theme
@@ -1090,7 +1090,7 @@ cursor_theme_directory_find () {
 
 cursor_theme_title_find () {
 
-	# use to print the name a cursor theme gives itself in its index, the folder name without one
+	# use to print the name a cursor theme gives itself in its index, the directory name without one
 
 	local path_theme="$(cursor_theme_directory_find "${1}")"
 	local line_index

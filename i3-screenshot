@@ -92,13 +92,13 @@ prompt="${label_prompt}${separator}"
 label_full="${label_capture_full}"
 label_window="${label_capture_window}"
 label_area="${label_capture_area}"
-name_setting_folder="screenshot_folder"
+name_setting_directory="screenshot_directory"
 
-# the folder kept by the settings, the pictures folder of the desktop without them
+# the directory kept by the settings, the pictures directory of the desktop without them
 
 settings_current_read
 
-directory_screenshots="${settings_current[${name_setting_folder}]:-$(directory_pictures_find)}"
+directory_screenshots="${settings_current[${name_setting_directory}]:-$(directory_pictures_find)}"
 
 format_name="Screenshot-%Y-%m-%d-%H%M%S.png"
 seconds_delay="0.2"

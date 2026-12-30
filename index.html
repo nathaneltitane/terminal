@@ -275,7 +275,7 @@
 
 			<p class="lead"><code class="section-code">bash utility-terminal -s</code> links the dotfiles, aliases and functions into <code class="section-code">~/.local/bin</code> and the home directory, for the user and the superuser.</p>
 			<h3 class="section-subtitle">Superuser</h3>
-			<p class="section-paragraph">The shell setup links the dotfiles of the superuser (<code class="section-code">.bashrc</code>, <code class="section-code">.bash_aliases</code>, <code class="section-code">.bash_functions</code> ...) to the files of the user in <code class="section-code">~/.local/bin</code>. Each file loads Frobulator and the function files from the folder behind its link, so a root shell gets every function, alias and script of the user:</p>
+			<p class="section-paragraph">The shell setup links the dotfiles of the superuser (<code class="section-code">.bashrc</code>, <code class="section-code">.bash_aliases</code>, <code class="section-code">.bash_functions</code> ...) to the files of the user in <code class="section-code">~/.local/bin</code>. Each file loads Frobulator and the function files from the directory behind its link, so a root shell gets every function, alias and script of the user:</p>
 			<pre class="code-block"><code class="code-block-code">sudo -i</code></pre>
 
 			<ul class="points">
@@ -305,7 +305,7 @@
 				<li class="point"><b class="point-strong">Fixed.</b> It becomes <code class="point-code">git status | grep main</code>, with the fixed words in yellow. [ ↵ ] runs it.</li>
 				<li class="point"><b class="point-strong">As typed.</b> Undo the fix with [ ctrl + _ ] and press [ ↵ ]. [ ↵ ] alone always runs the line as typed.</li>
 				<li class="point"><b class="point-strong">Nothing to fix.</b> The line runs right away.</li>
-				<li class="point"><b class="point-strong">Folders.</b> Folder names in <code class="point-code">cd</code> and tab completion also ignore small typos and upper or lower case.</li>
+				<li class="point"><b class="point-strong">Directories.</b> Directory names in <code class="point-code">cd</code> and tab completion also ignore small typos and upper or lower case.</li>
 				<li class="point"><b class="point-strong">Root.</b> Works in user and root shells.</li>
 			</ul>
 		</section>
@@ -1010,7 +1010,7 @@
 				<article class="command" id="command-utility-background-cycler" data-group="Desktop">
 					<div class="command-body">
 						<div class="command-head"><h3 class="command-title">utility-background-cycler</h3><span class="command-meta">Desktop // 2026-12-10</span></div>
-						<p class="command-paragraph">Installs a launcher that shows a random picture from a chosen folder as the desktop background every minute.</p>
+						<p class="command-paragraph">Installs a launcher that shows a random picture from a chosen directory as the desktop background every minute.</p>
 						<pre class="command-example"><code class="command-example-code">utility-background-cycler -h</code></pre>
 					</div>
 
@@ -1539,7 +1539,7 @@
 				<article class="command" id="command-utility-rclone-google-drive" data-group="Files">
 					<div class="command-body">
 						<div class="command-head"><h3 class="command-title">utility-rclone-google-drive</h3><span class="command-meta">Files // 2026-12-11</span></div>
-						<p class="command-paragraph">Keeps the home folders in two way sync with Google Drive through rclone bisync.</p>
+						<p class="command-paragraph">Keeps the home directories in two way sync with Google Drive through rclone bisync.</p>
 						<pre class="command-example"><code class="command-example-code">utility-rclone-google-drive -h</code></pre>
 					</div>
 
@@ -2191,7 +2191,7 @@
 				<article class="command" id="command-utility-android-waydroid" data-group="Android">
 					<div class="command-body">
 						<div class="command-head"><h3 class="command-title">utility-android-waydroid</h3><span class="command-meta">Android // 2026-12-10</span></div>
-						<p class="command-paragraph">Installs Waydroid with Google apps, starts Android in a Weston window, shares folders and sets the keyboard.</p>
+						<p class="command-paragraph">Installs Waydroid with Google apps, starts Android in a Weston window, shares directories and sets the keyboard.</p>
 						<pre class="command-example"><code class="command-example-code">utility-android-waydroid -i | -u | -r | -s [Directory] | -k [Layout] | -x | -h</code></pre>
 					</div>
 
@@ -2212,7 +2212,7 @@
 
 					<div class="option">
 						<code class="option-code">-s, --share <span class="argument">[Directory]</span></code>
-						<p class="option-paragraph"><span class="marker">S</span>hare a computer folder into android storage - started at every boot.</p>
+						<p class="option-paragraph"><span class="marker">S</span>hare a computer directory into android storage - started at every boot.</p>
 						<div class="values"><span class="value">/media/internal <i class="value-note">// Default</i></span></div>
 					</div>
 
@@ -2224,7 +2224,7 @@
 
 					<div class="option">
 						<code class="option-code">-x, --uninstall</code>
-						<p class="option-paragraph">Remove waydroid and everything it installed - shared folders untouched - local images kept.</p>
+						<p class="option-paragraph">Remove waydroid and everything it installed - shared directories untouched - local images kept.</p>
 					</div>
 
 					<div class="option">
@@ -2358,7 +2358,7 @@
 				<article class="command" id="command-leocad-configuration" data-group="LDraw">
 					<div class="command-body">
 						<div class="command-head"><h3 class="command-title">leocad-configuration</h3><span class="command-meta">LDraw // 2026-12-10</span></div>
-						<p class="command-paragraph">Links the LeoCAD configuration from the Lego folder of the internal or Android storage.</p>
+						<p class="command-paragraph">Links the LeoCAD configuration from the Lego directory of the internal or Android storage.</p>
 						<pre class="command-example"><code class="command-example-code">leocad-configuration -h</code></pre>
 					</div>
 
@@ -2429,7 +2429,7 @@
 				<article class="command" id="command-lpub3d-configuration" data-group="LDraw">
 					<div class="command-body">
 						<div class="command-head"><h3 class="command-title">lpub3d-configuration</h3><span class="command-meta">LDraw // 2026-12-10</span></div>
-						<p class="command-paragraph">Links the LPub3D configuration and LDraw libraries from the Lego folder of the internal storage.</p>
+						<p class="command-paragraph">Links the LPub3D configuration and LDraw libraries from the Lego directory of the internal storage.</p>
 						<pre class="command-example"><code class="command-example-code">lpub3d-configuration -h</code></pre>
 					</div>
 
@@ -2442,7 +2442,7 @@
 				<article class="command" id="command-cura-configuration" data-group="Making">
 					<div class="command-body">
 						<div class="command-head"><h3 class="command-title">cura-configuration</h3><span class="command-meta">Making // 2026-12-10</span></div>
-						<p class="command-paragraph">Copies the Cura configuration from the Printer folder of the internal storage and installs the trimesh dependency.</p>
+						<p class="command-paragraph">Copies the Cura configuration from the Printer directory of the internal storage and installs the trimesh dependency.</p>
 						<pre class="command-example"><code class="command-example-code">cura-configuration -h</code></pre>
 					</div>
 
@@ -2455,7 +2455,7 @@
 				<article class="command" id="command-f3d-configuration" data-group="Making">
 					<div class="command-body">
 						<div class="command-head"><h3 class="command-title">f3d-configuration</h3><span class="command-meta">Making // 2026-12-10</span></div>
-						<p class="command-paragraph">Links the F3D configuration from the Printer folder of the internal storage.</p>
+						<p class="command-paragraph">Links the F3D configuration from the Printer directory of the internal storage.</p>
 						<pre class="command-example"><code class="command-example-code">f3d-configuration -h</code></pre>
 					</div>
 
@@ -2468,7 +2468,7 @@
 				<article class="command" id="command-freecad-configuration" data-group="Making">
 					<div class="command-body">
 						<div class="command-head"><h3 class="command-title">freecad-configuration</h3><span class="command-meta">Making // 2026-12-10</span></div>
-						<p class="command-paragraph">Links the FreeCAD configuration and macros from the Printer folder of the internal storage.</p>
+						<p class="command-paragraph">Links the FreeCAD configuration and macros from the Printer directory of the internal storage.</p>
 						<pre class="command-example"><code class="command-example-code">freecad-configuration -h</code></pre>
 					</div>
 

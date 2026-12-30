@@ -368,7 +368,7 @@ line_dpms_enabled="DPMS is Enabled"
 format_countdown="%02d:%02d"
 format_timer="%s %s [ %02d ]"
 
-# focus timer of the timers block, phase, end second, minutes and owner of the running one in the runtime folder
+# focus timer of the timers block, phase, end second, minutes and owner of the running one in the runtime directory
 # a waiter started with it notifies at the end and starts the break when the settings ask for one, a new owner or an emptied file ends it
 
 name_timer_focus="focus"
@@ -460,7 +460,7 @@ time_quality_bluetooth_read_seconds=""
 file_quality_bluetooth="${directory_runtime}/i3-status-bluetooth-quality"
 # one reused partial file so a reader ended before its move leaves at most this one behind
 file_quality_bluetooth_partial="${file_quality_bluetooth}.partial"
-# process number of the running reader, shared by every bar in the runtime folder so their readers never overlap on the partial file
+# process number of the running reader, shared by every bar in the runtime directory so their readers never overlap on the partial file
 file_quality_bluetooth_reader="${file_quality_bluetooth}.reader"
 format_file_command_line_process="/proc/%s/cmdline"
 separator_quality_bluetooth=" "
@@ -2499,7 +2499,7 @@ bluetooth_quality_refresh () {
 
 bluetooth_quality_reader_running_check () {
 
-	# use to tell whether the reader in the reader record still runs, started by this bar or another one in the runtime folder
+	# use to tell whether the reader in the reader record still runs, started by this bar or another one in the runtime directory
 	# a process number taken over by another program or by this bar itself does not count
 
 	local id_reader

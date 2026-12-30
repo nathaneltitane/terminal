@@ -204,7 +204,7 @@ file_count_runs="\${HOME}"/.local/bin/rclone-google-drive-run-count
 file_lock_synchronize="\${HOME}"/.local/bin/rclone-google-drive-sync-lock
 directory_listings="\${HOME}"/.cache/rclone/bisync
 
-# folders left out of the sync
+# directories left out of the sync
 # Books too large, LLM holds live claude state and login token, RClone holds this sync's own login token
 # Music empty on both sides as music lives on the external drive and bisync refuses an empty history
 # Git kept on github since live edits clash with the sync
@@ -381,7 +381,7 @@ ${TAB})
 
 ${TAB}IFS=''
 
-${TAB}# top level without excluded folders
+${TAB}# top level without excluded directories
 
 ${TAB}list_arguments_excluded=()
 
@@ -405,14 +405,14 @@ ${TAB}for name_directory_server in "\${list_directories_server[@]}"
 ${TAB}do
 ${TAB}${TAB}name_directory_server=\${name_directory_server##*/}
 
-${TAB}${TAB}# excluded folder skipped
+${TAB}${TAB}# excluded directory skipped
 
 ${TAB}${TAB}if [[ "\${text_directories_excluded}" == *" \${name_directory_server} "* ]]
 ${TAB}${TAB}then
 ${TAB}${TAB}${TAB}continue
 ${TAB}${TAB}fi
 
-${TAB}${TAB}# each folder from its own sync state
+${TAB}${TAB}# each directory from its own sync state
 
 ${TAB}${TAB}bisync_pair_run "\${directory_server_cloud}/\${name_directory_server}" "\${directory_server_local}/\${name_directory_server}" "drive_\${name_directory_server}..media_internal_\${name_directory_server}"
 

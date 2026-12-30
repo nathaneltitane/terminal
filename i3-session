@@ -1047,7 +1047,7 @@ services_start () {
 	for name_service in "${list_services[@]}"
 	do
 
-		# command path first then system folders
+		# command path first then system directories
 
 		path_service="$(command -v "${name_service}")"
 

@@ -159,7 +159,7 @@ directory_home="${HOME}"
 name_user="${USER}"
 name_user_sudo="${SUDO_USER}"
 
-# solidworks prefix, downloads and checkpoints under one folder
+# solidworks prefix, downloads and checkpoints under one directory
 
 directory_solidworks="${directory_home}/.local/share/solidworks"
 directory_downloads="${directory_solidworks}/downloads"
@@ -173,6 +173,7 @@ file_desktop_entry="${directory_applications}/solidworks.desktop"
 url_winetricks="${marker_hts}raw.githubusercontent.com/Winetricks/winetricks/master/src/winetricks"
 url_wine_key="${marker_hts}dl.winehq.org/wine-builds/winehq.key"
 url_vba="${marker_hts}codeberg.org/cryinkfly/SolidWorks-on-Linux/raw/branch/main/files/builds/stable-branch/extensions/vba/vba7"
+text_directory_default="Keep the default installation directory so the launcher finds SOLIDWORKS."
 
 # components from the cryinkfly SOLIDWORKS for Linux recipe with win10 set last
 
@@ -467,7 +468,7 @@ vba_install () {
 
 	frobulator.fail "Unable to extract VBA" "[ vba7.1.zip ]" || return
 
-	# program files, program files x86 and windows folders go to drive c
+	# program files, program files x86 and windows directories go to drive c
 
 	wine_user_run cp -r "${directory_vba}"/Program*s "${directory_vba}"/Program*x86* "${directory_vba}"/windows "${prefix_wine}/drive_c/"
 
@@ -507,7 +508,7 @@ solidworks_install () {
 	local status=0
 
 	frobulator.inf "Launching SOLIDWORKS installer" "[ ${installer##*/} ]"
-	frobulator.nul "Keep the default installation folder so the launcher finds SOLIDWORKS."
+	frobulator.nul "${text_directory_default}"
 
 	wine_user_run wine "${installer}"
 

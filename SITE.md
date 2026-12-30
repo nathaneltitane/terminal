@@ -42,7 +42,7 @@ Without an option both parts run. Pick one with `bash terminal -t` for the termi
 
 ### Superuser
 
-The shell setup links the dotfiles of the superuser (`.bashrc`, `.bash_aliases`, `.bash_functions` ...) to the files of the user in `~/.local/bin`. Each file loads Frobulator and the function files from the folder behind its link, so a root shell gets every function, alias and script of the user:
+The shell setup links the dotfiles of the superuser (`.bashrc`, `.bash_aliases`, `.bash_functions` ...) to the files of the user in `~/.local/bin`. Each file loads Frobulator and the function files from the directory behind its link, so a root shell gets every function, alias and script of the user:
 
 ```
 sudo -i
@@ -80,7 +80,7 @@ gti stauts | gerp main
 - **Fixed.** It becomes `git status | grep main`, with the fixed words in yellow. [ ↵ ] runs it.
 - **As typed.** Undo the fix with [ ctrl + _ ] and press [ ↵ ]. [ ↵ ] alone always runs the line as typed.
 - **Nothing to fix.** The line runs right away.
-- **Folders.** Folder names in `cd` and tab completion also ignore small typos and upper or lower case.
+- **Directories.** Directory names in `cd` and tab completion also ignore small typos and upper or lower case.
 - **Root.** Works in user and root shells.
 
 ## Mounts

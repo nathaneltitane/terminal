@@ -791,7 +791,7 @@ networkmanager_connect () {
 		fi
 	fi
 
-	# only keyfiles in the system folder can hold the secret
+	# only keyfiles in the system directory can hold the secret
 
 	if [[ "${file_connection}" != "${directory_connections_networkmanager}/"* ]] ||
 	   [ ! -f "${file_connection}" ]

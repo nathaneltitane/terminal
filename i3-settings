@@ -105,8 +105,8 @@ list_settings=(
 	volume_step_percent
 	picker_format
 	picker_history_count
-	screenshot_folder
-	notes_folder
+	screenshot_directory
+	notes_directory
 )
 
 declare -A groups_setting=(
@@ -180,8 +180,8 @@ declare -A groups_setting=(
 	[volume_step_percent]="audio"
 	[picker_format]="picker"
 	[picker_history_count]="picker"
-	[screenshot_folder]="folders"
-	[notes_folder]="folders"
+	[screenshot_directory]="directories"
+	[notes_directory]="directories"
 )
 
 # groups shown inside another group, a row with the values of their settings opens them
@@ -264,8 +264,8 @@ declare -A labels_setting=(
 	[volume_step_percent]="volume step"
 	[picker_format]="format"
 	[picker_history_count]="history"
-	[screenshot_folder]="screenshots"
-	[notes_folder]="notes"
+	[screenshot_directory]="screenshots"
+	[notes_directory]="notes"
 )
 
 # option collections shared by settings, defined once, each setting keeps its own default
@@ -348,8 +348,8 @@ declare -A choices_setting=(
 	[volume_step_percent]="1|2|5|10|20"
 	[picker_format]="hex|rgb"
 	[picker_history_count]="10|20|50|100"
-	[screenshot_folder]="$(directory_pictures_find)"
-	[notes_folder]="${directory_notes_default}"
+	[screenshot_directory]="$(directory_pictures_find)"
+	[notes_directory]="${directory_notes_default}"
 )
 
 # typed values beyond the choices, settings without a pattern take their choices only
@@ -385,8 +385,8 @@ declare -A patterns_setting=(
 	[volume_step_percent]='^([1-9]|[1-4][0-9]|50)$'
 	[picker_history_count]='^[1-9][0-9]*$'
 	[drag_preview_opacity_percent]="${pattern_opacity_percent}"
-	[screenshot_folder]='^/.+'
-	[notes_folder]='^/.+'
+	[screenshot_directory]='^/.+'
+	[notes_directory]='^/.+'
 )
 
 declare -A defaults_setting=(
@@ -460,8 +460,8 @@ declare -A defaults_setting=(
 	[volume_step_percent]="5"
 	[picker_format]="hex"
 	[picker_history_count]="20"
-	[screenshot_folder]="$(directory_pictures_find)"
-	[notes_folder]="${directory_notes_default}"
+	[screenshot_directory]="$(directory_pictures_find)"
+	[notes_directory]="${directory_notes_default}"
 )
 
 # defaults only reach new windows, these commands carry the value to open ones
@@ -513,8 +513,8 @@ declare -A scripts_setting=(
 	[volume_step_percent]="i3-audio"
 	[picker_format]="i3-picker"
 	[picker_history_count]="i3-picker"
-	[screenshot_folder]="i3-screenshot"
-	[notes_folder]="i3-notes"
+	[screenshot_directory]="i3-screenshot"
+	[notes_directory]="i3-notes"
 )
 
 # settings another script keeps, read and written through it so each value has one home, the store names its <store>_store_read and <store>_store_write
@@ -609,7 +609,7 @@ declare -A finders_choices_setting=(
 	[background_image]="background_images_find"
 )
 
-# settings whose value menu opens with a browse button, its browser picks a path anywhere, the last folder kept for the next browse (2026-12-29)
+# settings whose value menu opens with a browse button, its browser picks a path anywhere, the last directory kept for the next browse (2026-12-29)
 
 declare -A browsers_setting=(
 	[background_image]="background_image_browse"
@@ -661,8 +661,8 @@ declare -A ranges_setting=()
 # typed values kept as typed, paths and symbols, every other value goes to lowercase
 
 declare -A cases_kept_setting=(
-	[screenshot_folder]=1
-	[notes_folder]=1
+	[screenshot_directory]=1
+	[notes_directory]=1
 	[font_name]=1
 	[font_style]=1
 	[background_image]=1
@@ -1173,7 +1173,6 @@ option_backgrounds_image="--image"
 option_backgrounds_display="--display"
 option_backgrounds_files="--files"
 text_background_image_none="No image in the selected directory for the background."
-suffix_folder="/"
 prefix_path_root="/"
 name_command_confirmed="true"
 name_program_idle="xset"
@@ -1188,7 +1187,7 @@ file_fonts_applied="${directory_state}/fonts-applied"
 name_script_compositor="i3-compositor"
 option_compositor_restart="--restart"
 
-# cursor kept in the kde mouse settings of the user, the session folder only links to them
+# cursor kept in the kde mouse settings of the user, the session directory only links to them
 
 file_mouse_kde_user="${directory_configuration}/${name_file_mouse_kde}"
 
@@ -1217,7 +1216,7 @@ declare -A formats_size_cursor_gtk=(
 
 name_program_xsettings="xsettingsd"
 signal_reload_xsettings="HUP"
-file_theme_cursor_alias="${directory_data}/${name_folder_icons}/${name_theme_cursor_alias}/index.theme"
+file_theme_cursor_alias="${directory_data}/${name_directory_icons}/${name_theme_cursor_alias}/index.theme"
 format_theme_cursor_alias='[Icon Theme]\nInherits=%s\n'
 name_program_root="xsetroot"
 name_cursor_root="left_ptr"
@@ -1925,7 +1924,7 @@ cursor_apply () {
 		XCURSOR_THEME="${name_theme_cursor}" XCURSOR_SIZE="${size_cursor_pixels}" "${name_program_root}" -cursor_name "${name_cursor_root}" > "${sink}" 2>&1
 	fi
 
-	# cursors open windows already hold are replaced by name on the server, every name the theme folder holds
+	# cursors open windows already hold are replaced by name on the server, every name the theme directory holds
 
 	if command -v "${name_program_python}" > "${sink}"
 	then
@@ -1938,11 +1937,11 @@ cursor_apply () {
 
 cursor_names_find () {
 
-	# use to print every cursor name the theme folder holds, one per line
+	# use to print every cursor name the theme directory holds, one per line
 
 	local path_cursor
 
-	for path_cursor in "$(cursor_theme_directory_find "${1}")/${name_folder_cursors}"/*
+	for path_cursor in "$(cursor_theme_directory_find "${1}")/${name_directory_cursors}"/*
 	do
 		if [ -e "${path_cursor}" ]
 		then
@@ -2245,8 +2244,8 @@ image_extension_check () {
 
 background_image_browse () {
 
-	# use to browse folders for a background image from the last browsed folder, else the pictures folder, the back button one folder up
-	# folders first then the images, by name, a typed folder opens and a typed image is picked, escape returns to the image menu
+	# use to browse directories for a background image from the last browsed directory, else the pictures directory, the back button one directory up
+	# directories first then the images, by name, a typed directory opens and a typed image is picked, escape returns to the image menu
 
 	local name_setting="${1}"
 	local directory_browse
@@ -2285,7 +2284,7 @@ background_image_browse () {
 		do
 			item_path="${item_path%/}"
 			name_path="${item_path##*/}"
-			list_rows+=( "$(printf "${format_row_value}" "${marker_value_other}" "${name_path^^}${suffix_folder}")" )
+			list_rows+=( "$(printf "${format_row_value}" "${marker_value_other}" "${name_path^^}${suffix_directory}")" )
 			list_paths+=( "${item_path}" )
 		done
 
@@ -2373,7 +2372,7 @@ background_image_browse () {
 
 background_image_title_find () {
 
-	# use to print an image by its file name, the menus show no folders
+	# use to print an image by its file name, the menus show no directories
 
 	printf "${format_plain}" "${1##*/}"
 

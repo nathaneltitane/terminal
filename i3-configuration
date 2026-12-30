@@ -269,7 +269,7 @@ bindsym $modifier+Shift+u $execute i3-colors --menu
 
 bindsym $modifier+Control+s $execute i3-settings --menu
 
-# files - menu with places, folders and files
+# files - menu with places, directories and files
 
 bindsym $modifier+m $execute i3-file-manager --menu
 

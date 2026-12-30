@@ -119,12 +119,12 @@ do
 			echo
 			echo -e "Usage: ./${script} -i | -u | -r | -s [Directory] | -k [Layout] | -x | -h"
 			echo
-			echo -e "Note:                 Android apps on this computer - waydroid with google apps - computer folders shared into android storage."
+			echo -e "Note:                 Android apps on this computer - waydroid with google apps - computer directories shared into android storage."
 			echo
 			echo -e "                      1. Run '${script} -i' - install and download the android image."
 			echo -e "                      2. Run '${script} -u' - first boot - android storage created."
 			echo -e "                      3. Run '${script} -r' - register the shown id at google.com/android/uncertified - restart waydroid."
-			echo -e "                      4. Run '${script} -s' - share the folder - sign in to google and install the sync app."
+			echo -e "                      4. Run '${script} -s' - share the directory - sign in to google and install the sync app."
 			echo
 			echo -e "Options:"
 			echo
@@ -134,7 +134,7 @@ do
 			echo
 			echo -e "-r, --register        Show the android id to [r]egister for google play services."
 			echo
-			echo -e "-s, --share           [S]hare a computer folder into android storage - started at every boot."
+			echo -e "-s, --share           [S]hare a computer directory into android storage - started at every boot."
 			echo
 			echo -e "                      [ /media/internal ] [ Default ]"
 			echo
@@ -143,7 +143,7 @@ do
 			echo -e "                      [ desktop keyboard layout ] [ Default ]"
 			echo -e "                      [ us | gb | ca | fr | de | es | it | pt | br | be | ch | se | no | dk | fi | ru ]"
 			echo
-			echo -e "-x, --uninstall       Remove waydroid and everything it installed - shared folders untouched - local images kept."
+			echo -e "-x, --uninstall       Remove waydroid and everything it installed - shared directories untouched - local images kept."
 			echo
 			echo -e "-h, --help            Show [h]elp and usage information."
 			echo
@@ -554,7 +554,7 @@ then
 		exit 1
 	fi
 
-	# folder name inside android storage naming its service
+	# directory name inside android storage naming its service
 
 	name_share="$(basename -- "${directory_share}")"
 	name_share="${name_share^}"
@@ -594,7 +594,7 @@ then
 	frobulator.complete
 
 	frobulator.scs "Shared into android storage" "[ ${directory_share} >> ${name_share} ]"
-	frobulator.nul "Restart waydroid so android sees the new folder."
+	frobulator.nul "Restart waydroid so android sees the new directory."
 fi
 
 # keyboard ─────────────────────────────────────────────────────────────────────
@@ -725,7 +725,7 @@ then
 
 	frobulator.complete
 
-	# shared folders unmounted first so removals below never reach the real folders
+	# shared directories unmounted first so removals below never reach the real directories
 
 	list_mounts_share="$(findmnt --raw --noheadings --output TARGET | grep --fixed-strings "${directory_storage_android}/")"
 
@@ -738,7 +738,7 @@ then
 
 	if [ -n "${list_mounts_share}" ]
 	then
-		frobulator.err "Shared folder still mounted - nothing removed" "[ ${list_mounts_share} ]"
+		frobulator.err "Shared directory still mounted - nothing removed" "[ ${list_mounts_share} ]"
 
 		exit 1
 	fi

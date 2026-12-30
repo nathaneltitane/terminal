@@ -10,7 +10,7 @@ countd () {
 	local format_summary="%s directories under %s\n"
 	local count_directories
 
-	# directories in this folder including itself
+	# directories in this directory including itself
 
 	count_directories="$(find "${PWD}" -maxdepth "${depth_maximum}" -type d | wc --lines)"
 

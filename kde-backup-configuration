@@ -17,5 +17,5 @@ Paths included=/home/nathanel,/media/internal
 Schedule interval=12
 Schedule interval unit=1
 Schedule type=1
-Show hidden folders=true
+Show hidden directories=true
 Usage limit=12

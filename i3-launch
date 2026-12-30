@@ -69,7 +69,7 @@ done
 # the menu takes the keyboard before the theme loads, with the menu arguments the last launch of the same type saved
 # rofi since 2026-12-28, arguments saved for dmenu before that start no early menu
 # the list reaches it through a channel, a changed appearance replaces it with the menu of the current one
-# the runtime folder and user are its own, read before the theme and its library load
+# the runtime directory and user are its own, read before the theme and its library load
 
 directory_runtime="${XDG_RUNTIME_DIR:-/tmp}"
 name_user="${USER}"

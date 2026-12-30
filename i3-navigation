@@ -24,7 +24,7 @@ in
 		echo
 		echo -e "Options:"
 		echo
-		echo -e "Note:             Opens the folder navigation menu, other options go to the menu."
+		echo -e "Note:             Opens the directory navigation menu, other options go to the menu."
 		echo
 		echo -e "-h, --help        Show [h]elp and usage information."
 		echo
@@ -146,7 +146,7 @@ selections_parse () {
 
 	# use to list the menu entries
 
-	# the folder entries, then the buttons under the rule like every menu, the folder itself in the prompt
+	# the directory entries, then the buttons under the rule like every menu, the directory itself in the prompt
 
 	local -a list_options=(
 		"${label_selections_terminal}"
@@ -181,7 +181,7 @@ do
 		exit 1
 	fi
 
-	# the history button lists the last places, escape returns to the folder
+	# the history button lists the last places, escape returns to the directory
 
 	if [ "${selection}" = "${label_selections_history}" ]
 	then

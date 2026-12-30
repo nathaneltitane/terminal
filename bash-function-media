@@ -424,7 +424,7 @@ media () {
 			"${list_options_url[@]}"									\
 			"${source_media}"
 
-	# downloaded files in output folder only
+	# downloaded files in output directory only
 
 	list_files_media="$(find "${directory_output}" -maxdepth "${depth_find}" -type "${type_find}" -iname "*.${extension_media}")"
 

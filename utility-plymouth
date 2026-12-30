@@ -577,7 +577,7 @@ intent_theme () {
 		file_icon="${directory_icons}/${prefix_icon}${name_distribution_default}${suffix_icon}"
 	fi
 
-	# system folders stay root owned
+	# system directories stay root owned
 
 	mkdir --parents "${directory_theme}"
 

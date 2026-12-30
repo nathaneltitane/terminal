@@ -176,7 +176,7 @@ fi
 
 unset command_cd
 
-# folders present on this system, empty when absent
+# directories present on this system, empty when absent
 
 directory_home_present="$(ls -d "${directory_home}" 2> "${sink}")"
 directory_media="$(ls -d /media 2> "${sink}")"
@@ -239,7 +239,7 @@ fi
 
 unset command_git
 
-# git folders, the first one found used, empty when absent
+# git directories, the first one found used, empty when absent
 
 directory_git_home="$(ls -d "${directory_home}"/[gG]it 2> "${sink}")"
 directory_git_external="$(ls -d "${PREFIX}"/media/[eE]xternal/[gG]it 2> "${sink}")"

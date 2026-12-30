@@ -69,13 +69,13 @@ do
 done
 
 
-name_setting_folder="notes_folder"
+name_setting_directory="notes_directory"
 
-# the folder kept by the settings, the default notes folder without them
+# the directory kept by the settings, the default notes directory without them
 
 settings_current_read
 
-directory_notes="${settings_current[${name_setting_folder}]:-${directory_notes_default}}"
+directory_notes="${settings_current[${name_setting_directory}]:-${directory_notes_default}}"
 
 if [ ! -d "${directory_notes}" ]
 then

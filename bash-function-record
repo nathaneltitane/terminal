@@ -12,7 +12,7 @@ record () {
 	local directory_output
 	local date_recording
 	local id_window
-	local name_folder
+	local name_directory
 	local format_date
 	local prefix_clip
 	local extension_clip
@@ -21,7 +21,7 @@ record () {
 	local count_field
 	local delay_focus
 
-	name_folder="Videos"
+	name_directory="Videos"
 	format_date="+%m-%d-%Y-%H-%M-%S"
 	prefix_clip="clip-"
 	extension_clip=".ogv"
@@ -52,9 +52,9 @@ record () {
 
 	list=()
 
-	if [ -d "${directory_home}"/"${name_folder}" ]
+	if [ -d "${directory_home}"/"${name_directory}" ]
 	then
-		directory_output="${directory_home}"/"${name_folder}"
+		directory_output="${directory_home}"/"${name_directory}"
 	else
 		directory_output="${directory_home}"
 	fi

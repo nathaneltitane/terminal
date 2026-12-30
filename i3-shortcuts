@@ -19,7 +19,7 @@ shortcuts='
 [ Colors ]              Switch colo[u]r scheme                                  @$execute i3-colors --menu
 [ Settings ]            Change i3 [s]ettings by group                           @$execute i3-settings --menu
 
-[ Files ]               Open file manager - places, folders, files              @$execute i3-file-manager --menu
+[ Files ]               Open file manager - places, directories, files              @$execute i3-file-manager --menu
                         Open [f]ile                                             @$execute i3-file-manager --list files
                         Open [d]irectory                                        @$execute i3-file-manager --list directories
 

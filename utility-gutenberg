@@ -168,7 +168,7 @@ url_mirror="gutenberg.pglaf.org::gutenberg-epub/"
 seconds_wait=300
 seconds_start=5
 
-# folder and file names
+# directory and file names
 
 name_mirror="Gutenberg"
 name_library="epub"

@@ -6,13 +6,13 @@
 
 music_mirror_match_find () {
 
-	# new name of a device folder renamed on the external drive, empty when none
+	# new name of a device directory renamed on the external drive, empty when none
 	# 1 - CD NN and DISC NN alike - same number
-	# 2 - parent folder name in front of the old name
-	# 3 - a single folder whose name starts or ends with the old name
+	# 2 - parent directory name in front of the old name
+	# 3 - a single directory whose name starts or ends with the old name
 
 	local directory_external="${1}"
-	local name_folder="${2}"
+	local name_directory="${2}"
 	local name_parent="${3}"
 	local pattern_disc="^(CD|DISC)[[:space:]]*0*([0-9]+)$"
 	local separator_name=" "
@@ -23,7 +23,7 @@ music_mirror_match_find () {
 
 	local -a list_candidates=()
 
-	if [[ "${name_folder}" =~ ${pattern_disc} ]]
+	if [[ "${name_directory}" =~ ${pattern_disc} ]]
 	then
 		number_disc="${BASH_REMATCH[2]}"
 
@@ -45,16 +45,16 @@ music_mirror_match_find () {
 		fi
 	fi
 
-	if [ -n "${name_parent}" ] && [ -d "${directory_external}/${name_parent}${separator_name}${name_folder}" ]
+	if [ -n "${name_parent}" ] && [ -d "${directory_external}/${name_parent}${separator_name}${name_directory}" ]
 	then
-		echo "${name_parent}${separator_name}${name_folder}"
+		echo "${name_parent}${separator_name}${name_directory}"
 
 		return 0
 	fi
 
 	list_candidates=()
 
-	for directory_candidate in "${directory_external}/${name_folder}${separator_name}"*/ "${directory_external}/"*"${separator_name}${name_folder}"/
+	for directory_candidate in "${directory_external}/${name_directory}${separator_name}"*/ "${directory_external}/"*"${separator_name}${name_directory}"/
 	do
 		if [ -d "${directory_candidate}" ]
 		then
@@ -70,42 +70,43 @@ music_mirror_match_find () {
 
 music_mirror_rename () {
 
-	# device folders renamed to their external drive names top down at every depth
+	# device directories renamed to their external drive names top down at every depth
 	# executing renames on the device keeping files, the mirror copies only differences afterwards
-	# dry run lists renames and checks deeper folders under their future name
+	# dry run lists renames and checks deeper directories under their future name
 	# runs from music-mirror using its option_execute and list_paths_renamed
 
 	local directory_external="${1}"
 	local directory_device="${2}"
 	local path_relative="${3}"
+	local label_renamed="Renamed on external drive"
 
-	local directory_folder
-	local name_folder
+	local directory_item
+	local name_directory
 	local name_parent
 	local name_renamed
-	local path_folder
+	local path_directory
 	local path_renamed
 
 	name_parent="$(basename -- "${directory_external}")"
 
-	for directory_folder in "${directory_device}"/*/
+	for directory_item in "${directory_device}"/*/
 	do
-		if [ ! -d "${directory_folder}" ]
+		if [ ! -d "${directory_item}" ]
 		then
 			continue
 		fi
 
-		name_folder="$(basename -- "${directory_folder}")"
-		path_folder="${path_relative:+${path_relative}/}${name_folder}"
+		name_directory="$(basename -- "${directory_item}")"
+		path_directory="${path_relative:+${path_relative}/}${name_directory}"
 
-		if [ -d "${directory_external}/${name_folder}" ]
+		if [ -d "${directory_external}/${name_directory}" ]
 		then
-			music_mirror_rename "${directory_external}/${name_folder}" "${directory_device}/${name_folder}" "${path_folder}"
+			music_mirror_rename "${directory_external}/${name_directory}" "${directory_device}/${name_directory}" "${path_directory}"
 
 			continue
 		fi
 
-		name_renamed="$(music_mirror_match_find "${directory_external}" "${name_folder}" "${name_parent}")"
+		name_renamed="$(music_mirror_match_find "${directory_external}" "${name_directory}" "${name_parent}")"
 
 		if [ -z "${name_renamed}" ]
 		then
@@ -114,17 +115,17 @@ music_mirror_rename () {
 
 		path_renamed="${path_relative:+${path_relative}/}${name_renamed}"
 
-		frobulator.inf "Renamed on external drive" "[ '${path_folder}' >> '${name_renamed}' ]"
+		frobulator.inf "${label_renamed}" "[ '${path_directory}' >> '${name_renamed}' ]"
 
 		if [ "${option_execute}" = "true" ] && [ ! -e "${directory_device}/${name_renamed}" ]
 		then
-			mv -- "${directory_device}/${name_folder}" "${directory_device}/${name_renamed}"
+			mv -- "${directory_device}/${name_directory}" "${directory_device}/${name_renamed}"
 
 			music_mirror_rename "${directory_external}/${name_renamed}" "${directory_device}/${name_renamed}" "${path_renamed}"
 		else
-			list_paths_renamed+=("${path_folder}")
+			list_paths_renamed+=("${path_directory}")
 
-			music_mirror_rename "${directory_external}/${name_renamed}" "${directory_device}/${name_folder}" "${path_folder}"
+			music_mirror_rename "${directory_external}/${name_renamed}" "${directory_device}/${name_directory}" "${path_directory}"
 		fi
 	done
 }
@@ -132,13 +133,13 @@ music_mirror_rename () {
 music-mirror () {
 
 	# external drive music mirrored to every reachable kde connect device, priority devices first
-	# folders renamed on the external drive renamed on the device first at every depth, see music_mirror_match_find
-	# internal and sd card music folders used as one library, internal storage first
-	# folder by folder for the folders each device keeps, mirrored where they are
-	# each subfolder of a device folder mirrored, or the folder itself when it has none
+	# directories renamed on the external drive renamed on the device first at every depth, see music_mirror_match_find
+	# internal and sd card music directories used as one library, internal storage first
+	# directory by directory for the directories each device keeps, mirrored where they are
+	# each subdirectory of a device directory mirrored, or the directory itself when it has none
 	# usage: music-mirror [-r] [utility-add-remove options: -e execute / -y skip confirmation]
-	# -r full resync mirrors each top device folder whole and adds subfolders it lacks
-	# without options every folder is a dry run
+	# -r full resync mirrors each top device directory whole and adds subdirectories it lacks
+	# without options every directory is a dry run
 
 	local directory_media="/media"
 	local name_external="external"
@@ -166,13 +167,17 @@ music-mirror () {
 	local separator_path_start=" |"
 	local separator_path_end="| "
 	local format_path_marker="${separator_path_start}%s${separator_path_end}"
+	local label_external_missing="External music directory not found"
+	local label_device_skipped="Skipped - music directory not found or empty"
+	local label_music_directory="Music directory"
+	local label_path_earlier="Skipped - also in an earlier music directory"
 
 	local directory_music_device
 	local directory_mount
 	local path_utility
 	local directory_candidate
-	local directory_folder_device
-	local directory_subfolder_device
+	local directory_item_device
+	local directory_subdirectory_device
 	local path_relative
 	local line_device
 	local id_device
@@ -195,15 +200,15 @@ music-mirror () {
 	local -a list_devices=()
 	local -a list_devices_ordered=()
 	local -a list_entries_candidate=()
-	local -a list_subfolders_device=()
+	local -a list_subdirectories_device=()
 	local -a list_paths_relative=()
 	local -a list_directories_device=()
 	local -a list_directories_ordered=()
 	local -a list_options=()
 	local -a list_paths_renamed=()
 	local text_paths_renamed
-	local text_folders_seen
-	local name_folder_top
+	local text_directories_seen
+	local name_directory_top
 	local index_path
 	local id_user
 	local directory_mount_default
@@ -219,7 +224,7 @@ music-mirror () {
 
 	if [ ! -d "${directory_music_external}" ]
 	then
-		frobulator.err "External music folder not found" "[ ${directory_music_external} ]"
+		frobulator.err "${label_external_missing}" "[ ${directory_music_external} ]"
 
 		return 1
 	fi
@@ -286,7 +291,7 @@ music-mirror () {
 
 	path_qdbus="$(command -v qdbus)"
 
-	# dry run unless utility-add-remove is told to execute, device folder renames follow the same rule
+	# dry run unless utility-add-remove is told to execute, device directory renames follow the same rule
 
 	# -r kept here, every other option passed on to utility-add-remove
 
@@ -340,7 +345,7 @@ music-mirror () {
 		fi
 
 		# storage places reported by kde connect as path and name per line, internal storage and sd cards
-		# places taken from kde connect since the storage folder itself cannot be listed on the device
+		# places taken from kde connect since the storage directory itself cannot be listed on the device
 
 		list_directories_device=()
 
@@ -371,8 +376,8 @@ music-mirror () {
 			fi
 		done
 
-		# every music folder holding anything used, internal storage first, then sd cards
-		# one library across them: each folder is mirrored where it already is on the device
+		# every music directory holding anything used, internal storage first, then sd cards
+		# one library across them: each directory is mirrored where it already is on the device
 
 		list_directories_music_device=()
 
@@ -388,19 +393,19 @@ music-mirror () {
 
 		if [ "${#list_directories_music_device[@]}" -eq 0 ]
 		then
-			frobulator.wrn "Skipped - music folder not found or empty" "[ ${name_device} ]"
+			frobulator.wrn "${label_device_skipped}" "[ ${name_device} ]"
 
 			continue
 		fi
 
 		list_directories_target=()
-		text_folders_seen=""
+		text_directories_seen=""
 
 		for directory_music_device in "${list_directories_music_device[@]}"
 		do
-			frobulator.inf "Music folder" "[ ${directory_music_device#"${directory_mount}"/} ]"
+			frobulator.inf "${label_music_directory}" "[ ${directory_music_device#"${directory_mount}"/} ]"
 
-			# renames first so the mirror finds device folders under their new names
+			# renames first so the mirror finds device directories under their new names
 
 			list_paths_renamed=()
 
@@ -408,44 +413,44 @@ music-mirror () {
 
 			text_paths_renamed+="$(printf "${format_path_marker}" "${list_paths_renamed[@]}")"
 
-			# folder list: subfolders kept on the device or the folder itself when it has none
-			# folders already found in an earlier music folder left out, the earlier copy mirrored
-			# top folders may be split across music folders, each part mirrored where it is
+			# directory list: subdirectories kept on the device or the directory itself when it has none
+			# directories already found in an earlier music directory left out, the earlier copy mirrored
+			# top directories may be split across music directories, each part mirrored where it is
 
 			list_paths_candidate=()
 
-			for directory_folder_device in "${directory_music_device}"/*/
+			for directory_item_device in "${directory_music_device}"/*/
 			do
-				if [ ! -d "${directory_folder_device}" ]
+				if [ ! -d "${directory_item_device}" ]
 				then
 					continue
 				fi
 
-				name_folder_top="$(basename -- "${directory_folder_device}")"
+				name_directory_top="$(basename -- "${directory_item_device}")"
 
-				list_subfolders_device=("${directory_folder_device}"*/)
+				list_subdirectories_device=("${directory_item_device}"*/)
 
 				if [ "${option_resync}" = "true" ]
 				then
-					list_paths_candidate+=("${name_folder_top}")
-				elif [ -d "${list_subfolders_device[0]}" ]
+					list_paths_candidate+=("${name_directory_top}")
+				elif [ -d "${list_subdirectories_device[0]}" ]
 				then
-					for directory_subfolder_device in "${list_subfolders_device[@]}"
+					for directory_subdirectory_device in "${list_subdirectories_device[@]}"
 					do
-						list_paths_candidate+=("${name_folder_top}/$(basename -- "${directory_subfolder_device}")")
+						list_paths_candidate+=("${name_directory_top}/$(basename -- "${directory_subdirectory_device}")")
 					done
 				else
-					list_paths_candidate+=("${name_folder_top}")
+					list_paths_candidate+=("${name_directory_top}")
 				fi
 			done
 
 			for path_relative in "${list_paths_candidate[@]}"
 			do
-				if [[ "${text_folders_seen}" == *"${separator_path_start}${path_relative}${separator_path_end}"* ]] ||
-				   [[ "${text_folders_seen}" == *"${separator_path_start}${path_relative%%/*}${separator_path_end}"* ]] ||
-				   [[ "${text_folders_seen}" == *"${separator_path_start}${path_relative}/"* ]]
+				if [[ "${text_directories_seen}" == *"${separator_path_start}${path_relative}${separator_path_end}"* ]] ||
+				   [[ "${text_directories_seen}" == *"${separator_path_start}${path_relative%%/*}${separator_path_end}"* ]] ||
+				   [[ "${text_directories_seen}" == *"${separator_path_start}${path_relative}/"* ]]
 				then
-					frobulator.wrn "Skipped - also in an earlier music folder" "[ '${path_relative}' ]"
+					frobulator.wrn "${label_path_earlier}" "[ '${path_relative}' ]"
 
 					continue
 				fi
@@ -456,11 +461,11 @@ music-mirror () {
 
 			for path_relative in "${list_paths_candidate[@]}"
 			do
-				text_folders_seen+="${separator_path_start}${path_relative}${separator_path_end}"
+				text_directories_seen+="${separator_path_start}${path_relative}${separator_path_end}"
 			done
 		done
 
-		# each folder mirrored on its own from the external drive into the music folder holding it
+		# each directory mirrored on its own from the external drive into the music directory holding it
 
 		for index_path in "${!list_paths_relative[@]}"
 		do
@@ -469,7 +474,7 @@ music-mirror () {
 
 			if [ ! -d "${directory_music_external}/${path_relative}" ]
 			then
-				# dry run mirrors renamed folders once the renames are executed
+				# dry run mirrors renamed directories once the renames are executed
 
 				if [[ "${text_paths_renamed}" == *"${separator_path_start}${path_relative}${separator_path_end}"* ]] ||
 				   [[ "${text_paths_renamed}" == *"${separator_path_start}${path_relative%/*}${separator_path_end}"* ]]

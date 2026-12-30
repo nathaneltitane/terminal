@@ -130,7 +130,7 @@ screen_lock="${value_screen_cryptograph}"
 path_screensaver="${directory_script}/${name_script_screensaver}"
 argument_cryptograph="--cryptograph"
 
-# xsecurelock takes its modules by absolute path, their names starting with saver_ and auth_, kept in the private runtime folder
+# xsecurelock takes its modules by absolute path, their names starting with saver_ and auth_, kept in the private runtime directory
 
 directory_modules_lock="${directory_runtime}/i3-lock-modules"
 name_module_saver="saver_i3-cryptograph"
