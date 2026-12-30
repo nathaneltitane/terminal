@@ -75,7 +75,7 @@ declare -A labels_option=(
 declare -A options_lock_screen=(
 	[cryptograph]="characters characters_per_second font font_size"
 	[void]="symbol_entered symbol_validated font_size"
-	[hive]="fill font_size"
+	[hive]="fill appearance font_size"
 )
 
 declare -A labels_option_lock=(
@@ -228,6 +228,19 @@ declare -A percents_fill_hive=(
 	[random]=50
 	[full]=100
 	[hollow]=0
+)
+
+# the hive lock appearance at the start of each lock: ring by ring from the centre, at once, cell by cell at random, in one line winding out from the centre or column by column from the left
+
+parameter_appearance="--appearance"
+name_appearance_default="concentric"
+
+axis_cryptograph_appearance=(
+	$'concentric\t--appearance\tconcentric'
+	$'static\t--appearance\tstatic'
+	$'scatter\t--appearance\tscatter'
+	$'spiral\t--appearance\tspiral'
+	$'sweep\t--appearance\tsweep'
 )
 
 axis_cryptograph_color () {
@@ -426,6 +439,22 @@ ratio_diameter_radius = 2
 scale_whole = 1
 seconds_beehive_poll = 0.1
 
+# the hive appears progressively at the start of each lock: concentric ring by ring from the centre, static at once, scatter cell by cell at random,
+# spiral in one line winding out from the centre, sweep column by column from the left (2026-12-29)
+# every hexagon appears as its outline first, a filled one fills in one ring later, the password window shows the hive at once after a refused or cleared password
+
+appearance_concentric = "concentric"
+appearance_static = "static"
+appearance_scatter = "scatter"
+appearance_spiral = "spiral"
+appearance_sweep = "sweep"
+appearances_beehive = (appearance_concentric, appearance_static, appearance_scatter, appearance_spiral, appearance_sweep)
+milliseconds_appearance = 750
+milliseconds_appearance_frame = 25
+count_rings_appearance = count_rings_beehive + 1
+share_lag_fill = 1 / count_rings_appearance
+order_first = 0
+
 # the typed row zigzags across the middle of the hive on its positions, a column each from the middle outward, right first
 # each column half a hexagon up or down from the one before it at random, never more than one hexagon from the middle, the zigzag picked once per lock
 # one hollow hexagon per typed character, all filled once entered (2026-12-29)
@@ -470,7 +499,8 @@ index_argument_color_accepted = 20
 index_argument_color_refused = 21
 index_argument_percent_filled = 22
 index_argument_seed = 23
-index_argument_monitors = 24
+index_argument_appearance = 24
+index_argument_monitors = 25
 signals_interruption = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)
 
 # modes: its own window over the screen, the saver window of the locker, or the authentication window of the locker reading the keys typed
@@ -710,6 +740,9 @@ pixel_refused = argument_color_read(index_argument_color_refused, pixel_symbol)
 percent_filled_beehive = min(percent_whole, max(0, argument_number_read(index_argument_percent_filled, percent_filled_beehive_default)))
 seed_beehive = argument_number_read(index_argument_seed, seed_none)
 random_beehive = random.Random(seed_beehive if seed_beehive != seed_none else None)
+random_appearance = random.Random()
+appearance_beehive = argument_read(index_argument_appearance, appearance_concentric)
+appearance_beehive = appearance_beehive if appearance_beehive in appearances_beehive else appearance_concentric
 values_monitors = [argument_number_read(index_argument, -1) for index_argument in range(index_argument_monitors, len(sys.argv))]
 indexes_character = {character_cell: index_cell for index_cell, character_cell in enumerate(characters_cells)}
 
@@ -1606,10 +1639,35 @@ def monitors_hive_find():
 hives_monitor = monitors_hive_find()
 
 fills_beehive = {}
+orders_beehive = {}
 
-def beehive_frame_draw():
+def hexagon_order_find(index_column, level_hexagon):
+
+	# use to place a hexagon of the hive in its appearance, from 0 for the first shown to below 1 for the last, from its column and its level in half hexagons
+	# its ring is its distance from the middle hexagon, a column step each and a hexagon step for each two levels past the column distance
+
+	distance_column = abs(index_column)
+	ring_hexagon = distance_column + max(0, (abs(level_hexagon) - distance_column) // levels_row)
+
+	if appearance_beehive == appearance_concentric:
+		return ring_hexagon / count_rings_appearance
+
+	if appearance_beehive == appearance_scatter:
+		return random_appearance.random()
+
+	if appearance_beehive == appearance_spiral:
+		angle_hexagon = math.atan2(level_hexagon * ratio_row_step_radius / levels_row, index_column * ratio_column_step_radius) % math.tau
+		return (ring_hexagon + angle_hexagon / math.tau) / count_rings_appearance
+
+	if appearance_beehive == appearance_sweep:
+		return (index_column + count_rings_beehive) / count_beehive_middle
+
+	return order_first
+
+def beehive_frame_draw(share_shown=None):
 
 	# use to draw the beehive centred on every monitor as one whole frame, columns of hexagons in the symbol colour, each filled or hollow as first picked
+	# with share_shown only the hexagons whose order it reached, as outlines until it passes their order by the fill lag, the whole hive without it
 
 	def beehive_draw():
 		library_x.XSetForeground(display, context_cryptograph, pixel_symbol)
@@ -1625,13 +1683,45 @@ def beehive_frame_draw():
 					if key_hexagon not in fills_beehive:
 						fills_beehive[key_hexagon] = random_beehive.randrange(percent_whole) < percent_filled_beehive
 
-					hexagon_draw(x_centre + index_column * shape_hive.step_column, y_first + index_hexagon * shape_hive.step_row, fills_beehive[key_hexagon], shape_hive)
+					filled = fills_beehive[key_hexagon]
+
+					if share_shown is not None:
+						if key_hexagon not in orders_beehive:
+							orders_beehive[key_hexagon] = hexagon_order_find(index_column, levels_row * index_hexagon - (count_column - 1))
+
+						if orders_beehive[key_hexagon] > share_shown:
+							continue
+
+						filled = filled and orders_beehive[key_hexagon] + share_lag_fill <= share_shown
+
+					hexagon_draw(x_centre + index_column * shape_hive.step_column, y_first + index_hexagon * shape_hive.step_row, filled, shape_hive)
 
 	frame_draw(beehive_draw)
 
+def beehive_appear():
+
+	# use to show the hive coming in over the appearance time, a frame each frame time, the fill lag added so the last filled hexagons fill in too
+
+	seconds_start = time.monotonic()
+	seconds_appearance = milliseconds_appearance / milliseconds_second
+
+	while True:
+		seconds_passed = time.monotonic() - seconds_start
+
+		if seconds_passed >= seconds_appearance:
+			return
+
+		beehive_frame_draw(seconds_passed / seconds_appearance * (scale_whole + share_lag_fill))
+		library_x.XFlush(display)
+		events_expose_read()
+		time.sleep(milliseconds_appearance_frame / milliseconds_second)
+
 def beehive_run():
 
-	# use to keep the beehive shown in the locker window until the locker ends it, redrawn when uncovered
+	# use to keep the beehive shown in the locker window until the locker ends it, redrawn when uncovered, after its appearance unless static
+
+	if appearance_beehive != appearance_static:
+		beehive_appear()
 
 	beehive_frame_draw()
 	library_x.XFlush(display)
@@ -2661,6 +2751,7 @@ screensaver_cryptograph_command () {
 		"${color_lock_refused:-${color_urgent}}"
 		"${percents_fill_hive[${parameters_cryptograph[${parameter_fill}]:-${name_fill_default}}]:-${percents_fill_hive[${name_fill_default}]}}"
 		"${seed_beehive}"
+		"${parameters_cryptograph[${parameter_appearance}]:-${name_appearance_default}}"
 		"${list_monitors[@]}"
 	)
 
