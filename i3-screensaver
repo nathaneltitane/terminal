@@ -75,7 +75,7 @@ declare -A labels_option=(
 declare -A options_lock_screen=(
 	[cryptograph]="characters characters_per_second font font_size"
 	[void]="symbol_entered symbol_validated font_size"
-	[hive]="fill appearance font_size"
+	[hive]="fill appearance appearance_milliseconds font_size"
 )
 
 declare -A labels_option_lock=(
@@ -110,6 +110,7 @@ declare -A formats_option=(
 	[cryptograph_characters_per_second]=$'--speed\t%s'
 	[cryptograph_font_size]=$'--size\t%s'
 	[cryptograph_color]=$'--color\t%s'
+	[cryptograph_appearance_milliseconds]=$'--appearance-milliseconds\t%s'
 )
 
 declare -A ranges_option=(
@@ -242,6 +243,11 @@ axis_cryptograph_appearance=(
 	$'spiral\t--appearance\tspiral'
 	$'sweep\t--appearance\tsweep'
 )
+
+# the time the hive takes to appear, in milliseconds, unused by the static appearance
+
+parameter_appearance_milliseconds="--appearance-milliseconds"
+axis_cryptograph_appearance_milliseconds=( 500 250 750 1000 1500 )
 
 axis_cryptograph_color () {
 
@@ -419,7 +425,7 @@ angle_hexagon_step_degrees = 60
 ratio_radius_width_hexagon = 0.5
 ratio_column_step_radius = 1.5
 ratio_row_step_radius = math.sqrt(3)
-ratio_inset_line = 1 / math.sqrt(3)
+ratio_inset_edge = 2 / math.sqrt(3)
 percent_gap_beehive = 10
 percent_filled_beehive_default = 50
 
@@ -429,7 +435,6 @@ seed_none = -1
 percent_whole = 100
 shape_convex = 2
 mode_coordinates_origin = 0
-pixels_inset_outline = 1
 
 # the hive keeps the hexagon size of the setting while it fits its monitor within the margin, else every hexagon, gap, outline and the typed row shrink together, nothing cut (2026-12-29)
 
@@ -449,7 +454,7 @@ appearance_scatter = "scatter"
 appearance_spiral = "spiral"
 appearance_sweep = "sweep"
 appearances_beehive = (appearance_concentric, appearance_static, appearance_scatter, appearance_spiral, appearance_sweep)
-milliseconds_appearance = 750
+milliseconds_appearance_default = 500
 milliseconds_appearance_frame = 25
 count_rings_appearance = count_rings_beehive + 1
 share_lag_fill = 1 / count_rings_appearance
@@ -462,14 +467,12 @@ order_first = 0
 
 levels_zigzag_maximum = 2
 levels_row = 2
-# a hollow hexagon keeps inside the outer edge of a filled one, one pixel in for the rounded corners, its line a share of the cell width
+# a hollow hexagon is the filled one with its inside in the background colour, the same outer edge pixel for pixel, its edge a share of the cell width (2026-12-31)
+# a line drawn around a smaller path left the hollow hexagon smaller, the filled one grew over it on enter (2026-12-31)
 
 count_beehive_middle = 2 * count_rings_beehive + 1
 percent_line_hexagon = 10
 width_line_minimum = 1
-style_line_solid = 0
-style_cap_butt = 1
-style_join_miter = 0
 name_class_default = "i3-screensaver"
 text_begin_default = "-----BEGIN PRIVATE KEY-----"
 text_end_default = "-----END PRIVATE KEY-----"
@@ -500,7 +503,8 @@ index_argument_color_refused = 21
 index_argument_percent_filled = 22
 index_argument_seed = 23
 index_argument_appearance = 24
-index_argument_monitors = 25
+index_argument_appearance_milliseconds = 25
+index_argument_monitors = 26
 signals_interruption = (signal.SIGTERM, signal.SIGINT, signal.SIGHUP)
 
 # modes: its own window over the screen, the saver window of the locker, or the authentication window of the locker reading the keys typed
@@ -656,8 +660,6 @@ library_x.XCreateGC.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_ulong,
 library_x.XSetForeground.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_ulong]
 library_x.XFillRectangle.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_uint, ctypes.c_uint]
 library_x.XFillPolygon.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_int]
-library_x.XDrawLines.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_int]
-library_x.XSetLineAttributes.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint, ctypes.c_int, ctypes.c_int, ctypes.c_int]
 library_x.XCreateImage.restype = ctypes.c_void_p
 library_x.XCreateImage.argtypes = [ctypes.c_void_p, ctypes.c_void_p, ctypes.c_uint, ctypes.c_int, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint, ctypes.c_uint, ctypes.c_int, ctypes.c_int]
 library_x.XPutImage.argtypes = [ctypes.c_void_p, ctypes.c_ulong, ctypes.c_void_p, ctypes.c_void_p, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_int, ctypes.c_uint, ctypes.c_uint]
@@ -743,6 +745,7 @@ random_beehive = random.Random(seed_beehive if seed_beehive != seed_none else No
 random_appearance = random.Random()
 appearance_beehive = argument_read(index_argument_appearance, appearance_concentric)
 appearance_beehive = appearance_beehive if appearance_beehive in appearances_beehive else appearance_concentric
+milliseconds_appearance = max(milliseconds_appearance_frame, argument_number_read(index_argument_appearance_milliseconds, milliseconds_appearance_default))
 values_monitors = [argument_number_read(index_argument, -1) for index_argument in range(index_argument_monitors, len(sys.argv))]
 indexes_character = {character_cell: index_cell for index_cell, character_cell in enumerate(characters_cells)}
 
@@ -1300,7 +1303,7 @@ def honeycomb_frame_draw(count_typed, filled, pixel_hexagon):
 
 		for x_centre, y_centre, shape_hive in hives_monitor:
 			for offset_column, level_hexagon in positions_shown:
-				hexagon_draw(x_centre + offset_column * shape_hive.step_column, y_centre + level_hexagon * shape_hive.step_row / divisor_centre, filled, shape_hive)
+				hexagon_draw(x_centre + offset_column * shape_hive.step_column, y_centre + level_hexagon * shape_hive.step_row / divisor_centre, filled, shape_hive, pixel_hexagon)
 
 	frame_draw(honeycomb_draw)
 
@@ -1587,40 +1590,49 @@ points_hexagon = (PointX * (sides_hexagon + 1))()
 
 def hexagon_corners_find(radius_corners):
 
-	# use to list the corner offsets of a flat top hexagon of radius_corners
+	# use to list the corner offsets of a flat top hexagon of radius_corners in whole pixels, rounded once so every hexagon has the same corners (2026-12-31)
 
-	return [(radius_corners * math.cos(math.radians(angle_hexagon_first_degrees + index_corner * angle_hexagon_step_degrees)), radius_corners * math.sin(math.radians(angle_hexagon_first_degrees + index_corner * angle_hexagon_step_degrees))) for index_corner in range(sides_hexagon)]
+	return [(round(radius_corners * math.cos(math.radians(angle_hexagon_first_degrees + index_corner * angle_hexagon_step_degrees))), round(radius_corners * math.sin(math.radians(angle_hexagon_first_degrees + index_corner * angle_hexagon_step_degrees)))) for index_corner in range(sides_hexagon)]
 
 class ShapeHive:
 
 	# the hexagon of the hive and of the typed row at a scale of the setting size: its steps, its corners, its outline inset to keep inside the outer edge
+	# the steps in whole pixels, the row step a whole number of levels, so every gap between the hexagons is the same, rounded centres and corners made them uneven (2026-12-31)
 
 	def __init__(self, scale_shape):
 
 		radius_scaled = radius_hexagon * scale_shape
 		radius_drawn = radius_scaled * (percent_whole - percent_gap_beehive) / percent_whole
 
-		self.step_column = radius_scaled * ratio_column_step_radius
-		self.step_row = radius_scaled * ratio_row_step_radius
+		self.step_column = round(radius_scaled * ratio_column_step_radius)
+		self.step_row = levels_row * round(radius_scaled * ratio_row_step_radius / levels_row)
 		self.width_line = max(width_line_minimum, round(width_cell * scale_shape * percent_line_hexagon / percent_whole))
 		self.corners_filled = hexagon_corners_find(radius_drawn)
-		self.corners_outline = hexagon_corners_find(radius_drawn - self.width_line * ratio_inset_line - pixels_inset_outline)
+		self.corners_inside = hexagon_corners_find(radius_drawn - self.width_line * ratio_inset_edge)
 
-def hexagon_draw(x_hexagon, y_hexagon, filled, shape_hive):
+def polygon_fill(x_pixel, y_pixel, corners_polygon):
 
-	# use to draw one hexagon of shape_hive centred on x_hexagon and y_hexagon, filled or as its outline, in the current colour
+	# use to fill a hexagon of the given corner offsets around a whole pixel centre in the current colour
 
-	corners_drawn = shape_hive.corners_filled if filled else shape_hive.corners_outline
+	for index_corner, (offset_x, offset_y) in enumerate(corners_polygon):
+		points_hexagon[index_corner].x = x_pixel + offset_x
+		points_hexagon[index_corner].y = y_pixel + offset_y
 
-	for index_corner, (offset_x, offset_y) in enumerate(corners_drawn + corners_drawn[:1]):
-		points_hexagon[index_corner].x = round(x_hexagon + offset_x)
-		points_hexagon[index_corner].y = round(y_hexagon + offset_y)
+	library_x.XFillPolygon(display, drawable_cryptograph, context_cryptograph, points_hexagon, sides_hexagon, shape_convex, mode_coordinates_origin)
 
-	if filled:
-		library_x.XFillPolygon(display, drawable_cryptograph, context_cryptograph, points_hexagon, sides_hexagon, shape_convex, mode_coordinates_origin)
-	else:
-		library_x.XSetLineAttributes(display, context_cryptograph, shape_hive.width_line, style_line_solid, style_cap_butt, style_join_miter)
-		library_x.XDrawLines(display, drawable_cryptograph, context_cryptograph, points_hexagon, sides_hexagon + 1, mode_coordinates_origin)
+def hexagon_draw(x_hexagon, y_hexagon, filled, shape_hive, pixel_hexagon):
+
+	# use to draw one hexagon of shape_hive centred on x_hexagon and y_hexagon in pixel_hexagon, a hollow one with its inside in the background colour
+
+	x_pixel = round(x_hexagon)
+	y_pixel = round(y_hexagon)
+
+	library_x.XSetForeground(display, context_cryptograph, pixel_hexagon)
+	polygon_fill(x_pixel, y_pixel, shape_hive.corners_filled)
+
+	if not filled:
+		library_x.XSetForeground(display, context_cryptograph, pixel_background)
+		polygon_fill(x_pixel, y_pixel, shape_hive.corners_inside)
 
 def monitors_hive_find():
 
@@ -1694,7 +1706,7 @@ def beehive_frame_draw(share_shown=None):
 
 						filled = filled and orders_beehive[key_hexagon] + share_lag_fill <= share_shown
 
-					hexagon_draw(x_centre + index_column * shape_hive.step_column, y_first + index_hexagon * shape_hive.step_row, filled, shape_hive)
+					hexagon_draw(x_centre + index_column * shape_hive.step_column, y_first + index_hexagon * shape_hive.step_row, filled, shape_hive, pixel_symbol)
 
 	frame_draw(beehive_draw)
 
@@ -2752,6 +2764,7 @@ screensaver_cryptograph_command () {
 		"${percents_fill_hive[${parameters_cryptograph[${parameter_fill}]:-${name_fill_default}}]:-${percents_fill_hive[${name_fill_default}]}}"
 		"${seed_beehive}"
 		"${parameters_cryptograph[${parameter_appearance}]:-${name_appearance_default}}"
+		"${parameters_cryptograph[${parameter_appearance_milliseconds}]:-${axis_cryptograph_appearance_milliseconds[0]}}"
 		"${list_monitors[@]}"
 	)
 
@@ -2908,7 +2921,7 @@ then
 		name_screen_lock="${name_screen_lock_hive}"
 	fi
 
-	# its colours from the lock colour settings, a state colour shared under LOCK while the screen's own is shared
+	# its colours from the lock colour settings of its screen
 
 	color_lock_fill="$(lock_color_find "${name_screen_lock}" "${kind_color_lock_fill}")"
 	color_lock_text="$(lock_color_find "${name_screen_lock}" "${kind_color_lock_text}")"

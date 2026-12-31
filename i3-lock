@@ -197,7 +197,10 @@ list_arguments_wait_end=(
 
 file_log_lock="${directory_state}/lock-log"
 count_lines_log_maximum=500
-seconds_watch_lock=5
+
+# the watch reads the monitors and the top windows each half second, a window stacked above the lock shows at most that long before the lock is raised again (2026-12-31)
+
+seconds_watch_lock=0.5
 format_log_lock='%(%F %T)T %s %s\n'
 event_log_start="start"
 event_log_monitors="monitors"
@@ -657,7 +660,7 @@ lock_settings_read () {
 	duration_unlock_milliseconds="${settings_current[${name_setting_duration_unlock}]:-${duration_unlock_milliseconds}}"
 	switch_lock="${settings_current[${name_setting_lock}]:-${switch_lock}}"
 
-	# the symbol lock colours: its fill, the lock symbol, and the unlock symbol in the accepted colour, shared under LOCK while its own is shared
+	# the symbol lock colours: its fill, the lock symbol, and the unlock symbol in its accepted colour
 
 	color_fill_lock="$(lock_color_find "${value_screen_symbol}" "${kind_color_lock_fill}")"
 	color_lock="${color_fill_lock#\#}"

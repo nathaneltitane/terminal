@@ -375,12 +375,10 @@ list_colors_choice=(
 
 background_color_default="${value_color_scheme}"
 
-# lock colours: four state colours shared under LOCK, a lock screen state colour follows its shared one while it holds the shared value, its fill and text or symbol colours are its own (2026-12-29)
+# lock colours: the four state colours set once in the lock group for every lock screen, each lock screen its own fill and text or symbol colour (2026-12-31)
 
-value_color_lock_shared="shared"
-
-prefix_setting_color_lock="lock_color_"
 format_setting_color_lock_screen="lock_%s_color_%s"
+format_setting_color_lock_state="lock_color_%s"
 
 state_color_lock_typing="typing"
 state_color_lock_entered="entered"
@@ -404,13 +402,13 @@ declare -gA defaults_color_lock=(
 	[refused]="red"
 )
 
-# the colours of each lock screen in menu order, its own first, then the states it shows
+# the own colours of each lock screen in menu order, the state colours come from the lock group
 
 declare -gA colors_lock_screen=(
-	[void]="fill typing entered accepted refused"
-	[hive]="fill typing entered accepted refused"
-	[cryptograph]="fill text typing accepted refused"
-	[symbol]="fill symbol accepted"
+	[void]="fill"
+	[hive]="fill"
+	[cryptograph]="fill text"
+	[symbol]="fill symbol"
 )
 
 declare -gA defaults_color_lock_screen=(
@@ -1686,20 +1684,20 @@ background_color_code_find () {
 
 lock_color_value_find () {
 
-	# use to print the value of a lock screen colour from the caller's settings_current, the shared state value while it is shared or unset, the default without either
+	# use to print the value of a lock screen colour from the caller's settings_current, a state colour from the lock group, an own colour from its screen, the default while unset
 
 	local name_screen="${1}"
 	local name_color="${2}"
 	local name_setting
 	local value_color
 
-	printf -v name_setting "${format_setting_color_lock_screen}" "${name_screen}" "${name_color}"
-
-	value_color="${settings_current[${name_setting}]:-${defaults_color_lock_screen[${name_screen}_${name_color}]:-${value_color_lock_shared}}}"
-
-	if [ "${value_color}" = "${value_color_lock_shared}" ]
+	if [ -n "${defaults_color_lock[${name_color}]}" ]
 	then
-		value_color="${settings_current[${prefix_setting_color_lock}${name_color}]:-${defaults_color_lock[${name_color}]}}"
+		printf -v name_setting "${format_setting_color_lock_state}" "${name_color}"
+		value_color="${settings_current[${name_setting}]:-${defaults_color_lock[${name_color}]}}"
+	else
+		printf -v name_setting "${format_setting_color_lock_screen}" "${name_screen}" "${name_color}"
+		value_color="${settings_current[${name_setting}]:-${defaults_color_lock_screen[${name_screen}_${name_color}]}}"
 	fi
 
 	printf "${format_plain}" "${value_color}"
@@ -1708,7 +1706,7 @@ lock_color_value_find () {
 
 lock_color_find () {
 
-	# use to print the #RRGGBB code of a lock screen colour, its own, shared or default value, a fill in the fill role
+	# use to print the #RRGGBB code of a lock screen colour, its own or default value, a fill in the fill role
 
 	local role_color="${role_color_text}"
 

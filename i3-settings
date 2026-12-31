@@ -188,7 +188,6 @@ declare -A groups_setting=(
 
 declare -A parents_group=(
 	["outer gaps"]="gaps"
-	["shared colors"]="lock"
 	[tiled]="borders"
 	[floating]="borders"
 )
@@ -641,6 +640,18 @@ declare -A parents_setting=(
 	[background_image]="background"
 	[background_display]="background"
 )
+# a parent value after the other prefix shows the setting while the parent holds any other value (2026-12-30)
+
+prefix_value_other="!"
+
+# lock screen options shown only while another option of their screen holds the value, the hive appearance time unused by the static appearance
+
+declare -A parents_option_lock=(
+	[lock_hive_appearance_milliseconds]="lock_hive_appearance"
+)
+declare -A values_parent_option_lock=(
+	[lock_hive_appearance_milliseconds]="${prefix_value_other}static"
+)
 declare -A values_parent_setting=(
 	[focus_timer_break_duration_minutes]="on"
 	[screensaver_delay_minutes]="on"
@@ -845,9 +856,8 @@ name_setting_screen_lock="lock_screen"
 separator_option_fields=$'\t'
 format_option_fields='%s'
 
-# lock colour settings, the shared ones in a group of their own under the lock
+# lock colour settings: the four state colours as rows of the lock group for every lock screen, each screen its own fill and text or symbol colour under it (2026-12-31)
 
-group_colors_lock_shared="shared colors"
 word_color_setting="color"
 separator_label_color=" "
 pattern_color_setting='^#[0-9a-f]{6}$'
@@ -856,9 +866,6 @@ name_finder_color_fill="color_choice_fill_code_find"
 suffix_setting_color="_color"
 name_finder_title_color="color_highlight_title_find"
 
-# a lock screen colour holding the shared value follows the shared colour it names here, shown and marked as that colour, never by the word (2026-12-29)
-
-declare -A settings_followed_shared=()
 name_script_lock="i3-lock"
 list_screens_color_lock=( void hive cryptograph symbol )
 
@@ -910,8 +917,8 @@ screensaver_settings_add () {
 		choices_setting[${name_setting}]="$(IFS="${separator_choices}"; printf "${format_option_fields}" "${list_choices_option[*]}")"
 		defaults_setting[${name_setting}]="${list_choices_option[0]}"
 		scripts_setting[${name_setting}]="${name_script_screensaver}"
-		parents_setting[${name_setting}]="${name_setting_parent}"
-		values_parent_setting[${name_setting}]="${name_application}"
+		parents_setting[${name_setting}]="${parents_option_lock[${name_setting}]:-${name_setting_parent}}"
+		values_parent_setting[${name_setting}]="${values_parent_option_lock[${name_setting}]:-${name_application}}"
 
 		if [ -n "${minimum_option}" ]
 		then
@@ -950,7 +957,7 @@ screensaver_settings_add () {
 
 lock_color_setting_register () {
 
-	# use to fill the registry of one lock colour setting: its name, label, choices, default and finder, a lock screen one under its screen
+	# use to fill the registry of one lock colour setting: its name, label, choices, default and finder, a screen colour under its screen, a state colour a row of the lock group
 
 	local name_setting="${1}"
 	local name_color="${2}"
@@ -972,45 +979,35 @@ lock_color_setting_register () {
 	fi
 	finders_name_setting[${name_setting}]="${name_finder_title_color}"
 
-	if [ -n "${name_screen}" ] &&
-	   [ -n "${defaults_color_lock[${name_color}]}" ]
-	then
-		settings_followed_shared[${name_setting}]="${prefix_setting_color_lock}${name_color}"
-	fi
-
 	if [ -n "${name_screen}" ]
 	then
 		parents_setting[${name_setting}]="${name_setting_screen_lock}"
 		values_parent_setting[${name_setting}]="${name_screen}"
-	else
-		groups_setting[${name_setting}]="${group_colors_lock_shared}"
 	fi
 
 }
 
 lock_color_settings_add () {
 
-	# use to add the lock colour settings: the colours of each lock screen after its symbol settings, the shared state colours last in their own group
+	# use to add the lock colour settings: the own colours of each lock screen after its symbol settings, the four state colours last in the lock group
 
 	local item_setting
-	local name_state
 	local name_screen
 	local name_color
+	local name_state
 	local name_setting
 	local text_choices
-	local text_choices_screen
 	local list_colors_screen=()
-	local list_settings_shared=()
 	local list_settings_screens=()
+	local list_settings_states=()
 	local list_settings_ordered=()
 
 	text_choices="$(IFS="${separator_choices}"; printf "${format_option_fields}" "${list_colors_choice[*]}")"
-	text_choices_screen="${value_color_lock_shared}${separator_choices}${text_choices}"
 
 	for name_state in "${list_states_color_lock[@]}"
 	do
-		name_setting="${prefix_setting_color_lock}${name_state}"
-		list_settings_shared+=( "${name_setting}" )
+		printf -v name_setting "${format_setting_color_lock_state}" "${name_state}"
+		list_settings_states+=( "${name_setting}" )
 
 		lock_color_setting_register "${name_setting}" "${name_state}" "${text_choices}" "${defaults_color_lock[${name_state}]}"
 	done
@@ -1024,12 +1021,7 @@ lock_color_settings_add () {
 			printf -v name_setting "${format_setting_color_lock_screen}" "${name_screen}" "${name_color}"
 			list_settings_screens+=( "${name_setting}" )
 
-			if [ -n "${defaults_color_lock[${name_color}]}" ]
-			then
-				lock_color_setting_register "${name_setting}" "${name_color}" "${text_choices_screen}" "${value_color_lock_shared}" "${name_screen}"
-			else
-				lock_color_setting_register "${name_setting}" "${name_color}" "${text_choices}" "${defaults_color_lock_screen[${name_screen}_${name_color}]}" "${name_screen}"
-			fi
+			lock_color_setting_register "${name_setting}" "${name_color}" "${text_choices}" "${defaults_color_lock_screen[${name_screen}_${name_color}]}" "${name_screen}"
 		done
 	done
 
@@ -1043,7 +1035,7 @@ lock_color_settings_add () {
 
 		elif [ "${item_setting}" = "${name_setting_duration_unlock}" ]
 		then
-			list_settings_ordered+=( "${list_settings_shared[@]}" )
+			list_settings_ordered+=( "${list_settings_states[@]}" )
 		fi
 	done
 
@@ -1357,13 +1349,24 @@ setting_shown_check () {
 	# use to test whether the menu shows a setting, a setting with a parent only while the parent is shown and holds its value
 
 	local name_parent="${parents_setting[${1}]}"
+	local value_parent="${values_parent_setting[${1}]}"
 
 	if [ -z "${name_parent}" ]
 	then
 		return 0
 	fi
 
-	[ "${values_setting[${name_parent}]}" = "${values_parent_setting[${1}]}" ] &&
+	# a value after the other prefix: shown while the parent holds any other value
+
+	if [[ "${value_parent}" == "${prefix_value_other}"* ]]
+	then
+		[ "${values_setting[${name_parent}]}" != "${value_parent#"${prefix_value_other}"}" ] &&
+		setting_shown_check "${name_parent}"
+
+		return
+	fi
+
+	[ "${values_setting[${name_parent}]}" = "${value_parent}" ] &&
 	setting_shown_check "${name_parent}"
 
 }
@@ -2023,38 +2026,12 @@ value_case_set () {
 
 }
 
-setting_value_followed_find () {
-
-	# use to print the value a setting stands for, the value of the shared colour it follows while it holds the shared value
-
-	local name_setting="${1}"
-	local value_setting="${2}"
-	local name_followed="${settings_followed_shared[${name_setting}]}"
-
-	if [ "${value_setting}" = "${value_color_lock_shared}" ] &&
-	   [ -n "${name_followed}" ]
-	then
-		value_setting="${values_setting[${name_followed}]:-${defaults_setting[${name_followed}]}}"
-	fi
-
-	printf "${format_plain}" "${value_setting}"
-
-}
-
 value_display_format () {
 
 	# use to print a value for the menus in caps under the name its finder gives, a typed value of a setting that keeps its case as typed
 
 	local item_choice
 	local text_value="${2}"
-
-	if [ "${2}" = "${value_color_lock_shared}" ] &&
-	   [ -n "${settings_followed_shared[${1}]}" ]
-	then
-		value_display_format "${settings_followed_shared[${1}]}" "$(setting_value_followed_find "${1}" "${2}")"
-
-		return
-	fi
 
 	if [ -n "${finders_name_setting[${1}]}" ]
 	then
@@ -2670,20 +2647,10 @@ value_colors_menu_show () {
 	local value_current
 	local list_choices_shown=()
 
-	# a colour that follows a shared one lists the colours alone, the followed colour marked, picking it keeps following
-
 	setting_choices_list "${name_setting}"
 
-	value_current="$(setting_value_followed_find "${name_setting}" "${values_setting[${name_setting}]}")"
-
-	for item_choice in "${list_choices[@]}"
-	do
-		if [ "${item_choice}" != "${value_color_lock_shared}" ] ||
-		   [ -z "${settings_followed_shared[${name_setting}]}" ]
-		then
-			list_choices_shown+=( "${item_choice}" )
-		fi
-	done
+	value_current="${values_setting[${name_setting}]}"
+	list_choices_shown=( "${list_choices[@]}" )
 
 	for item_choice in "${list_choices_shown[@]}"
 	do
@@ -2723,12 +2690,6 @@ value_colors_menu_show () {
 		value_selection="$(value_case_set "${name_setting}" "${selection#* }")"
 	else
 		return
-	fi
-
-	if [ -n "${settings_followed_shared[${name_setting}]}" ] &&
-	   [ "${value_selection}" = "$(setting_value_followed_find "${name_setting}" "${value_color_lock_shared}")" ]
-	then
-		value_selection="${value_color_lock_shared}"
 	fi
 
 	if setting_value_valid_check "${name_setting}" "${value_selection}"
